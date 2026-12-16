@@ -1,0 +1,16 @@
+{
+  "name": "giveaway-bot",
+  "private": true,
+  "devDependencies": {
+    "@tgcloud/cli": "^0.3.0"
+  },
+  "scripts": {
+    "status": "tgcloud status",
+    "run": "tgcloud run",
+    "test-unit": "node scripts/test-unit.mjs",
+    "i18n-parity": "node scripts/i18n-parity.mjs",
+    "import-lint": "node scripts/import-lint.mjs",
+    "migrate-dryrun": "node scripts/migrate-dryrun.mjs",
+    "deploy": "node -e \"console.error('miniapp not built until Phase 8'); process.exit(1)\""
+  }
+}
