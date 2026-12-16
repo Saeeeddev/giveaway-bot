@@ -4,6 +4,7 @@ Every task must append its status here. Never edit or delete past entries.
 | Task | Status | Date | Notes |
 | --- | --- | --- | --- |
 | 0.1 | blocked (scaffold complete; staging login/push gate pending CLI token) | 2026-12-17 | Scaffold from `npm create @tgcloud/bot@latest . -- --no-git` + spec §3 layout; see details below. |
+| 0.1 (re-verify) | done — already complete; all entry checks and gates re-verified green | 2026-12-17 | Second session (resume protocol step 3): full re-verification, no code changes needed; fresh gate evidence in the section at the bottom. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -87,3 +88,35 @@ the CLI access token of a fresh staging bot (`app9201387978`, revision 0,
   never used.
 - Gate results: `tgcloud status` works and is in sync; local folder matches
   spec §3; commit exists (`task 0.1: Project scaffold, AGENTS.md, staging bot login`).
+
+## Task 0.1 — re-verification pass (2026-12-17, second session)
+
+**Status: already complete — re-verified, nothing rewritten** (Master Preamble
+resume protocol step 3). A new session was asked to execute task 0.1; the entry
+check found every deliverable present and every gate green, so no code was
+touched. Fresh evidence:
+
+- **Entry check:** `npx tgcloud status` → `Linked to app9201387978 (from env)`,
+  `Local revision: 1`, `Working directory clean.` Only the expected
+  `Static (dist/) folder not found` warning remains (Mini App build arrives in
+  Phase 8 — already flagged for task 8.1 above).
+- **Layout (spec §3):** `find tgcloud miniapp scripts tests` shows
+  `tgcloud/schema.js` (placeholder `export {}` — contents are task 1.1),
+  `handlers/` `endpoints/` `tasks/` flat with `.gitkeep` only (scaffold sample
+  deleted), `lib/{i18n,render,giveaways,wallet,users,channels,fsm,security,text,time,domains/games}`,
+  `miniapp/src/`, `scripts/`, and `tests/unit/{text,time,security,render,screens,fsm,i18n,giveaways,wallet,entry}`
+  (QA §3 subdirs). Names match spec §3 exactly.
+- **First-push gate:** revision 1 is the skeleton deploy — NO handlers exist
+  locally or in the cloud; `status` flags 0 modules (clean).
+- **Config:** `tgcloud.jsonc` = `$schema` + `static: { source: "dist", spa:
+  true, immutable: ["/assets/*"] }` (spec §2.2 verbatim) + `schedules: {}`;
+  `package.json` scripts per QA §2.2 (`test-unit`, `i18n-parity`,
+  `import-lint`, `migrate-dryrun`, `deploy` placeholder failing with the
+  Phase-8 note) plus scaffold `status`/`run`.
+- **Secrets:** `git check-ignore -v .tgcloud .env node_modules` → all ignored
+  (`.gitignore` lines 1/4/2); `TGCLOUD_TOKEN` lives only in git-ignored `.env`;
+  token value never printed or logged.
+- **Git:** `293c3e4 task 0.1: Project scaffold, AGENTS.md, staging bot login`
+  present; tree clean before this entry's own commit.
+
+No deviations, no new flags. Existing flags for tasks 0.2 and 8.1 above stand.
