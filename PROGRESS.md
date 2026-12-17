@@ -8,6 +8,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 0.2 | done — test toolchain scaffolds shipped; all gates green on the empty tree | 2026-12-17 | Added `scripts/{test-unit,tgr,seed,drive-bot,loadgen,i18n-parity,import-lint,migrate-dryrun}.mjs`, `scripts/lib/harness.mjs`, `tests/l2/definitions.mjs` (+ demo marker fixture), devDependency `json5`; see details below. |
 | 0.3 | done — `lib/config.js` constants + unit suite green; `tgcloud.jsonc` reviewed (unchanged) | 2026-12-17 | Added `tgcloud/lib/config.js`, `tests/unit/config.test.mjs`; TTL/key/style/URL/emoji/phase contracts verified; see details below. |
 | 1.1 | done — canonical `schema.js` (12 tables) applied on staging (12 safe migrations, dry-run zero pending) + inventory unit suite green | 2026-12-17 | Replaced schema stub with spec §5.2 verbatim; added `tests/unit/schema.test.mjs`; staged revision 2; see details below. |
+| 1.2 | done — pure parsers + emoji/bidi-safe truncation + timezone math; 57 new unit tests green (parse/truncate/tz 100% lines & funcs) | 2026-12-17 | Added `tgcloud/lib/text/parse.js`, `tgcloud/lib/text/truncate.js`, `tgcloud/lib/time/tz.js`, `tests/unit/text/parse.test.mjs`, `tests/unit/time/tz.test.mjs`; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -418,5 +419,128 @@ pre-existing task 8.1 flag (`tgcloud.jsonc` `static.source: "dist"` absent;
 `miniapp/dist` is git-ignored and Phase 8 has not built it). Task 1.1 used the
 targeted `push tgcloud/schema.js` path (same as task 0.1); `tgcloud/lib/config.js`
 from task 0.3 remains locally new/not yet deployed.
+
+No other deviations; existing task 8.1 and prior flags stand.
+
+## Task 1.2 — lib/text (parse.js, truncate.js) + lib/time (tz.js) (2026-12-17)
+
+**Status:** done. Spec refs read before coding: S §8.2 (wizard steps 1/4/5/6a/
+7b input formats), §6.3 (timezone capture formula), §6.1 (/start payload
+≤64 chars base64url), §13 (Intl dates: FA Persian calendar, RU 24h, EN locale
+default), F §4.1 A (date phrases `30.09 18:00`, `tomorrow 18:00`,
+`in 3 days`; winners 1–1000; join button ≤40; channel refs), QA §3 rows 1–2,
+QA §10 mixed-language/emoji truncation, Appendix D row 1.2.
+
+**Files created:**
+- `tgcloud/lib/text/parse.js` — pure parsers with localized error KEYS
+  (`PARSE_ERROR_KEYS`): `parseDateTimePhrase(text, lang, tzOffsetMin, nowUnix)`,
+  `parseWinnerCount(text)`, `parseJoinButtonText(text)`,
+  `startParamEncode(value)` / `startParamDecode(param)` (pure-JS UTF-8 +
+  unpadded base64url, no Buffer/TextEncoder, 64-char budget), and
+  `parseChannelRef(text)` (kind `username`/`link`/`tg_id`/`forward_payload`).
+  No SDK/npm/fs imports; imports only `../config.js`, `../time/tz.js`,
+  `./truncate.js`.
+- `tgcloud/lib/text/truncate.js` — `graphemes`, `graphemeLength`,
+  `safeCutPoint`, `truncate(text, maxChars, ellipsis='…' | {ellipsis})`.
+  Uses `Intl.Segmenter` with a pure-JS grapheme fallback; never splits
+  emoji/ZWJ/flag/combining clusters; trims dangling whitespace/joiners and
+  drops unclosed bidi isolates so FA/Latin mixed text cuts safely.
+- `tgcloud/lib/time/tz.js` — `tzOffsetFromClockAnswer(answerHHMM, nowUtc)`
+  (accepts `Date`, unix seconds, or unix ms snapshots; returns minutes or
+  `null`), `localToUnix(localSpec, tzOffsetMin)` (validated fields, unix
+  SECONDS), `unixToLocalFormat(unix, tzOffsetMin, lang)` via `Intl`
+  (`en-US`, `ru-RU` hourCycle h23, `fa-IR` Persian calendar). Stored offset is
+  applied as-is on every date (no DST recomputation).
+- `tests/unit/text/parse.test.mjs` — 40 tests covering every QA §3 row 1 case
+  in en/fa/ru (incl. Persian/Arabic digits), feature examples, leap years,
+  boundaries, past/overflow/malformed rejections, winner 1..1000 boundaries,
+  join-button grapheme limits, start-param roundtrip/budget/invalid-UTF-8,
+  channel refs/link normalization/forward payloads, and truncate emoji/bidi/
+  fallback cases.
+- `tests/unit/time/tz.test.mjs` — 17 tests covering +5:30 India, +3:30 Iran,
+  -3:30/-5:00 negative/half-hour, midnight wrap, Date/s/ms snapshots, mocked
+  clock, malformed answers, local wall-clock ↔ UTC round-trips, Intl formats
+  for en/ru/fa, and stored-offset DST-as-is behavior.
+- `PROGRESS.md` — appended ledger row + this section; prior entries untouched.
+
+**Decisions / deviations (DECISION entries):**
+- **DECISION — timezone sign & midnight normalization (S §6.3 vs QA §3 row 2 /
+  S §13):** S §6.3 literally writes `(utcHour*60+utcMin) - (userHour*60+
+  userMin)`, which is negative for east-of-UTC zones. QA §3 row 2 requires
+  positive east offsets ("India +5:30, Iran +3:30 historic") and S §13
+  formats local = UTC + offset, so `tzOffsetFromClockAnswer` computes
+  `user − utc` (east positive), then normalizes across midnight into
+  `[-720, +840]` (e.g. UTC 23:30 / user 03:00 → +210, not −1230). Affected:
+  S §6.3, §13, QA §3 row 2; consumers task 3.4 (`localToUnix` / formatting).
+- **DECISION — numeric date calendar (F §4.1 A.7b / S §13):** `DD.MM[.YYYY]
+  HH:MM` (`.` or `/`, optional 4-digit year, optional `at`/`в`/`ساعت`,
+  Persian/Arabic-Indic digits) is parsed as Gregorian in all languages to
+  match the feature examples; FA *display* uses the Persian calendar via Intl
+  (`fa-IR`) in `unixToLocalFormat`. Without a year, the current local year is
+  inferred and past dates are rejected (no implicit rollover to next year).
+  Integer overflow/out-of-range years reject with `wiz.step7.errOverflow`.
+  Affected: F §4.1 A.7b, S §13, QA §3 row 1.
+- **DECISION — error key names:** catalogs arrive in task 1.4; this task
+  exports `PARSE_ERROR_KEYS` = `wiz.step4.errWinners`, `wiz.step6.errJoinEmpty`,
+  `wiz.step6.errJoinTooLong`, `wiz.step7.errDateFormat`,
+  `wiz.step7.errTimeFormat`, `wiz.step7.errPast`, `wiz.step7.errOverflow`,
+  `wiz.step1.errRef`. Task 1.4 must seed these keys in en/fa/ru. Affected:
+  S §13 i18n parity, task 1.4.
+- **DECISION — parseJoinButtonText vs truncate:** `parseJoinButtonText` trims,
+  rejects empty and rejects >40 user-perceived characters (grapheme clusters,
+  using truncate.js) instead of silently cutting; `truncate` is the separate
+  safe-cutting helper for render tables/menus. Affected: S §8.2 step 6a,
+  QA §3 row 1, QA §10, SEC-05.
+- **DECISION — startParam codec contract:** `startParamEncode` returns an
+  unpadded base64url string and throws `TypeError` for non-string/empty and
+  `RangeError` when encoded length exceeds 64; `startParamDecode` returns the
+  UTF-8 string or `null` for over-budget/invalid/non-canonical base64url or
+  invalid UTF-8. Payload strings `ref_<code>`, `gw_<id>`, `addchannel`,
+  `addgroup` all round-trip. Affected: S §6.1, task 2.1.
+- **DECISION — parseChannelRef output values:** `@username` → value without
+  `@` (matches `channels.username` "without @"); `t.me` links normalized to
+  `https://t.me/...` (query/fragment stripped, `joinchat/hash` normalized to
+  `/+hash`, `c/<id>[/msg]` and `<username>[/msg]` supported); numeric `-100…`
+  ids → safe integer number; forwarded message/chat objects → `forward_payload`
+  with `{ tgChatId, username, title, type }` value. Unresolvable inputs return
+  `errorKey: 'wiz.step1.errRef'`. Affected: S §8.2 step 1, task 1.7 resolve
+  decision table.
+
+**Gates / verification:**
+- Entry check: all five files exist; pure-Node import of all three modules
+  succeeds with no SDK imports (only relative lib imports).
+- `npm run test-unit` → **86 pass, 0 fail, 0 skipped** (29 existing config/
+  schema + 57 new tests; parse+tz suites alone: 57 pass). Coverage:
+  `tgcloud/lib/text/parse.js` **100% lines / 98.41% branches / 100% funcs**,
+  `tgcloud/lib/text/truncate.js` **100% lines / 100% branches / 100% funcs**,
+  `tgcloud/lib/time/tz.js` **100% lines / 100% branches / 100% funcs**.
+- `npm run import-lint` → exit 0 (`OK: 0 giveaways file(s), 0 games file(s)
+  checked`).
+- `node --check` on all five new files → exit 0 each; grep for TODO/FIXME/
+  skipped tests on new files → none.
+
+**Spec quotes implemented:** S §8.2 step 1 "Accepts: forwarded post (extract
+`chat` object), `@username`, `t.me/…` link, numeric `-100…` ID"; step 4
+"typed number 1–1000. Parse rejects ≤0, >1000, non-integers"; step 5
+"Timezone math in `lib/time/tz.js` (offset in minutes; scheduling stores UTC
+unix seconds computed from user-local time; DST note in §20)"; step 6a
+"≤40 chars"; step 7b "understood formats (per feature file): `30.09 18:00`,
+`tomorrow 18:00`, `in 3 days` — parsed to UTC unix seconds via
+`lib/text/parse.js` + `lib/time/tz.js`"; S §6.3 timezone capture "persisted to
+`users.tzOffsetMin` and never asked again"; S §6.1 "/start with payload
+(start param, ≤64 chars base64url)"; S §13 "FA uses Persian calendar via
+`Intl` (`fa-IR` default calendar)"; F §4.1 A "up to 40 chars" / "1 to 1000" /
+date phrase formats; QA §3 rows 1–2; QA §10 "truncate tests cover no broken
+bidi ... never mid-emoji".
+
+**Flagged (for task 1.4):** seed the eight `PARSE_ERROR_KEYS` keys in all
+three catalogs (en/fa/ru) and keep parity green.
+**Flagged (for task 1.7):** consume the normalized `parseChannelRef` values
+(username without `@`, normalized t.me link, numeric tg_id,
+`forward_payload` descriptor) in the resolve decision table.
+**Flagged (standing):** full `npx tgcloud push` remains blocked by the
+pre-existing task 8.1 `static.source: "dist"` missing-folder issue; task 1.2
+requires no push/deploy and `tgcloud/lib/config.js` remains locally new/not
+deployed until the phase-end push.
 
 No other deviations; existing task 8.1 and prior flags stand.
