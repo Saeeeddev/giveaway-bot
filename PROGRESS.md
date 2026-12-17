@@ -6,6 +6,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 0.1 | blocked (scaffold complete; staging login/push gate pending CLI token) | 2026-12-17 | Scaffold from `npm create @tgcloud/bot@latest . -- --no-git` + spec §3 layout; see details below. |
 | 0.1 (re-verify) | done — already complete; all entry checks and gates re-verified green | 2026-12-17 | Second session (resume protocol step 3): full re-verification, no code changes needed; fresh gate evidence in the section at the bottom. |
 | 0.2 | done — test toolchain scaffolds shipped; all gates green on the empty tree | 2026-12-17 | Added `scripts/{test-unit,tgr,seed,drive-bot,loadgen,i18n-parity,import-lint,migrate-dryrun}.mjs`, `scripts/lib/harness.mjs`, `tests/l2/definitions.mjs` (+ demo marker fixture), devDependency `json5`; see details below. |
+| 0.3 | done — `lib/config.js` constants + unit suite green; `tgcloud.jsonc` reviewed (unchanged) | 2026-12-17 | Added `tgcloud/lib/config.js`, `tests/unit/config.test.mjs`; TTL/key/style/URL/emoji/phase contracts verified; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -255,3 +256,89 @@ are added. Node shows the typeless-package warning for `.js` catalogs until
 the repo declares ESM package metadata if desired.
 
 No other deviations; previous task 8.1 flag stands.
+
+## Task 0.3 — config.js + constants, tgcloud.jsonc final review (2026-12-17)
+
+**Status:** done. Spec refs read before coding: S §3 (`lib/config.js`), §5.4
+(key/TTL table), §7.1 (styles), §8.11 (News/Support), §16 (custom emoji), §19
+(`STAGE` module constant); F §2 (icons/standards); QA §2.2 T-BOUND, §3;
+Appendix D row 0.3.
+
+**Files created/changed:**
+- `tgcloud/lib/config.js` — frozen named exports: `LIMITS` (all 20 task
+  constants), 19 key template functions + `KEYS`, `TTL` + `KEY_STORES` tables,
+  `STYLES`, `URLS`, `EMOJI` + `EMOJI_POLICY` + `resolveEmojiId()`, `BANNER`,
+  `PHASE: { STAGE: 'staging' }`; every export has a JSDoc block and every
+  property has an inline documentation comment; zero imports, zero
+  `process.env`/`Deno.env` reads (pure-Node import-safe for QA T-BOUND).
+- `tests/unit/config.test.mjs` — 23 tests / 10 suites: pure-Node import
+  boundary and no SDK/import/env reads; `LIMITS` exact values + integer/range
+  invariants; all key patterns exact and max-id key length ≤128; `TTL` table
+  exact per §5.4 and non-null TTLs ≤30 days (L8); `KEY_STORES` store mapping;
+  `STYLES` completeness; `URLS` valid HTTPS + placeholder marking; `EMOJI`
+  named slots/policy/degrade logic; `BANNER`/`PHASE`; documentation
+  completeness (JSDoc per export, inline comment per object property); and
+  `tgcloud.jsonc` final review against spec §2.2.
+
+**tgcloud.jsonc final review:** reviewed and left unchanged — current file
+is spec §2.2 verbatim: `static: { source: "dist", spa: true, immutable:
+["/assets/*"] }`, plus `$schema` and `schedules: {}`; `npx tgcloud status`
+accepts it cleanly. Pre-existing task 8.1 flag (`source: "dist"` vs spec §3
+`miniapp/dist/`) remains open for task 8.1 and was not touched here.
+
+**DECISION:** Task 0.3 names five key builders outside the §5.4 table
+(`reftKey`, `tokbalKey`, `qKey`, `errKey`, `broadcastStateKey`). Patterns are
+documented from §6.1/§8.8/§10.1/§17; they are persistent `kv` keys with
+`TTL = null` and `KEY_STORES = 'kv'`. Affected: `config.js`, unit test TTL and
+store tables.
+
+**DECISION:** §5.4 lists `lang:<tgId>` as `none (30 d)` cache with no explicit
+TTL. Encoded as `TTL.langKey = null` with `KEY_STORES.langKey = 'cache'` (notes
+cache max 30 d); `null` TTL means "write without explicit ttl", disambiguated
+from persistent kv keys by `KEY_STORES`. Affects `config.js` and its unit test.
+
+**DECISION:** `STYLES.default` is `null`, meaning the `style` field is omitted
+from the button payload entirely (not a literal `"default"`), per spec §7.1
+"`style`: success/primary/danger, or omitted (default)". Affected: `STYLES`,
+tests, future render/buttons.js consumption.
+
+**DECISION:** `URLS` (`NEWS_CHANNEL_URL`, `SUPPORT_GROUP_URL`) are clearly
+marked `PLACEHOLDER` HTTPS links (`https://t.me/PLACEHOLDER_*`) until the real
+links are supplied — F-14 asserts against config, not literals. `EMOJI` stores
+every named slot in one object with `null` placeholder ids, and the L13/R4
+degrade rule is centralized in `EMOJI_POLICY` + `resolveEmojiId(name,
+{ ownerHasPremium })`: ids emit only for a known non-null slot when the owner
+has Premium, otherwise `null` (plain-text fallback). `BANNER.FILE_ID` is also a
+marked `null` placeholder (`PATH: 'startbanner.jpg'`). Affected: config.js,
+tests, tasks 1.3/2.1/11.1.
+
+**Verification / gates:**
+- Entry check: `node --check tgcloud/lib/config.js` exit 0; pure-Node
+  `import('./tgcloud/lib/config.js')` exit 0 with no SDK imports (only the
+  known typeless-package Node warning).
+- `npm run test-unit` → **23 pass, 0 fail, 0 skipped**; coverage report:
+  `tgcloud/lib/config.js` **100% lines / 100% branches / 100% funcs**.
+- `npm run import-lint` → exit 0 (`0 giveaways file(s), 0 games file(s)
+  checked`).
+- `npx tgcloud status` (staging token from git-ignored `.env`, never printed)
+  → Linked to `app9201387978` (from env), Local revision 1, Webhook: in sync;
+  only expected `New (not yet deployed): tgcloud/lib/config.js` (phase-end push
+  rule: no push in this task) and the pre-existing `dist/` warning.
+- Spec quotes implemented: S §3 `lib/config.js # constants: limits, emoji IDs,
+  timeouts`; S §5.4 key/TTL table (`fsm:<tgId>` 24 h … `dev:<userId>:<fp>` 30 d);
+  S §7.1 button `style: success/primary/danger, or omitted (default)`; S §8.11
+  News/Support outside-box URLs are `config.js` constants; S §16 custom emoji
+  `tgiosicons` IDs are config constants, one config edit; S §19 `STAGE` module
+  constant (never env); F §2 `tgiosicons` custom emojis + `Green/Blue/Red/
+  Default` buttons; QA §2.2 pure-Node import boundary (T-BOUND).
+
+**Flagged (for task 11.1):** replace `URLS` placeholders with the real official
+News channel / Support group links; upload the real `startbanner` and record
+its `BANNER.FILE_ID`; populate and verify the real `tgiosicons` custom-emoji
+IDs (numeric strings) from `t.me/addemoji/tgiosicons` on the owner's Premium
+account (L13). The pack landing page exposes no usable IDs offline/without
+Premium, so all `EMOJI` slots are `null` and degrade to plain text by design;
+unit tests conditionally require placeholder markers only while placeholders
+remain.
+
+No other deviations; existing task 8.1 and prior flags stand.
