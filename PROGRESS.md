@@ -7,6 +7,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 0.1 (re-verify) | done — already complete; all entry checks and gates re-verified green | 2026-12-17 | Second session (resume protocol step 3): full re-verification, no code changes needed; fresh gate evidence in the section at the bottom. |
 | 0.2 | done — test toolchain scaffolds shipped; all gates green on the empty tree | 2026-12-17 | Added `scripts/{test-unit,tgr,seed,drive-bot,loadgen,i18n-parity,import-lint,migrate-dryrun}.mjs`, `scripts/lib/harness.mjs`, `tests/l2/definitions.mjs` (+ demo marker fixture), devDependency `json5`; see details below. |
 | 0.3 | done — `lib/config.js` constants + unit suite green; `tgcloud.jsonc` reviewed (unchanged) | 2026-12-17 | Added `tgcloud/lib/config.js`, `tests/unit/config.test.mjs`; TTL/key/style/URL/emoji/phase contracts verified; see details below. |
+| 1.1 | done — canonical `schema.js` (12 tables) applied on staging (12 safe migrations, dry-run zero pending) + inventory unit suite green | 2026-12-17 | Replaced schema stub with spec §5.2 verbatim; added `tests/unit/schema.test.mjs`; staged revision 2; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -340,5 +341,82 @@ account (L13). The pack landing page exposes no usable IDs offline/without
 Premium, so all `EMOJI` slots are `null` and degrade to plain text by design;
 unit tests conditionally require placeholder markers only while placeholders
 remain.
+
+No other deviations; existing task 8.1 and prior flags stand.
+
+## Task 1.1 — schema.js (all tables) + first migrate on staging (2026-12-17)
+
+**Status:** done. Spec refs read before coding: S §4 (L5 no FKs, L6 async/raw
+modes, L15 push≠migrate), §5.1 (entity overview), §5.2 (full canonical schema
+listing — copied verbatim), §5.3 (index strategy), §9.1 (`drawRetryAt` retry
+grace), QA §13 M-01 (fresh deploy: push + migrate on empty staging DB, all
+tables created, `migrate --dry-run` zero pending), Appendix D row 1.1.
+
+**Files changed/created:**
+- `tgcloud/schema.js` — replaced the scaffold stub with the spec §5.2 listing
+  verbatim (`diff` against spec lines 211–396 = zero differences). 12 named
+  table exports: `users`, `channels`, `userChannels`, `giveaways`,
+  `giveawayChannels`, `participants`, `winners`, `tokenLedger`, `referrals`,
+  `admins`, `adminAudit`, `drafts` (DB tables `users`, `channels`,
+  `user_channels`, `giveaways`, `giveaway_channels`, `participants`, `winners`,
+  `token_ledger`, `referrals`, `admins`, `admin_audit`, `drafts`). Every
+  column name/type/mode/default/unique and all named indexes/constraints match
+  §5.2: `idx_users_tg`, `idx_users_ref_by`, `uq_channels_tgid`,
+  `uq_user_channel`, `idx_uc_user`, `idx_gw_owner`, `idx_gw_status`,
+  `idx_gw_pub`, `uq_gw_channel`, `uq_participant`, `idx_part_gw`, `uq_winner`,
+  `idx_win_gw`, `idx_tl_user`, `uq_referral`, `idx_ref_referrer`,
+  `idx_admins_tg`, `idx_audit_admin`, `uq_draft_user`; includes
+  `giveaways.drawRetryAt` (`draw_retry_at`). No `.references()`/foreign keys
+  (L5), no placeholder markers.
+- `tests/unit/schema.test.mjs` — 6 pure-Node source-inventory regression tests
+  (no SDK import) with a hardcoded §5.2 inventory: exact 12-export/table set,
+  canonical SDK import line only, every table's ordered column declarations
+  byte-exact, every named index/unique constraint byte-exact + full index-name
+  set, no FK/deprecated/placeholder-marker patterns, and presence of
+  `drawRetryAt`.
+- `PROGRESS.md` — appended ledger row + this section; prior entries untouched.
+
+**Staging migration (M-01):**
+- `npx tgcloud push tgcloud/schema.js` → deployed schema only at revision 2
+  (targeted push, same pattern as task 0.1, because full push is blocked by
+  the pre-existing task 8.1 `static.source: "dist"` missing-folder flag; no
+  `--force`, no config change). Push reported no DB changes applied and listed
+  `Schema out of sync — 12 changes` (all 12 new tables).
+- `npx tgcloud migrate --dry-run` → reviewed all 12 exact `CREATE TABLE`
+  statements (all new tables; no warnings/manual changes).
+- `npx tgcloud migrate --safe` → applied **12 safe changes**, skipped 0:
+  `admin_audit`, `admins`, `channels`, `drafts`, `giveaway_channels`,
+  `giveaways`, `participants`, `referrals`, `token_ledger`, `user_channels`,
+  `users`, `winners` (no `--yes` used).
+- `npm run migrate-dryrun` → `[migrate-dryrun] OK: no pending schema changes
+  on staging (1107 ms)`, exit 0 (M-01/R2 gate).
+- `npx tgcloud status` → Linked `app9201387978` (from env), Local revision 2;
+  only `New (not yet deployed): tgcloud/lib/config.js` (task 0.3 did not push)
+  and the pre-existing task 8.1 `Static (dist/)` warning.
+
+**Gates:**
+- Entry check: `diff -u` of spec §5.2 code block vs `tgcloud/schema.js` exit 0
+  (verbatim match); `node --check tgcloud/schema.js` exit 0.
+- `npm run test-unit` → **29 pass, 0 fail, 0 skipped** (23 existing config
+  tests + 6 new schema inventory tests); `tgcloud/lib/config.js` still 100%
+  lines/branches/funcs; schema test 100% lines/funcs.
+- `npm run import-lint` → exit 0.
+- `npm run migrate-dryrun` → exit 0 (zero pending after apply).
+
+**Spec quotes implemented:** S §5.2 "the listing above is the canonical schema
+— the committed `schema.js` must match it exactly"; S §5.1 entity overview
+(users/channels/giveaways/participants/winners/user_channels/referrals/
+token_ledger/admin_audit/drafts); S §5.3 "`uq_participant (giveawayId, userId)`
+— the unique constraint is the race-condition killer", `idx_gw_status
+(status, endAt)`, `idx_users_ref_by`, `idx_part_gw (giveawayId, id)`; S §5.2
+"no foreign keys (L5)" and "All timestamps are unix seconds INTEGER"; S §9.1
+`drawRetryAt` retry grace; QA §13 M-01 fresh-deploy migration + zero-pending
+dry-run.
+
+**Flagged:** full (non-targeted) `npx tgcloud push` still fails on the
+pre-existing task 8.1 flag (`tgcloud.jsonc` `static.source: "dist"` absent;
+`miniapp/dist` is git-ignored and Phase 8 has not built it). Task 1.1 used the
+targeted `push tgcloud/schema.js` path (same as task 0.1); `tgcloud/lib/config.js`
+from task 0.3 remains locally new/not yet deployed.
 
 No other deviations; existing task 8.1 and prior flags stand.
