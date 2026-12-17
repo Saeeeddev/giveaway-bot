@@ -5,6 +5,7 @@ Every task must append its status here. Never edit or delete past entries.
 | --- | --- | --- | --- |
 | 0.1 | blocked (scaffold complete; staging login/push gate pending CLI token) | 2026-12-17 | Scaffold from `npm create @tgcloud/bot@latest . -- --no-git` + spec §3 layout; see details below. |
 | 0.1 (re-verify) | done — already complete; all entry checks and gates re-verified green | 2026-12-17 | Second session (resume protocol step 3): full re-verification, no code changes needed; fresh gate evidence in the section at the bottom. |
+| 0.2 | done — test toolchain scaffolds shipped; all gates green on the empty tree | 2026-12-17 | Added `scripts/{test-unit,tgr,seed,drive-bot,loadgen,i18n-parity,import-lint,migrate-dryrun}.mjs`, `scripts/lib/harness.mjs`, `tests/l2/definitions.mjs` (+ demo marker fixture), devDependency `json5`; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -120,3 +121,137 @@ touched. Fresh evidence:
   present; tree clean before this entry's own commit.
 
 No deviations, no new flags. Existing flags for tasks 0.2 and 8.1 above stand.
+
+## Task 0.2 — Test toolchain: tgr driver, seed, drive-bot, loadgen scaffolds (2026-12-17)
+
+**Status:** done. Spec refs read before coding: QA §2.2 (toolchain contract),
+QA §2.3 (test data rules), QA §8.1 (synthetic population), S §19
+(deployment/CI gates), Appendix D row 0.2. Out of scope respected: no real
+test cases, no platform logic, no `tgcloud/tasks/seed.js` (deferred to 10.1).
+
+**Files created/changed:**
+- `scripts/lib/harness.mjs` — shared helpers: `.env` loader, `npx tgcloud`
+  spawn wrapper (captures stdout/stderr/elapsed), `tgcloud run` output parser
+  (JSON5 return line + CLI elapsed ms; handles JSON5 objects and unquoted plain
+  string returns), declarative assertion engine (`equals`, `notEquals`,
+  `contains`, `notContains`, `truthy`, `falsy`, `exists`, `length`, `match`,
+  `marker`), run-id generator.
+- `scripts/test-unit.mjs` — discovers `tests/unit/**` test files and runs
+  `node --test --experimental-test-coverage`; exits non-zero on failures;
+  empty suite exits 0 with warning (`[test-unit] No test files found ...`).
+- `scripts/tgr.mjs` — L2/L3 driver: loads `tests/l2/definitions.mjs` keyed by
+  test ID, wraps `npx tgcloud run <module> '<json5 payload>'` (+ optional
+  `--ctx`), captures returned JSON and CLI elapsed, applies declarative assert
+  blocks, prints pass/fail + elapsed, supports `--id`, `--demo`,
+  `--include-demo`, `--bail`, `--record`, `--run-id`, `--results-dir`,
+  `--list`; writes `tests/results/<run-id>.json` ledger with per-test
+  pass/fail/elapsed/run elapsed/CLI elapsed.
+- `tests/l2/definitions.mjs` + `tests/l2/fixtures/demo-marker.txt` — 2 DEMO
+  definitions marked `demo: true`: `DEMO-01` trivially true assertion,
+  `DEMO-02` marker-file assertion (`tgr-demo-marker`). Skipped automatically
+  once any non-demo definition exists.
+- `scripts/seed.mjs` — synthetic population scaffold per QA §2.3/§8.1:
+  id range starts at `9_000_000_000 + seed` (default seed 1, count 100,000),
+  full 1,152-row giveaway matrix (6×2×2×2×2×4×3), SQLite variable-cap chunk
+  planning (`chunkRows`/`planChunks`, cap 900 vars below 999), payload builder
+  for `tasks/seed`; `--self-check` validates parameters/id range/matrix/chunks
+  with no DB access. Without `--self-check` it delegates to
+  `tgcloud run tasks/seed` only if `tgcloud/tasks/seed.js` exists; otherwise
+  warns and exits 0 (seeding task lands in task 10.1).
+- `scripts/drive-bot.mjs` — L3 journey driver scaffold: `JourneyRegistry` +
+  `normaliseJourney`/`normaliseStep`, step expectations
+  (`send`/`callback` → `{ screen, contains, notContains, excludes, path,
+  equals, ..., assert }`), `runJourney`, staging `/q` transport via
+  `tgcloud run handlers/message` (`text: '/q <step JSON>'`, tester id from
+  synthetic range), optional `tests/l3/journeys.mjs` loader, `--list`,
+  `--journey`, `--bail`, `--self-check` (fixture engine proof, no staging).
+- `scripts/loadgen.mjs` — L4 concurrent runner scaffold: bounded worker pool
+  (`runPool`, concurrency knob default 5, peak tracking), ad-hoc
+  `--module/--payload/--count/--concurrency/--seed`, optional
+  `tests/l4/scenarios.mjs` registry (Phase 10), per-invocation ok/elapsed/CLI
+  elapsed, `--record` ledger to `tests/results/<run-id>.json`, `--self-check`
+  pool proof without staging.
+- `scripts/i18n-parity.mjs` — inactive (green warning) until
+  `tgcloud/lib/i18n/{en,fa,ru}.js` exist; when present: requires all three,
+  flat key→string maps, key parity across en/fa/ru, `{placeholder}` parity,
+  and scans rendered fixture JSON under `tests/fixtures/{rendered,screens}/`
+  for raw `${` / `{name}` leftovers.
+- `scripts/import-lint.mjs` — domain isolation gate: `lib/giveaways/**` must
+  not import `lib/domains/games/**`; `lib/domains/games/**` may import only
+  itself + allowlist (i18n, render, fsm, telegram, security, time, text,
+  config). Scans existing `.js`/`.mjs` files; passes trivially on empty tree;
+  structure ready for task 9.1's 10 rule families.
+- `scripts/migrate-dryrun.mjs` — loads `.env`, runs
+  `npx tgcloud migrate --dry-run`, exits non-zero on non-zero CLI exit, any
+  pending schema change (`Schema out of sync`/dry-run notice), or local
+  schema divergence; passes only on `No schema changes` clean output;
+  `--self-check` proves classification offline.
+- `package.json`/`package-lock.json` — added direct devDependency
+  `json5@^2.2.3` (already transitive via `@tgcloud/cli`) so the harness can
+  parse the CLI's JSON5 return line. No new npm scripts added (0.1 fixed
+  `package.json` scripts per QA §2.2).
+
+**DECISION:** `scripts/lib/harness.mjs` parses `tgcloud run` output with
+JSON5 (the CLI's `formatRunReturn` uses `JSON5.stringify`, e.g. `{ok:true}`,
+and returns plain strings unquoted). Task 0.2 did not name a parser; declared
+`json5` as a direct devDependency rather than relying on CLI hoisting.
+Affected: `scripts/lib/harness.mjs`, `scripts/tgr.mjs`.
+
+**Verification / gates (all on empty project tree):**
+- `npm run test-unit` → exit 0, warning `No test files found under tests/unit/`;
+  with temporary passing test file → exit 0 + coverage report; with temporary
+  failing test file → exit 1 (probe files removed).
+- `node scripts/tgr.mjs --demo` → `2 passed, 0 failed` (both DEMO defs green,
+  `[demo]` tag); `--record` ledger shape verified in temp results dir;
+  temporary failing definitions → `--bail` stopped after 1 (`not run 1`,
+  exit 1), without bail ran both and exit 1; restored.
+- `node scripts/seed.mjs --self-check` → exit 0 (`seed=1, count=100000,
+  idRange=9000000001..9000100000, matrix=1152 rows (9 chunks), userChunks=893`);
+  default run → warning + exit 0.
+- `node scripts/drive-bot.mjs --self-check` → exit 0 (positive/negative
+  expectation + fixture journey); default → warning + exit 0.
+- `node scripts/loadgen.mjs --self-check` → exit 0 (pool peak 3 for cap 3);
+  default → warning + exit 0.
+- `npm run i18n-parity` → exit 0 (`No catalogs found ... gate inactive until
+  task 1.4`); temporary valid/invalid catalogs verified missing-key and
+  placeholder failures (probe files removed).
+- `npm run import-lint` → exit 0 (`0 giveaways file(s), 0 games file(s)
+  checked`); temporary cross-domain/games-allowlist violations → exit 1,
+  valid `../../i18n/t.js` → exit 0 (probe files removed).
+- `npm run migrate-dryrun` → exit 0 (`OK: no pending schema changes on
+  staging`, live staging `app9201387978`); `--self-check` → exit 0.
+- `node --check` over all scripts → clean; no TODO/FIXME; transient
+  `tgcloud run` probe verified real JSON5 stdout parsing (`tasks/tgrProbe`,
+  probe removed).
+- Spec quotes implemented: QA §2.2 `scripts/tgr.mjs` = "wraps `npx tgcloud
+  run` ... applies assertions, and maintains a results ledger
+  (`tests/results/<run-id>.json`)" and `scripts/seed.mjs` = "creates N
+  synthetic users ... plus giveaways in every status × configuration matrix";
+  QA §2.3 = "Synthetic users ... distinct Telegram-id ranges
+  (`9_000_000_000+seed`)" and matrix "6×2×2×2×2×4×3 = 1,152 rows"; S §19 =
+  "CI gates: (a) unit tests ... (b) i18n key parity ... (c) import-lint ...
+  (d) syntax ... (e) Mini App build".
+
+**Flagged (for task 2.1):** `scripts/drive-bot.mjs`'s staging transport sends
+`/q <JSON>` message text (`{"action":"send","text":"..."}` or
+`{"action":"callback","data":"..."}`) through `tgcloud run handlers/message`;
+task 2.1's dev-only `/q` route should accept this step contract (or adjust
+the transport in drive-bot.mjs when defining the route).
+
+**Flagged (for task 10.1):** finish `scripts/seed.mjs` + add
+`tgcloud/tasks/seed.js` for the full 100k synthetic population, chunked
+batched inserts, 1,152-row matrix and stress giveaways; current default mode
+safely warns while the task file is absent.
+
+**Flagged (for task 10.3 / Phase 10):** load scenarios should be registered
+in `tests/l4/scenarios.mjs` (`{ title, module, payload|payloads, count,
+concurrency, buildPayload? }`), consumed by `scripts/loadgen.mjs`.
+
+**Flagged (for task 1.4):** `scripts/i18n-parity.mjs` loads
+`tgcloud/lib/i18n/{en,fa,ru}.js` as flat key→string maps (default/named/language
+export) and scans JSON fixtures under `tests/fixtures/{rendered,screens}/` for
+raw `${`/`{placeholder}` leftovers; extend or align fixture path when screens
+are added. Node shows the typeless-package warning for `.js` catalogs until
+the repo declares ESM package metadata if desired.
+
+No other deviations; previous task 8.1 flag stands.

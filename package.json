@@ -2,7 +2,8 @@
   "name": "giveaway-bot",
   "private": true,
   "devDependencies": {
-    "@tgcloud/cli": "^0.3.0"
+    "@tgcloud/cli": "^0.3.0",
+    "json5": "^2.2.3"
   },
   "scripts": {
     "status": "tgcloud status",
