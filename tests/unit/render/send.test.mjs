@@ -1,0 +1,201 @@
+// Unit tests for tgcloud/lib/telegram/send.js (task 1.3; spec §7.1 R1/R2,
+// §15.1, L18). Pure Node: the api client is dependency-injected, no SDK import.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  SEND_ACTIONS,
+  classifyApiError,
+  buildRichMessageParams,
+  createSendLayer,
+  send,
+  edit,
+} from '../../../tgcloud/lib/telegram/send.js';
+import { insideButtonRow, outsideButtonRow, pack } from '../../../tgcloud/lib/render/buttons.js';
+import { table } from '../../../tgcloud/lib/render/table.js';
+
+function screen() {
+  return {
+    blocks: [
+      table([['Winners', 10]], { header: ['Setting', 'Value'] }),
+      insideButtonRow([
+        { label: 'My giveaways', callback: pack('menu', 'mygiveaways'), color: 'blue' },
+      ]),
+    ],
+    replyMarkup: outsideButtonRow([
+      { label: 'Menu', callback: pack('menu', 'main'), color: 'red' },
+    ]),
+    meta: { screen: 'fixture' },
+  };
+}
+
+test('classifyApiError maps the spec §15.1 cases', () => {
+  const retry = classifyApiError({
+    code: 429,
+    description: 'Too Many Requests: retry after 7',
+    parameters: { retry_after: 7 },
+  });
+  assert.equal(retry.action, SEND_ACTIONS.RETRY);
+  assert.equal(retry.retryAfter, 7);
+
+  const retryDefault = classifyApiError({ code: 429, parameters: {} });
+  assert.equal(retryDefault.retryAfter, 1);
+  assert.equal(classifyApiError({ code: 429, parameters: { retry_after: -2 } }).retryAfter, 1);
+
+  assert.equal(classifyApiError({ code: 403, description: 'Forbidden' }).action, 'blocked');
+  assert.equal(
+    classifyApiError({ code: 400, description: 'Bad Request: message is not modified' }).action,
+    'ignore',
+  );
+  assert.equal(
+    classifyApiError({ code: 400, description: 'Bad Request: message to edit not found' }).action,
+    'fresh',
+  );
+  assert.equal(
+    classifyApiError({ code: 400, description: 'Bad Request: chat not found' }).action,
+    'rethrow',
+  );
+  assert.equal(classifyApiError(null).action, 'rethrow');
+  assert.equal(classifyApiError(new Error('boom')).action, 'rethrow');
+});
+
+test('buildRichMessageParams turns a screen into sendRichMessage params', () => {
+  const s = screen();
+  const params = buildRichMessageParams(s, { chatId: 42 });
+  assert.equal(params.chat_id, 42);
+  assert.deepEqual(params.rich_message, { blocks: s.blocks });
+  assert.deepEqual(params.reply_markup, s.replyMarkup);
+  assert.equal('message_id' in params, false);
+
+  const edited = buildRichMessageParams(s, { chatId: '42', messageId: 9 });
+  assert.equal(edited.message_id, 9);
+});
+
+test('buildRichMessageParams can override or omit the outside keyboard', () => {
+  const s = screen();
+  const custom = { inline_keyboard: [[{ text: 'X', callback_data: 'menu:main' }]] };
+  assert.deepEqual(buildRichMessageParams(s, { chatId: 1, replyMarkup: custom }).reply_markup, custom);
+  assert.equal('reply_markup' in buildRichMessageParams(s, { chatId: 1, replyMarkup: null }), false);
+  assert.throws(() => buildRichMessageParams(s, {}), TypeError);
+  assert.throws(() => buildRichMessageParams(s, { chatId: '' }), TypeError);
+  assert.throws(() => buildRichMessageParams(s, { chatId: 1, messageId: {} }), TypeError);
+  assert.throws(() => buildRichMessageParams({ blocks: [] }, { chatId: 1 }), TypeError);
+});
+
+test('createSendLayer sends and edits through the injected client', async () => {
+  const calls = [];
+  const api = {
+    async sendRichMessage(params) {
+      calls.push(['send', params]);
+      return { message_id: 11 };
+    },
+    async editMessageText(params) {
+      calls.push(['edit', params]);
+      return true;
+    },
+    async editMessageReplyMarkup(params) {
+      calls.push(['markup', params]);
+      return true;
+    },
+  };
+  const layer = createSendLayer(api);
+  const s = screen();
+
+  assert.deepEqual(await layer.send(5, s), { ok: true, result: { message_id: 11 } });
+  assert.equal(calls[0][0], 'send');
+  assert.equal(calls[0][1].chat_id, 5);
+
+  assert.deepEqual(await layer.edit(5, 11, s), { ok: true, result: true });
+  assert.equal(calls[1][0], 'edit');
+  assert.equal(calls[1][1].message_id, 11);
+
+  const markup = outsideButtonRow([{ label: 'Menu', callback: 'menu:main' }]);
+  assert.deepEqual(await layer.editReplyMarkup(5, 11, markup), { ok: true, result: true });
+  assert.equal(calls[2][0], 'markup');
+});
+
+test('send layer swallows "message is not modified" and signals fresh renders', async () => {
+  const api = {
+    async editMessageText() {
+      throw { code: 400, description: 'Bad Request: message is not modified' };
+    },
+  };
+  const layer = createSendLayer(api);
+  const ignored = await layer.edit(1, 2, screen());
+  assert.equal(ignored.ok, true);
+  assert.equal(ignored.ignored, true);
+
+  const freshApi = {
+    async editMessageText() {
+      throw { code: 400, description: 'Bad Request: message to edit not found' };
+    },
+  };
+  const fresh = await createSendLayer(freshApi).edit(1, 2, screen());
+  assert.equal(fresh.ok, false);
+  assert.equal(fresh.action, 'fresh');
+});
+
+test('send layer surfaces 429 retry_after and 403 blocked with the hook', async () => {
+  const api = {
+    async sendRichMessage() {
+      throw { code: 429, description: 'Too Many Requests', parameters: { retry_after: 4 } };
+    },
+  };
+  const limited = await createSendLayer(api).send(1, screen());
+  assert.equal(limited.ok, false);
+  assert.equal(limited.action, 'retry');
+  assert.equal(limited.retryAfter, 4);
+
+  const blockedErrors = [];
+  const blockedApi = {
+    async sendRichMessage() {
+      throw { code: 403, description: 'Forbidden: bot was blocked by the user' };
+    },
+  };
+  const blocked = await createSendLayer(blockedApi, {
+    onBlocked: (error) => blockedErrors.push(error.description),
+  }).send(1, screen());
+  assert.equal(blocked.action, 'blocked');
+  assert.deepEqual(blockedErrors, ['Forbidden: bot was blocked by the user']);
+});
+
+test('send layer rethrows unexpected failures', async () => {
+  const api = {
+    async sendRichMessage() {
+      throw { code: 500, description: 'Internal Server Error' };
+    },
+  };
+  await assert.rejects(() => createSendLayer(api).send(1, screen()), (error) => error.code === 500);
+});
+
+test('send layer rejects a bad client and missing methods', async () => {
+  assert.throws(() => createSendLayer(null), TypeError);
+  await assert.rejects(() => createSendLayer({}).send(1, screen()), TypeError);
+  await assert.rejects(
+    () => createSendLayer({}).editReplyMarkup(1, 2, { inline_keyboard: [] }),
+    TypeError,
+  );
+  assert.throws(() => createSendLayer({}).editReplyMarkup(1, 2, null), TypeError);
+  assert.throws(
+    () => createSendLayer({}).editReplyMarkup(1, {}, { inline_keyboard: [] }),
+    TypeError,
+  );
+});
+
+test('one-shot send/edit helpers bind a layer', async () => {
+  const calls = [];
+  const api = {
+    async sendRichMessage(params) {
+      calls.push(['send', params.chat_id]);
+      return 1;
+    },
+    async editMessageText(params) {
+      calls.push(['edit', params.message_id]);
+      return 2;
+    },
+  };
+  assert.deepEqual(await send(api, 7, screen()), { ok: true, result: 1 });
+  assert.deepEqual(await edit(api, 7, 3, screen()), { ok: true, result: 2 });
+  assert.deepEqual(calls, [['send', 7], ['edit', 3]]);
+});

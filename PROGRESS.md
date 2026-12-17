@@ -9,6 +9,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 0.3 | done — `lib/config.js` constants + unit suite green; `tgcloud.jsonc` reviewed (unchanged) | 2026-12-17 | Added `tgcloud/lib/config.js`, `tests/unit/config.test.mjs`; TTL/key/style/URL/emoji/phase contracts verified; see details below. |
 | 1.1 | done — canonical `schema.js` (12 tables) applied on staging (12 safe migrations, dry-run zero pending) + inventory unit suite green | 2026-12-17 | Replaced schema stub with spec §5.2 verbatim; added `tests/unit/schema.test.mjs`; staged revision 2; see details below. |
 | 1.2 | done — pure parsers + emoji/bidi-safe truncation + timezone math; 57 new unit tests green (parse/truncate/tz 100% lines & funcs) | 2026-12-17 | Added `tgcloud/lib/text/parse.js`, `tgcloud/lib/text/truncate.js`, `tgcloud/lib/time/tz.js`, `tests/unit/text/parse.test.mjs`, `tests/unit/time/tz.test.mjs`; see details below. |
+| 1.3 | done — render engine (table/buttons/details/banner/markup) + screen-catalog framework + SDK-free send layer; 59 new unit tests green (new lib 100% lines), import-lint green | 2026-12-18 | Added `tgcloud/lib/render/{table,buttons,details,banner,markup}.js`, `tgcloud/lib/render/screens/catalog.js`, `tgcloud/lib/telegram/send.js`, `tests/unit/render/*.test.mjs`, `tests/unit/screens/catalog-framework.test.mjs`; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -542,5 +543,211 @@ three catalogs (en/fa/ru) and keep parity green.
 pre-existing task 8.1 `static.source: "dist"` missing-folder issue; task 1.2
 requires no push/deploy and `tgcloud/lib/config.js` remains locally new/not
 deployed until the phase-end push.
+
+No other deviations; existing task 8.1 and prior flags stand.
+
+## Task 1.3 — lib/render engine + screen catalog framework (2026-12-18)
+
+**Status:** done. Spec refs read before coding: S §7.1 (R1–R4, two button
+systems, render modules), §7.2 (Main Menu / banner / disabled button),
+§6.2 (callback_data grammar and 1–64 byte budget), §13 (Intl/i18n/RTL),
+§15.1 (Bot API error taxonomy), F §2 (UI & design standards), F §3 (Main
+Menu 7-row layout), QA §3 render/table/buttons/details/screens rows, QA §10
+(render battery, i18n/no en leakage), QA §6.2, Appendix D row 1.3.
+
+**Files created:**
+- `tgcloud/lib/render/table.js` — `tableCell`, `headerRow`, `tableRow`,
+  `table`, `keyValueTable`, `winnersTable`/`resultsTable` (`EMPTY_CELL_TEXT =
+  '—'`, `RESULTS_TABLE_MAX_ROWS = 20`). Builds RichBlockTable blocks with
+  `is_striped` default true, opt-in `is_bordered`/`is_compact`, header cells
+  with `is_header: true`, empty values rendered `—`, and 1000-row results
+  truncated with a caller-localized "+N more" row (column-width padded).
+- `tgcloud/lib/render/buttons.js` — `pack`/`assertCallbackData` for the §6.2
+  `<area>:<action>[:<id>[:<arg>]]` grammar with a UTF-8 byte counter (no
+  Buffer/TextEncoder) enforcing ≤64 bytes; `insideRows`/`insideButtonRow`/
+  `buttonsBlock` (RichBlockButtons, `align: 'center'`, max 3/row, styles
+  green→success, blue→primary, red→danger, default→omit style field) and
+  `outsideRows`/`outsideButtonRow`/`inlineKeyboard` (InlineKeyboardMarkup
+  with `style` and `icon_custom_emoji_id`; `disabled` is the `{}` object).
+  Custom emoji IDs resolve through `config.resolveEmojiId` only when owner
+  Premium is on; otherwise labels degrade to plain text.
+- `tgcloud/lib/render/details.js` — `details`, `offDetails` (`Off (N)`),
+  `allSettings`: RichBlockDetails `{ type: 'details', summary, blocks,
+  is_open }`, collapsed (`is_open: false`) by default with an explicit
+  expanded variant carrying the nested blocks.
+- `tgcloud/lib/render/banner.js` — `photoBlock` (RichBlockPhoto),
+  `bannerBlock` (startbanner.jpg; returns null while `BANNER.FILE_ID` is the
+  task-11.1 placeholder), `headingBlock`/`sectionHeading` (section headings).
+- `tgcloud/lib/render/markup.js` — `text`, `bold`, `italic`, `link`,
+  `customEmoji` (tgiosicons + R4/L13 degrade to plain text via
+  `resolveEmojiId`), `dateTime` (RichTextDateTime delegated to
+  `lib/time/tz.js` `unixToLocalFormat` — Intl locale/offset, no string math),
+  and `parts` composition.
+- `tgcloud/lib/render/screens/catalog.js` — pure screen-catalog framework:
+  `defineScreen`, `registerScreen(s)`, `getScreen`/`hasScreen`/`listScreens`/
+  `listScreenIds`/`unregisterScreen`, `collectRenderExports`,
+  `findUnregisteredRenderers`, `assertInventoryComplete`, `screenByteSize`,
+  `validateScreen`/`assertScreen` (`SCREEN_MAX_BYTES = 64 * 1024`,
+  `SCREEN_LANGS = ['en','fa','ru']`). Ships the registry with 0 screens
+  (task 1.3 scope).
+- `tgcloud/lib/telegram/send.js` — single send/edit layer:
+  `classifyApiError` (429→retry with retry_after, 403→blocked + onBlocked
+  hook, 400 "message is not modified"→ignore, 400 "message to edit not
+  found"→fresh, else rethrow), `buildRichMessageParams`,
+  `createSendLayer(apiClient, hooks)` with `send`/`edit`/`editReplyMarkup`,
+  plus one-shot `send`/`edit`. Turns a screen spec into one
+  `sendRichMessage` / `editMessageText({ rich_message })` call (R1/R2/L18);
+  zero SDK imports (api client injected).
+- `tests/unit/render/table.test.mjs` — 12 tests (cells, header, striped
+  defaults, flags, key-value validation, 1000-winner truncation with
+  "+980 more", max/alias).
+- `tests/unit/render/buttons.test.mjs` — 13 tests (all pack shapes, byte
+  budget, grammar validation, style mapping, inside/outside builders,
+  Premium on/off emoji injection, disabled object, property test over
+  generated callbacks ≤64 bytes).
+- `tests/unit/render/details.test.mjs` — 5 tests (collapsed/expanded,
+  localized `Off (N)`/`All settings`, validation).
+- `tests/unit/render/markup.test.mjs` — 5 tests (bold/italic/link, emoji
+  degrade, Intl date formats incl. FA Persian-calendar digits, parts).
+- `tests/unit/render/banner.test.mjs` — 3 tests (photo, placeholder banner,
+  headings).
+- `tests/unit/render/send.test.mjs` — 9 tests (error classification, params,
+  injected fake client send/edit/markup, ignored/fresh/retry/blocked/rethrow,
+  one-shot helpers).
+- `tests/unit/screens/catalog-framework.test.mjs` — 12 tests (empty registry,
+  fixture registration, all-language fixture render + ≤64-byte callbacks +
+  label pass-through, duplicate/invalid definitions, unregister, inventory
+  diff, real screens directory scan, validateScreen shape/separation/callback/
+  64 KB guards).
+- `PROGRESS.md` — appended ledger row + this section; prior entries untouched.
+
+**Decisions / deviations (DECISION entries):**
+- **DECISION — rich block JSON field layout (S §7.1 vs Bot API docs):** the
+  spec names `RichBlockTable`/`RichBlockTableCell.is_header`,
+  `RichBlockButtons`/`RichMessageButton`, `RichBlockDetails`, `RichBlockPhoto`,
+  `RichText*` but does not spell out their JSON keys, and `docs/tgcloud-sdk.md`
+  does not document rich-message payloads. This task fixes the contract used
+  by every later screen: blocks `{ type: 'table', is_striped, is_bordered,
+  is_compact, rows: [[cell]] }` with `cell = { text, is_header? }`; buttons
+  `{ type: 'buttons', align: 'center', rows: [[button]] }` with button
+  `{ text, callback_data, style? }`; details `{ type: 'details', summary,
+  blocks, is_open }`; photo `{ type: 'photo', photo: { file_id } }`;
+  heading `{ type: 'heading', text, level }`; outside keyboard
+  `{ inline_keyboard: [[{ text, callback_data|url, style?,
+  icon_custom_emoji_id?, disabled? }]] }`; inline rich text nodes
+  `{ type: 'text'|'bold'|'italic'|'link'|'custom_emoji'|'date_time', ... }`.
+  Affected: S §7.1/§7.2, screen catalog fixtures, all Phase 2+ screens.
+- **DECISION — localization boundary (S §7.1, §13; task 1.4 not yet run):**
+  catalogs and `t()` arrive in task 1.4, so render builders accept
+  already-localized strings and contain NO user-facing copy (including the
+  `Off (N)` summary and `+N more` row, passed in by the screen/caller). The
+  buttons/manifest tests assert non-English labels flow through verbatim.
+  Task 1.4 must seed every label the screens use; the screen-catalog battery
+  then asserts no raw key/English fallback for fa/ru. Affected: S §7.1/§13,
+  QA §3/§10, task 1.4.
+- **DECISION — send layer dependency injection (S §7.1 R1, L18; task 1.3
+  entry check):** `tgcloud/lib/telegram/send.js` imports nothing from `sdk`
+  so its decision logic is pure-Node unit-testable without the platform; the
+  platform `api` object is injected via `createSendLayer(api)` (or the
+  one-shot `send(api, …)`/`edit(api, …)`). Handlers/tasks must construct the
+  layer with `api` and never call `api.send*` directly. Affected: S §7.1 R1,
+  L18, task 9.1 static lint, Phase 2 handlers/tasks.
+- **DECISION — callback grammar parts (S §6.2):** `pack` enforces the six
+  areas (`menu, gw, wiz, lang, adm, nav`), action `[A-Za-z][A-Za-z0-9_]*`
+  (camelCase allowed, e.g. `menu:createGame`), id `[A-Za-z0-9_-]+`, optional
+  arg `[A-Za-z0-9_.-]+` (arg requires id), and total UTF-8 bytes ≤64; no
+  per-part length cap is imposed beyond the 64-byte budget. Task 2.2's
+  callback router should parse the same grammar and answer every query.
+  Affected: S §6.2, QA §3 callback-grammar row, task 2.2.
+- **DECISION — winners table cap + localized "+N more":** QA §3 requires a
+  1000-winner results table to truncate with "+N more". `winnersTable`
+  defaults to 20 data rows (`RESULTS_TABLE_MAX_ROWS`) and requires a
+  `moreText(remaining)` callback supplied from `t()`; the overflow row is
+  padded to the table width with `{ text: '' }` cells. Affected: QA §3 table
+  row, S §9.7 results post (task 6.4), task 1.4 catalog key.
+- **DECISION — banner placeholder degrade (S §7.1/§7.2; config BANNER):**
+  `BANNER.FILE_ID` is `null` until task 11.1 uploads the real asset, so
+  `bannerBlock()` returns `null` while unset (menu can omit the photo block
+  gracefully); `photoBlock(fileId)` always builds when given a file_id.
+  Affected: S §7.2, feature §3, tasks 2.1/11.1.
+- **DECISION — screen-catalog fixture contract:** every `registerScreen`
+  entry requires a non-empty `fixtures` array whose entries have `name` and
+  a `lang` in `en/fa/ru`; `validateScreen` enforces `{ blocks, replyMarkup,
+  meta }`, rejects `parse_mode`, nested `inline_keyboard` in blocks,
+  `reply_markup` inside blocks, malformed/over-budget callback_data, and
+  payloads over 64 KB. The inventory diff flags any exported `render*`
+  function not registered. Affected: QA §3 L1 exit criteria, QA §10.
+
+**Gates / verification:**
+- Entry check: all 7 render/send modules exist, import cleanly in pure Node
+  with no SDK imports (only relative `../config.js`, `../time/tz.js`,
+  `../render/...` imports).
+- `node --check` on all 7 lib files + 7 test files → exit 0 each.
+- `npm run test-unit` → **145 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo**
+  (86 existing + 59 new tests); coverage lines/funcs: `table.js` 100%/100%
+  (branches 96.61%), `buttons.js` 100%/100%, `details.js` 100%/100%,
+  `banner.js` 100%/100%, `markup.js` 100%/100%, `screens/catalog.js`
+  100%/100%, `telegram/send.js` 100%/100% (branches 98.55%); overall lib
+  99.72% lines (≥90% L1 bar), existing suites untouched and green.
+- `npm run import-lint` → exit 0 (`OK: 0 giveaways file(s), 0 games file(s)
+  checked`).
+- Grep for TODO/FIXME/skipped tests on new files → none.
+
+**Spec quotes implemented:** S §7.1 "inside-box buttons ... `RichBlockButtons`
+block inside `InputRichMessage` ... `RichMessageButton` with `style`:
+`success`, `primary`, `danger`, or omitted"; "outside-box buttons ...
+`InlineKeyboardMarkup` (`reply_markup`) ... plain `InlineKeyboardButton`
+with `style` field ... and `icon_custom_emoji_id`"; "`lib/render/table.js` —
+`RichBlockTable` builder with `is_striped: true` ..., `is_bordered`,
+`is_compact`, header row via `RichBlockTableCell.is_header`"; "`buttons.js`
+— inside-box `RichBlockButtons` rows (max ~3 per row, `align: 'center'`) and
+outside-box `InlineKeyboardMarkup` rows; callback_data from the §6.2
+grammar"; "`details.js` — `RichBlockDetails` for collapsible sections
+(`Off (N)`, `All settings`) with `summary` + `blocks` + `is_open`";
+"`banner.js` — `RichBlockPhoto` for the banner image (startbanner.jpg) at top
+of the Main Menu, plus section headings"; "`markup.js` — inline text:
+`RichTextBold`, `RichTextItalic`, `RichTextCustomEmoji` (tgiosicons), links,
+`RichTextDateTime` (dates rendered in user's locale/timezone — no string
+math)"; R1 "every bot screen = one `sendRichMessage` (or edit of it) ... it
+returns a screen spec `{ blocks, replyMarkup, meta }`"; R2 "`editMessageText`
+is preferred ... on 400 'message is not modified' we swallow the error";
+R3 "long lists ... paginate inside the rich message via callback
+`nav:page:<n>`; page size 5"; R4 "custom emoji degrade to plain text if the
+owner ever loses Premium ... falls back per-field"; S §7.2 "One
+`sendRichMessage` with: banner photo block → headings → outside-box keyboard
+... `Create a game` renders as a disabled button ... `disabled: {}` in Bot
+API 10.5, not a boolean"; S §6.2 "`callback_data` budget is 1–64 bytes ...
+`<area>:<action>[:<id>[:<arg>]]`"; QA §3 table row "empty value cells render
+as `—`; 1000-winner results table truncates with '+N more' per R3"; buttons
+row "inside-box rows ... `RichBlockButtons` with `RichMessageButton` styles
+success/primary/danger/omitted; outside-box as `InlineKeyboardMarkup`;
+callback_data ≤ 64 bytes ... tgiosicons emoji IDs injected only when Premium
+flag on (L13) and degrade without it (R4); button-label i18n"; details row
+"`Off (N)` and `All settings` produce `RichBlockDetails` with correct
+summary, `is_open: false`; expanded variant carries full nested blocks;
+labels localized"; screens row "the screen catalog battery ... no screen
+exceeds 64 KB serialized ... all strings localized (no `en` leakage when
+lang=`fa`/`ru`)"; F §2 inside/outside strict distinction and native tables /
+colored buttons / collapsible sections; F §3 7-row Main Menu (outside-box
+under banner, rows 4 two buttons, row 6 links, exclusions).
+
+**Flagged (for task 1.4):** seed catalogs with every label consumed by
+render/screens (`wiz.review.off`/`All settings`, `results.more`/`+N more`,
+menu/hub/buttons labels) and make the screen-catalog battery assert no raw
+keys/English fallback for fa/ru; render modules contain no copy and receive
+all strings via `t()`.
+**Flagged (for task 2.2):** build the callback parser matching this task's
+`pack` grammar/64-byte budget; answer every callback query (H-07) and route
+the six areas safely.
+**Flagged (for task 2.1/11.1):** `bannerBlock()` returns `null` until
+`BANNER.FILE_ID` is set in task 11.1; the Main Menu must tolerate the null
+photo block until then (and use `photoBlock` once the file_id exists).
+**Flagged (for task 9.1):** `tgcloud/lib/telegram/send.js` intentionally
+imports no `sdk`; handlers/tasks must inject `api` into `createSendLayer`
+(or use the one-shot helpers), and static-lint rules should enforce no
+direct `api.send*`/`api.editMessage*` calls outside this file.
+**Flagged (standing):** full `npx tgcloud push` remains blocked by the
+pre-existing task 8.1 `static.source: "dist"` missing-folder issue; task 1.3
+requires no push/deploy (all new modules remain local until phase-end push).
 
 No other deviations; existing task 8.1 and prior flags stand.
