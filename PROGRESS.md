@@ -12,6 +12,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.3 | done — render engine (table/buttons/details/banner/markup) + screen-catalog framework + SDK-free send layer; 59 new unit tests green (new lib 100% lines), import-lint green | 2026-12-18 | Added `tgcloud/lib/render/{table,buttons,details,banner,markup}.js`, `tgcloud/lib/render/screens/catalog.js`, `tgcloud/lib/telegram/send.js`, `tests/unit/render/*.test.mjs`, `tests/unit/screens/catalog-framework.test.mjs`; see details below. |
 | 1.4 | done — en/fa/ru catalogs (388 keys each) + pure `t()` + deterministic Mini App messages export + activated i18n parity gate; 28 new unit tests green (173 total), parity/import-lint green | 2026-12-18 | Added `tgcloud/lib/i18n/{en,fa,ru,t}.js`, `scripts/export-messages.mjs`, `miniapp/src/messages.json`, `tests/unit/i18n/*.test.mjs`; updated `scripts/i18n-parity.mjs` + `package.json` (`messages-export`); see details below. |
 | 1.5 | done — pure kv-backed wizard FSM reducer + injected kv store adapter; 37 new unit tests green (210 total), wizard/fsmStore 99.41%/100% lines, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/fsm/wizard.js`, `tgcloud/lib/fsm/fsmStore.js`, `tests/unit/fsm/wizard.test.mjs`; see details below. |
+| 1.6 | done — pure commit-then-reveal RNG (`draw.js`) + security guards (`guards.js` + thin `guardsStore.js`); 47 new unit tests green (257 total), all security modules 100% lines/branches/funcs, nightly 1M RNG battery passed, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/security/{draw,guards,guardsStore}.js`, `tests/unit/security/{draw,guards}.test.mjs`; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1054,6 +1055,109 @@ No other deviations; prior flags stand.
   `timezone`, and `filters` definitions with `registerStep`; on
   `saveState.storage === 'spill'`, persist the payload in the `drafts` table
   (unique per user) and keep only the small kv pointer/state.
+- **Flagged (standing):** prior flags remain; full `npx tgcloud push` stays
+  blocked by the pre-existing task 8.1 `static.source: "dist"` missing-folder
+  issue and `tgcloud.jsonc` was intentionally untouched.
+No other deviations; prior flags stand.
+
+## Task 1.6 — lib/security: guards.js + draw.js (RNG core) (2026-12-18)
+
+**Status:** done.
+
+**Deliverables:**
+- `tgcloud/lib/security/draw.js` — pure-JS commit-then-reveal RNG core
+  (spec §9.2, §9.3; QA §3 draw row, §7.2): exports `SEED_BYTES=16`,
+  `SEED_HEX_LENGTH=32`, `RAND31_SPACE=2^31`, `RAND31_MAX`, `RAND31_REJECTION_CAP=64`,
+  `utf8Bytes` (lone surrogates → U+FFFD, matches `TextEncoder`/`Buffer`),
+  pure-JS `sha256Hex` (FIPS 180-4, verified against known vectors + Node
+  crypto across padding boundaries), `secureSeed()` (128 bits from
+  `crypto.getRandomValues`, 32 lower-case hex chars), `commitHash(seed,
+  giveawayId, n)`, `createRng(seed)` (sfc32 32-bit stream), `rand31(source)`,
+  `randBelow(max, source, cap)` (rejection sampling with bounded cap),
+  `fisherYatesSample(ids, k, seed)` and `replay(seed, ids, k)`. No imports, no
+  sdk/npm, no `Math.random`, no timers.
+- `tgcloud/lib/security/guards.js` — pure decision helpers (spec §6.1, §9.1,
+  §11.1/§11.2, §15.2, §16; QA §7.4): `floodCheck(counters, limit)` (count ≤
+  limit allowed; `> 20` trips), `adminGate(role, action)` with the full
+  `ADMIN_ROLE_MATRIX` (super/operator/support/non-admin × all nine QA §7.4
+  actions; unknown/missing/prototype names fail closed), `ownershipCheck`,
+  exact key derivations (`sentClaimKey`, `publishClaimKey`, `resultsClaimKey`,
+  `broadcastUserClaimKey`, `drawLockKey`, `joinLockKey`, `broadcastLockKey`,
+  `dailyClaimKey`, `referralClaimKey`) via `../config.js` `KEYS`, and
+  `FLOOD_LIMITS`/`FLOOD_WINDOWS_SEC` constants. Imports only `../config.js`.
+- `tgcloud/lib/security/guardsStore.js` — thin injected kv/cache adapter
+  (task 1.5 `fsmStore.js` pattern): `createGuardsStore({ cache, kv })` with
+  `flood`, one-time `claim*`/`lock*` helpers and `releaseJoinLock`, plus
+  exported `floodCmd`/`floodCb`/`claim` helpers. All keys/TTLs come from
+  `config.js`/`guards.js`; all calls awaited and atomic (`incr`/`add`/`delete`).
+- `tests/unit/security/draw.test.mjs` — 26 tests: sha256 known vectors +
+  Node cross-checks; UTF-8 edge cases; `secureSeed` (128 bits/stub/error);
+  `commitHash` fixture `5793883cffb9bdc31b0195a12f3c533febc8f9472d8b9358b07051345ab5aa9f`
+  + Uint8Array seed variant; PRNG/rejection-sampling boundary + bounded cap
+  test; partial Fisher-Yates permutation/tail property + min(n,k) edges
+  (k=0, empty, k≥n); replay determinism 3× over 100 random fixtures;
+  per-commit battery 20 seeds × n=1000, k=50 (chi-square p > 0.01); deep
+  battery n=100, k=10 (100k per commit; full 1M under `RNG_NIGHTLY=1` or
+  `--nightly` — chi-square p > 0.001, strict ±1.5% of k/n).
+- `tests/unit/security/guards.test.mjs` — 21 tests: source purity; flood
+  thresholds/forms/validation; complete admin matrix table test + fail-closed
+  cases; ownership allow/deny; every key derivation exact shape/config
+  template/frozen registry/validation; adapter client validation, exact
+  store/key/TTL call assertions, false-return propagation.
+- `PROGRESS.md` — appended ledger row + this section only (prior entries
+  untouched).
+
+**DECISION:** Spec §9.2 writes `sha256(seed || giveawayId || n)` without a
+byte encoding. Chosen canonical layout: seed bytes (UTF-8 of a string seed —
+including 32-char hex seeds — or raw bytes for a `Uint8Array` seed) followed
+by UTF-8 decimal `giveawayId` and UTF-8 decimal `n`, no separators; fixture is
+the SHA-256 of `"00112233445566778899aabbccddeeff42421000"` (matches Node
+`crypto.createHash('sha256')`).
+
+**DECISION:** Pure-JS PRNG is sfc32 over four 32-bit state words derived from
+128 seed bits (32-char hex seeds decoded to 16 bytes; other non-empty strings
+and non-16-byte `Uint8Array`s SHA-256-hashed to 16 bytes). All draws use
+`crypto.getRandomValues` only for the seed; no `Math.random`.
+
+**DECISION:** Partial Fisher-Yates runs `min(n,k)` swaps; the returned array
+lists winners in rank order first, then the unselected `n−k` ids restored to
+their original relative order (satisfies QA "remaining n−k keep original
+order" while winners match §9.2's partial-shuffle pseudocode; `k ≥ n` yields
+all ids ranked by full shuffle). `randBelow` rejects mod-bias values from the
+31-bit stream and falls back deterministically after the documented 64-draw
+cap so no source can loop forever.
+
+**DECISION:** Deep battery split follows the task block: per-commit default
+runs 100k draws with a 5-sigma multinomial tolerance per participant plus the
+same chi-square p > 0.001 gate; the full 1M battery asserts the strict reading
+of QA §7.2 ("within ±1.5% of k/n" = `0.015 * k/n`) and p > 0.001. Because
+`scripts/test-unit.mjs` passes no extra CLI flags to test files, nightly is
+enabled via `RNG_NIGHTLY=1` (the test also accepts `--nightly` when the file
+is invoked directly). Full 1M run executed now and passed (26/26 tests,
+8.4 s); must remain green before Phase 6.
+
+**DECISION:** Role matrix per spec §11.1/§11.2 + QA §7.4: `super` all nine
+actions; `operator` all except `admins.add`/`admins.remove`; `support` only
+`audit.read` (read-only); `non-admin` none. Task 7.2 should consume
+`adminGate` directly if screen-level refinements are later requested.
+
+**Flagged:**
+- **Flagged (for Phase 6 `drawGiveaway.js`):** use `drawState` commit step
+  ordering from spec §9.2 exactly: `secureSeed()` → `commitHash(seed, gid, n)`
+  stored with `phase:'committed'` before reveal → participant ids in
+  `(giveawayId, id ASC)` order → `fisherYatesSample(ids, winnerCount, seed)` →
+  insert winners with rank → reveal `phase:'revealed'` (seed + commitHash +
+  ids-hash) → enqueue verifyWinners. Re-verify with `replay(seed, ids, k)`
+  for audits.
+- **Flagged (for Phase 2/7 wiring):** handlers/endpoints/tasks instantiate
+  `createGuardsStore({ cache, kv })` with platform clients; call
+  `store.flood('cmd'|'cb', tgId)` for the flood guards and `adminGate(role,
+  action)` before every admin action; write the QA §7.4 audit-attempt row for
+  denied non-admin attempts (task 7.2).
+- **Flagged (nightly CI):** add an off-peak CI job running
+  `RNG_NIGHTLY=1 npm run test-unit` (or direct node invocation) before Phase 6
+  so the full 1M fair-draw battery stays exercised; per-commit runs the 100k
+  subset.
 - **Flagged (standing):** prior flags remain; full `npx tgcloud push` stays
   blocked by the pre-existing task 8.1 `static.source: "dist"` missing-folder
   issue and `tgcloud.jsonc` was intentionally untouched.
