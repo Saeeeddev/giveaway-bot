@@ -10,6 +10,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.1 | done — canonical `schema.js` (12 tables) applied on staging (12 safe migrations, dry-run zero pending) + inventory unit suite green | 2026-12-17 | Replaced schema stub with spec §5.2 verbatim; added `tests/unit/schema.test.mjs`; staged revision 2; see details below. |
 | 1.2 | done — pure parsers + emoji/bidi-safe truncation + timezone math; 57 new unit tests green (parse/truncate/tz 100% lines & funcs) | 2026-12-17 | Added `tgcloud/lib/text/parse.js`, `tgcloud/lib/text/truncate.js`, `tgcloud/lib/time/tz.js`, `tests/unit/text/parse.test.mjs`, `tests/unit/time/tz.test.mjs`; see details below. |
 | 1.3 | done — render engine (table/buttons/details/banner/markup) + screen-catalog framework + SDK-free send layer; 59 new unit tests green (new lib 100% lines), import-lint green | 2026-12-18 | Added `tgcloud/lib/render/{table,buttons,details,banner,markup}.js`, `tgcloud/lib/render/screens/catalog.js`, `tgcloud/lib/telegram/send.js`, `tests/unit/render/*.test.mjs`, `tests/unit/screens/catalog-framework.test.mjs`; see details below. |
+| 1.4 | done — en/fa/ru catalogs (388 keys each) + pure `t()` + deterministic Mini App messages export + activated i18n parity gate; 28 new unit tests green (173 total), parity/import-lint green | 2026-12-18 | Added `tgcloud/lib/i18n/{en,fa,ru,t}.js`, `scripts/export-messages.mjs`, `miniapp/src/messages.json`, `tests/unit/i18n/*.test.mjs`; updated `scripts/i18n-parity.mjs` + `package.json` (`messages-export`); see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -751,3 +752,182 @@ pre-existing task 8.1 `static.source: "dist"` missing-folder issue; task 1.3
 requires no push/deploy (all new modules remain local until phase-end push).
 
 No other deviations; existing task 8.1 and prior flags stand.
+
+## Task 1.4 — lib/i18n catalogs (en/fa/ru) + t() + parity gate activation (2026-12-18)
+
+**Status: done.** Spec refs read/implemented: S §13 (Internationalization
+FA/EN/RU + RTL), QA §10 (i18n / RTL testing), QA §2.2 (i18n parity gate
+definition), Appendix D row 1.4 (flat dot-namespaced keys; `t(lang,key,params)`;
+`Intl.PluralRules`; en/fa/ru key parity as build gate), plus feature §2–§4.7,
+§11.2 admin screens, §6.3 timezone capture, §9.5/§9.7 results notes, and task
+1.2/1.3 flagged keys.
+
+**Files created/changed:**
+- `tgcloud/lib/i18n/en.js`, `fa.js`, `ru.js` — flat dot-namespaced key → string
+  maps, **388 keys each**, same key sets and same placeholder counts. Seeded
+  screen-by-screen from the feature file for Phases 2–8: `common.*`, `errors.*`
+  (`generic`, `flood`, `notYourGiveaway`, `slowDown`, plus not-found/not-admin/
+  already-joined/finished/friends-only/not-eligible/invalid-input),
+  `menu.*` (7-row Main Menu, `Create a game`/`Coming soon`, no excluded
+  `Subscription`/`Top chats`), `hub.*`, `wiz.step1.*`–`wiz.step7.*` (titles,
+  prompts, presets, errors including all 8 `PARSE_ERROR_KEYS`), `wiz.tz.*`,
+  `wiz.review.*` (incl. `wiz.review.off` = `Off ({n})`, `allSettings`, toggles,
+  `Delete draft`), `review.*` table labels (POST/RESULTS/ENTRY FILTERS/TOKENS,
+  no `Gift link`/`Results video`/`NFT in the profile`), `launch.*`, `manage.*`,
+  `edit.*`, `conditions.*` (incl. `conditions.oneDevice` = `One device, one
+  entry` + note, premium/level/boosts/countries/subscribe/join/check-again),
+  `mygiveaways.*`, `profile.*`, `stars.*`, `stats.*`, `referrals.*`,
+  `commands.*`, `news.*`, `support.*`, `lang.*` (incl. multilingual header key
+  `lang.header` = `Language · زبان · Язык`, same in all three catalogs),
+  `adm.*` for all §11.2 screens (overview/broadcast/giveaways/users/admins/
+  audit + audit action labels), `draw.*` (results copy, fewer-participants
+  note, redrawn note, fingerprint/commit/seed, owner/winner DM/cancel notice),
+  `tokens.*` (per-friend/first/daily/friends-only/grants/ledger + count
+  family), `results.more` (`+{n} more`), and plural families
+  `results.participants`, `tokens.count`, `draw.participants`,
+  `review.characters`. FA and RU copy is native (not transliterated English).
+- `tgcloud/lib/i18n/t.js` — pure module (no SDK/npm imports). Exports
+  `t(lang,key,params,options)`, default `t`, `interpolate`,
+  `pluralCategory`, `isRtl`, `dir`, `rtlAttrs`, `formatDate` /
+  `formatDateTime`, `hasKey`, `getCatalog`, `resolveLang`,
+  `isSupportedLang`, `setStrictMissingKeys` / `isStrictMissingKeys`,
+  `CATALOGS`, `LANGS`, `RTL_LANGS`, `PLURAL_CATEGORIES`. `t()` resolves flat
+  keys, interpolates `{placeholder}` tokens, and when `params.n` is a finite
+  number selects `key.<Intl.PluralRules category>` then `key.other` then exact
+  `key`. Missing keys throw in unit-test runtime / strict option and return the
+  key in the production path; unknown language falls back to `en`. Dates
+  delegate to `lib/time/tz.js#unixToLocalFormat` — no string math.
+- `scripts/export-messages.mjs` — deterministic export merging en/fa/ru into
+  `miniapp/src/messages.json` (`{ en, fa, ru }`, sorted keys, 2-space JSON +
+  trailing newline), `--check` drift mode, and exported pure helpers
+  (`loadCatalogs`, `buildMessages`, `serializeMessages`, `exportMessages`,
+  `validateMessagesExport`, `checkMessagesExport`) consumed by tests and the
+  parity gate.
+- `miniapp/src/messages.json` — committed single-source export (388 keys × 3
+  languages), verified in sync.
+- `scripts/i18n-parity.mjs` — fully activated: real fail (exit 1) when catalogs
+  missing/empty/invalid, key missing in any language, placeholder names or
+  occurrence counts differ, `messages.json` missing/drifted, or any JSON
+  fixture under `tests/fixtures/{rendered,screens}` contains raw `${` /
+  `{placeholder}` leftovers. Exports `validateCatalogs`, `placeholdersOf`,
+  `findRawLeftovers`, `collectFixtureFiles`, `resolveCatalogExport`,
+  `isStringMap` and only runs `main()` on direct CLI execution.
+- `package.json` — added `"messages-export": "node scripts/export-messages.mjs"`
+  (existing scripts and devDependencies unchanged).
+- `tests/unit/i18n/t.test.mjs`, `catalog.test.mjs`, `parity.test.mjs`,
+  `dates-rtl.test.mjs` — 28 new tests covering interpolation, strict vs
+  production missing-key behavior, invalid-input validation, plural categories
+  and "N participants"/"N tokens"/"N participants entered" forms for
+  en/fa/ru, required key families + all `PARSE_ERROR_KEYS` + §11.2 admin
+  screens, multilingual header/native copy/exclusions, parity harness
+  positive/negative cases (missing key, placeholder name/count mismatch,
+  empty/invalid catalogs), rendered-leftover scanner, committed export sync and
+  drift detection, deterministic serialization, FA Persian-calendar date
+  formatting (year 1402 / Aban), RU 24h / EN locale default, and RTL marker
+  only for `fa`.
+
+**DECISION entries:**
+- **DECISION — plural families in flat maps (S §13 "flat key → string maps" +
+  "No plural inline hacks: counts use `Intl.PluralRules`"):** catalogs keep
+  flat string keys only, using `base.one` / `.few` / `.many` / `.other`
+  variants for count bases; `t()` selects via `Intl.PluralRules` per language
+  (`en-US`/`fa-IR`/`ru-RU`). All three catalogs define all four categories so
+  strict key parity holds; unused categories duplicate the correct local copy.
+  Affected: S §13, QA §3 i18n row, QA §10 parity gate.
+- **DECISION — missing-key behavior (task 1.4 "throw in tests / return key in
+  production path"):** default strict mode is enabled when running under a
+  test path (`*.test.*`, `tests/`, `--test`) and off in production/browser
+  isolates; explicit `{strict}` option / `setStrictMissingKeys` override it.
+  Parity gate makes missing keys unreachable in shipping catalogs. Affected:
+  S §13, task 1.4.
+- **DECISION — multilingual language-selector header (F §4.7):**
+  `lang.header` stores the combined readable header `Language · زبان · Язык`
+  identically in all three catalogs (plus localized `lang.title`,
+  `lang.explanation`, `lang.en/ru/fa`, `lang.item`, `lang.itemActive`,
+  `lang.mainMenu`, `lang.switched`, `lang.current`). Affected: F §4.7,
+  S §8.12, QA §10.
+- **DECISION — Mini App messages export shape (S §2.2/§13):**
+  `miniapp/src/messages.json` is `{ en, fa, ru }` with sorted keys and 2-space
+  JSON + trailing newline; `npm run messages-export` writes it and
+  `node scripts/export-messages.mjs --check` (and `npm run i18n-parity`)
+  verifies exact byte sync. Affected: S §13, QA §2.2, Phase 8 consumption.
+- **DECISION — RTL/date API surface (S §13; QA §10):** `isRtl`/`dir`/`rtlAttrs`
+  return RTL only for `fa` (`en`/`ru`/unknown are LTR via `en` fallback);
+  `formatDate`/`formatDateTime` are thin delegates to
+  `lib/time/tz.js#unixToLocalFormat` (FA Persian calendar, RU 24h, EN default).
+  Affected: S §13, QA §10, Phase 8 Mini App.
+- **DECISION — key names for task 1.3 flagged labels:** provided exact
+  `wiz.review.off` (`Off ({n})`) and `results.more` (`+{n} more`), plus
+  `wiz.review.allSettings` and `manage.allSettings` (`All settings`) for the
+  draft/manage collapsible sections. Affected: S §7.1/§13, QA §3 details/table
+  rows.
+- **DECISION — `/admin` command copy:** seeded `commands.admin` alongside the
+  feature §4.5 command list because S §11.1 defines `/admin`; no user-visible
+  behavior implemented here. Affected: F §4.5, S §11.1/§11.2.
+
+**Spec quotes implemented:** S §13 "Catalogs: `lib/i18n/{en,fa,ru}.js` — flat
+key → string maps (dot-namespaced: `gw.create.title`); `t(lang, key, params)`
+with `{n}` interpolation. **No plural inline hacks**: counts use
+`Intl.PluralRules` per language (FA/EN/RU rules differ)."; "The Mini App
+bundles the same catalogs at build time (imported from a shared
+`messages.json` — single source, exported by a small script to keep both in
+sync; CI checks key parity across the three files — a missing key fails the
+build)."; "Dates: `Intl.DateTimeFormat` ... with the user's saved offset; FA
+uses Persian calendar via `Intl` ..."; QA §10 "**Parity gate:**
+`scripts/i18n-parity.mjs` in CI — a key present in any catalog must be in all
+three; interpolation placeholders (`{n}`) must match across languages.";
+"**Render battery:** every screen-catalog fixture is rendered in all 3
+languages (unit) — asserts no key leakage ..., no English fallback visible for
+fa/ru users, `Intl` date formats correct (FA: Persian calendar; RU: 24h; EN:
+locale-default)."; "**RTL specifics (FA):** ... assertions check string
+content ..."; QA §2.2 "`scripts/i18n-parity.mjs` — fails if any key exists in
+one of en/fa/ru but not the others, or if any rendered test screen contains raw
+`${}`/`{n}` leftovers in any language."; Appendix D row 1.4 "flat
+dot-namespaced keys; `t(lang,key,params)`; `Intl.PluralRules`; key parity across
+en/fa/ru is a build gate"; F §4.7 "Multilingual header & explanation so any
+user can read it immediately"; F §4.1 `Off (N)`, `All settings`, `One device,
+one entry`, token rules; S §9.5 fewer-participants/redrawn notes; S §11.2 six
+admin screens.
+
+**Gates / verification:**
+- Entry check: `tgcloud/lib/i18n/` held only `.gitkeep`; `miniapp/src/` only
+  `.gitkeep`; `scripts/i18n-parity.mjs` was the inactive scaffold; prior tree
+  clean at HEAD `943a48e`.
+- `node --check` on `en.js`, `fa.js`, `ru.js`, `t.js`,
+  `scripts/export-messages.mjs`, `scripts/i18n-parity.mjs` → exit 0 each.
+- `npm run messages-export` → wrote `miniapp/src/messages.json`
+  (`en=388 fa=388 ru=388`).
+- `npm run i18n-parity` → exit 0: `[i18n-parity] OK: en=388 fa=388 ru=388
+  (0 rendered fixture file(s) scanned; messages export in sync)`.
+- `node scripts/export-messages.mjs --check` → exit 0: `[export-messages] OK:
+  miniapp/src/messages.json is in sync`.
+- `npm run test-unit` → exit 0: **173 pass, 0 fail, 0 cancelled, 0 skipped,
+  0 todo** (145 prior + 28 new). New lib coverage: `en.js`/`fa.js`/`ru.js`
+  100% lines/funcs, `t.js` 100% lines/funcs/branches 96.55%; all prior suites
+  untouched and still green.
+- `npm run import-lint` → exit 0: `[import-lint] OK: 0 giveaways file(s), 0
+  games file(s) checked`.
+- Forbidden-marker scan on new/modified files for `TODO|FIXME|.skip(` → no
+  matches. No secrets hardcoded; no `tgcloud.jsonc` changes; no push/deploy
+  performed (none required for task 1.4).
+
+**Flagged (for task 2.x screens):** renderers must pull all visible strings
+through `t(lang, key, params)` using the seeded families; count strings must
+call the plural base keys (`results.participants`, `tokens.count`,
+`draw.participants`, `review.characters`) with `{ n }` so
+`Intl.PluralRules` selects the form; draft review labels
+`wiz.review.off`/`wiz.review.allSettings` and manage `manage.allSettings`;
+tables use `results.more` for truncation. Screen catalog fixtures should add
+real `tests/fixtures/{rendered,screens}/*.json` so the parity gate scans them
+for raw leftovers.
+**Flagged (for Phase 8 Mini App):** import/consume `miniapp/src/messages.json`
+(exported by this task via `npm run messages-export`), and apply
+`dir('fa') === 'rtl'` / `rtlAttrs(lang)`; build/CI should run
+`node scripts/export-messages.mjs --check` before bundling.
+**Flagged (QA §10 human pass):** native Farsi and Russian speaker sign-off of
+the seeded copy (menu, wizard, conditions, results) is still required before
+launch; not automatable in L1.
+**Flagged (standing):** full `npx tgcloud push` remains blocked by the
+pre-existing task 8.1 `static.source: "dist"` missing-folder issue and
+`tgcloud.jsonc` was intentionally untouched; task 1.4 performed no push/deploy.
+No other deviations; prior flags stand.

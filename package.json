@@ -10,6 +10,7 @@
     "run": "tgcloud run",
     "test-unit": "node scripts/test-unit.mjs",
     "i18n-parity": "node scripts/i18n-parity.mjs",
+    "messages-export": "node scripts/export-messages.mjs",
     "import-lint": "node scripts/import-lint.mjs",
     "migrate-dryrun": "node scripts/migrate-dryrun.mjs",
     "deploy": "node -e \"console.error('miniapp not built until Phase 8'); process.exit(1)\""

@@ -1,0 +1,508 @@
+// tgcloud/lib/i18n/fa.js — Persian (Farsi) message catalog (spec §13).
+//
+// Flat dot-namespaced key → string map in exact key/placeholder parity with
+// en.js and ru.js (enforced by scripts/i18n-parity.mjs). Native Persian copy;
+// RTL layout is applied by the surfaces via dir('fa') === 'rtl'.
+
+const fa = {
+  // --- common ---------------------------------------------------------------
+  'common.yes': 'بله',
+  'common.no': 'خیر',
+  'common.back': '→ بازگشت',
+  'common.menu': 'منو',
+  'common.mainMenu': 'منوی اصلی',
+  'common.cancel': 'لغو',
+  'common.confirm': 'تأیید',
+  'common.openPost': 'مشاهده پست',
+  'common.next': 'بعدی',
+  'common.delete': 'حذف',
+  'common.save': 'ذخیره',
+
+  // --- errors ---------------------------------------------------------------
+  'errors.generic': 'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
+  'errors.flood':
+    'درخواست‌های بیش از حد. لطفاً کمی صبر کنید و دوباره تلاش کنید.',
+  'errors.notYourGiveaway': 'این قرعه‌کشی متعلق به شما نیست.',
+  'errors.slowDown':
+    'لطفاً کمی آهسته‌تر و بعداً دوباره تلاش کنید.',
+  'errors.notFound': 'قرعه‌کشی پیدا نشد.',
+  'errors.notAdmin':
+    'این عملیات فقط برای مدیران در دسترس است.',
+  'errors.alreadyJoined': 'شما قبلاً در این قرعه‌کشی شرکت کرده‌اید.',
+  'errors.finished': 'این قرعه‌کشی به پایان رسیده است.',
+  'errors.friendsOnly':
+    'این قرعه‌کشی فقط برای دوستان دعوت‌شده است.',
+  'errors.notEligible':
+    'هنوز شرایط شرکت را برآورده نکرده‌اید.',
+  'errors.invalidInput':
+    'ورودی معتبر نیست. لطفاً دوباره تلاش کنید.',
+
+  // --- main menu (§3) -------------------------------------------------------
+  'menu.title': 'منوی اصلی',
+  'menu.createGame': 'ساخت بازی',
+  'menu.comingSoon': 'به‌زودی',
+  'menu.giveaways': 'قرعه‌کشی‌ها',
+  'menu.activeGiveaways': 'قرعه‌کشی‌های فعال',
+  'menu.profile': 'پروفایل',
+  'menu.referrals': 'معرفی دوستان',
+  'menu.commands': 'دستورها',
+  'menu.news': 'اخبار',
+  'menu.support': 'پشتیبانی',
+  'menu.language': 'زبان',
+
+  // --- giveaways hub (§4.1; §8.1) -------------------------------------------
+  'hub.title': 'قرعه‌کشی‌های کانال',
+  'hub.description':
+    'قرعه‌کشی‌ها را در کانال‌ها و گروه‌های خود اجرا کنید: ربات پست شما را منتشر می‌کند، شرایط شرکت را بررسی و توکن اعطا می‌کند، برندگان را عادلانه انتخاب می‌کند و نتایج را منتشر می‌سازد.',
+  'hub.blockquote':
+    'شرکت‌ها به‌صورت خودکار بررسی می‌شوند و هر قرعه‌کشی قابل بازبینی است.',
+  'hub.createGiveaway': 'ساخت قرعه‌کشی',
+  'hub.myGiveaways': 'قرعه‌کشی‌های من',
+
+  // --- wizard step 1: channel or chat (§8.2) --------------------------------
+  'wiz.step1.title': 'کانال یا گروه',
+  'wiz.step1.prompt':
+    'یک پست فورواردشده از کانال/گروه، لینک، @username یا شناسه عددی ارسال کنید. ربات باید در آنجا مدیر باشد.',
+  'wiz.step1.prevChannels': 'کانال‌ها و گروه‌های متصل شما',
+  'wiz.step1.addChannel': '+ افزودن ربات به کانال',
+  'wiz.step1.addChat': '+ افزودن ربات به گروه',
+  'wiz.step1.cancel': 'لغو',
+  'wiz.step1.errRef':
+    'شناسه کانال یا گروه معتبر نیست. یک پست فورواردشده، لینک، @username یا شناسه -100… ارسال کنید.',
+
+  // --- wizard step 2: subscriptions ------------------------------------------
+  'wiz.step2.title': 'اشتراک‌ها',
+  'wiz.step2.prompt':
+    'تا ۱۰ کانال یا گروه الزامی را یکی‌یکی اضافه کنید.',
+  'wiz.step2.remove': 'حذف «{name}»',
+  'wiz.step2.noRequired': 'بدون کانال الزامی',
+  'wiz.step2.next': 'بعدی',
+  'wiz.step2.maxReached':
+    'حداکثر می‌توانید ۱۰ کانال یا گروه الزامی اضافه کنید.',
+  'wiz.step2.duplicate':
+    'این کانال یا گروه از قبل در فهرست است.',
+  'wiz.step2.errRef': 'شناسه کانال یا گروه معتبر نیست.',
+
+  // --- wizard step 3: giveaway post -----------------------------------------
+  'wiz.step3.title': 'پست قرعه‌کشی',
+  'wiz.step3.prompt':
+    'پست آماده قرعه‌کشی را (متن و/یا رسانه) ارسال کنید. قالب‌بندی حفظ می‌شود.',
+  'wiz.step3.errEmpty': 'پستی با متن یا رسانه ارسال کنید.',
+  'wiz.step3.errMedia':
+    'نوع رسانه پشتیبانی نمی‌شود. متن، عکس یا ویدیو با کپشن ارسال کنید.',
+
+  // --- wizard step 4: winners ------------------------------------------------
+  'wiz.step4.title': 'برندگان',
+  'wiz.step4.prompt':
+    'تعداد برندگان را انتخاب کنید (۱ تا ۱۰۰۰) یا عددی بفرستید.',
+  'wiz.step4.errWinners': 'یک عدد صحیح از ۱ تا ۱۰۰۰ ارسال کنید.',
+
+  // --- wizard step 5: start --------------------------------------------------
+  'wiz.step5.title': 'شروع',
+  'wiz.step5.prompt': 'قرعه‌کشی چه زمانی منتشر شود؟',
+  'wiz.step5.rightAway': 'همین حالا',
+  'wiz.step5.schedule': 'زمان‌بندی',
+  'wiz.step5.timezoneNeeded':
+    'ابتدا بگویید ساعت شما چند است.',
+
+  // --- wizard step 6: join button text & colour ------------------------------
+  'wiz.step6.title': 'دکمه عضویت',
+  'wiz.step6a.title': 'متن دکمه',
+  'wiz.step6a.prompt':
+    'متن دکمه عضویت را انتخاب یا متن دلخواه خود را ارسال کنید (حداکثر ۴۰ نویسه).',
+  'wiz.step6.presetJoin': 'عضویت',
+  'wiz.step6.presetClaim': 'دریافت',
+  'wiz.step6.presetGimme': 'به من بده',
+  'wiz.step6.presetGetIt': 'بگیرش',
+  'wiz.step6.presetClaimGift': 'دریافت هدیه',
+  'wiz.step6.presetTakePart': 'شرکت کن',
+  'wiz.step6.customText': 'متن دلخواه',
+  'wiz.step6.errJoinEmpty': 'متن دکمه نمی‌تواند خالی باشد.',
+  'wiz.step6.errJoinTooLong':
+    'متن دکمه باید ۴۰ نویسه یا کمتر باشد.',
+  'wiz.step6b.title': 'رنگ دکمه',
+  'wiz.step6b.prompt': 'رنگ دکمه عضویت را انتخاب کنید.',
+  'wiz.step6.colorGreen': 'سبز',
+  'wiz.step6.colorBlue': 'آبی',
+  'wiz.step6.colorRed': 'قرمز',
+  'wiz.step6.colorDefault': 'پیش‌فرض',
+
+  // --- wizard step 7: results ending -----------------------------------------
+  'wiz.step7.title': 'نتایج',
+  'wiz.step7.prompt': 'انتخاب کنید نتایج چه زمانی اعلام شود.',
+  'wiz.step7.byTime': 'بر اساس زمان',
+  'wiz.step7.byCount': 'بر اساس تعداد شرکت‌کنندگان',
+  'wiz.step7a.title': 'هدف تعداد شرکت‌کنندگان',
+  'wiz.step7a.prompt':
+    'تعداد هدف را انتخاب یا عدد دلخواه را ارسال کنید.',
+  'wiz.step7a.fallback':
+    'اگر به هدف نرسید، قرعه‌کشی پس از ۳ ماه به‌طور خودکار انجام می‌شود.',
+  'wiz.step7b.title': 'تاریخ و ساعت نتایج',
+  'wiz.step7b.prompt':
+    'تاریخ و ساعت را ارسال کنید؛ مثلاً `30.09 18:00`، `فردا 18:00` یا `در 3 روز`.',
+  'wiz.step7.preset1': 'تا ۱ روز',
+  'wiz.step7.preset3': 'تا ۳ روز',
+  'wiz.step7.preset7': 'تا ۷ روز',
+  'wiz.step7.errDateFormat':
+    'تاریخ را نتوانستم بخوانم. `30.09 18:00`، `فردا 18:00` یا `در 3 روز` را امتحان کنید.',
+  'wiz.step7.errTimeFormat':
+    'ساعت را به شکل `HH:MM` مثلاً `18:00` ارسال کنید.',
+  'wiz.step7.errPast': 'زمانی در آینده انتخاب کنید.',
+  'wiz.step7.errOverflow':
+    'این تاریخ خارج از محدوده است. تاریخی نزدیک‌تر انتخاب کنید.',
+
+  // --- timezone setup (§6.3) -------------------------------------------------
+  'wiz.tz.title': 'تنظیم منطقه زمانی',
+  'wiz.tz.prompt':
+    'الان ساعت شما چند است؟ این‌طور بفرستید: `14:30`',
+  'wiz.tz.errFormat': 'ساعت محلی خود را به شکل `14:30` ارسال کنید.',
+
+  // --- draft review & launch screen (§8.2) -----------------------------------
+  'wiz.review.title': 'قرعه‌کشی #{id} · پیش‌نویس',
+  'wiz.review.allSettings': 'همه تنظیمات',
+  'wiz.review.off': 'خاموش ({n})',
+  'wiz.review.seePost': 'مشاهده پست',
+  'wiz.review.launch': 'اجرای قرعه‌کشی',
+  'wiz.review.postAndButton': 'پست و دکمه',
+  'wiz.review.entryFilters': 'فیلترهای ورود',
+  'wiz.review.time': 'زمان',
+  'wiz.review.results': 'نتایج',
+  'wiz.review.dailyToken': 'توکن روزانه',
+  'wiz.review.friendsOnly': 'فقط دوستان',
+  'wiz.review.dailyTokenOn': 'توکن روزانه: روشن',
+  'wiz.review.dailyTokenOff': 'توکن روزانه: خاموش',
+  'wiz.review.friendsOnlyOn': 'فقط دوستان: روشن',
+  'wiz.review.friendsOnlyOff': 'فقط دوستان: خاموش',
+  'wiz.review.deleteDraft': 'حذف پیش‌نویس',
+  'wiz.review.previewText': 'پیش‌نمایش پست',
+
+  // --- review table labels (§4.1 A) ------------------------------------------
+  'review.post': 'پست',
+  'review.channel': 'کانال',
+  'review.picture': 'تصویر',
+  'review.media': 'رسانه',
+  'review.button': 'دکمه',
+  'review.winners': 'برندگان',
+  'review.start': 'شروع',
+  'review.resultsTrigger': 'محرک نتایج',
+  'review.resultsInChannel': 'نتایج در کانال',
+  'review.entryFilters': 'فیلترهای ورود',
+  'review.tokens': 'توکن‌ها',
+  'review.status': 'وضعیت',
+  'review.participants': 'شرکت‌کنندگان',
+  'review.results': 'نتایج',
+  'review.perFriend': 'برای هر دوست',
+  'review.dailyToken': 'توکن روزانه',
+  'review.friendsOnly': 'فقط دوستان',
+  'review.subscription': 'اشتراک',
+  'review.captcha': 'کپچا',
+  'review.on': 'روشن',
+  'review.offLabel': 'خاموش',
+  'review.settings': 'تنظیم',
+  'review.value': 'مقدار',
+  'review.withMedia': 'با رسانه',
+  'review.textOnly': 'فقط متن',
+  'review.photo': 'عکس',
+  'review.video': 'ویدیو',
+  'review.gif': 'گیف',
+  'review.separatePost': 'پست جداگانه',
+  'review.samePost': 'همان پست',
+  'review.byTime': 'بر اساس زمان',
+  'review.byCount': 'بر اساس تعداد شرکت‌کنندگان',
+  'review.targetCount': 'تعداد هدف',
+  'review.fallbackNote': 'قرعه‌کشی جایگزین پس از ۳ ماه',
+  'review.tokenPerFriend': '+۱ توکن',
+  'review.tokenFriend5': 'دوست پنجم +۲ بیشتر',
+  'review.tokenFriend10': 'دوست دهم +۵ بیشتر',
+  'review.tokenDailyNote': 'بازدید روزانه',
+  'review.joinButton': 'دکمه عضویت',
+  'review.characters.one': '{n} نویسه',
+  'review.characters.few': '{n} نویسه',
+  'review.characters.many': '{n} نویسه',
+  'review.characters.other': '{n} نویسه',
+
+  // --- launch confirmation & posted notification -----------------------------
+  'launch.confirm':
+    'قرعه‌کشی #{id} همین حالا اجرا شود؟ پست بلافاصله در «{channel}» منتشر می‌شود.',
+  'launch.confirmScheduled':
+    'قرعه‌کشی #{id} همین حالا اجرا شود؟ پست در «{channel}» در {time} منتشر می‌شود.',
+  'launch.yes': 'بله، اجرا کن',
+  'launch.no': 'خیر',
+  'launch.posted': 'قرعه‌کشی #{id} در «{channel}» منتشر شد.',
+  'launch.cancelled': 'اجرا لغو شد.',
+
+  // --- active giveaway management card (§4.1; §8.4) --------------------------
+  'manage.title': 'قرعه‌کشی #{id}',
+  'manage.status': 'وضعیت',
+  'manage.statusRunning': 'در حال اجرا',
+  'manage.statusScheduled': 'زمان‌بندی‌شده',
+  'manage.statusFinished': 'پایان‌یافته',
+  'manage.statusCancelled': 'لغوشده',
+  'manage.statusDraft': 'پیش‌نویس',
+  'manage.statusVerifying': 'در حال بررسی',
+  'manage.channel': 'کانال',
+  'manage.participants': 'شرکت‌کنندگان',
+  'manage.participantsSummary': '{n} · توکن‌ها: {tokens}',
+  'manage.winners': 'برندگان',
+  'manage.results': 'نتایج',
+  'manage.allSettings': 'همه تنظیمات',
+  'manage.edit': 'ویرایش',
+  'manage.linkTrackers': 'پیوندهای رهگیری',
+  'manage.drawNow': 'قرعه‌کشی همین حالا',
+  'manage.cancelGiveaway': 'لغو قرعه‌کشی',
+  'manage.openPost': 'مشاهده پست',
+  'manage.drawConfirm': 'قرعه‌کشی #{id} همین حالا انجام شود؟',
+  'manage.drawYes': 'بله، قرعه‌کشی کن',
+  'manage.cancelConfirm':
+    'قرعه‌کشی #{id} لغو شود؟ این کار قابل بازگشت نیست.',
+  'manage.cancelYes': 'بله، لغو کن',
+  'manage.cancelDone': 'قرعه‌کشی #{id} لغو شد.',
+  'manage.back': '→ بازگشت',
+
+  // --- edit running giveaway (§8.5) -------------------------------------------
+  'edit.title': 'چه چیزی در قرعه‌کشی #{id} تغییر کند؟',
+  'edit.blockquote':
+    'متن، تصویر و دکمه مستقیماً در کانال تغییر می‌کنند. شرایط جدید برای افرادی که بعد از ویرایش شرکت می‌کنند و هنگام بررسی برندگان اعمال می‌شود.',
+  'edit.postAndButton': 'پست و دکمه',
+  'edit.entryFilters': 'فیلترهای ورود',
+  'edit.time': 'زمان',
+  'edit.results': 'نتایج',
+  'edit.dailyToken': 'توکن روزانه',
+  'edit.saved': 'تغییرات ذخیره شد.',
+  'edit.conflict':
+    'قرعه‌کشی جای دیگری تغییر کرده بود. نسخه تازه نمایش داده شد.',
+  'edit.onlyScheduled':
+    'زمان شروع فقط در حالت زمان‌بندی‌شده قابل تغییر است.',
+  'edit.notAllowed':
+    'قرعه‌کشی #{id} در وضعیت فعلی قابل ویرایش نیست.',
+
+  // --- participant conditions screen (§4.1 C; §8.6) --------------------------
+  'conditions.title': '🎟 قرعه‌کشی #{id} در «{channel}»',
+  'conditions.blockquote':
+    'شرایط زیر را برآورده کنید و «عضویت» را بزنید. ربات همه موارد را بررسی می‌کند و به شما توکن می‌دهد.',
+  'conditions.subscription': 'اشتراک در «{channel}»',
+  'conditions.captcha': 'کپچا',
+  'conditions.premium': 'نیاز به تلگرام پرمیوم',
+  'conditions.accountLevel':
+    'سطح حساب حداقل {level}: سطح شما {current} است',
+  'conditions.channelBoosts':
+    'کانال «{channel}» را {count} بار تقویت کنید',
+  'conditions.countries': 'کشورها',
+  'conditions.countriesAllowed': 'فقط از این کشورها: {countries}',
+  'conditions.oneDevice': 'یک دستگاه، یک ورود',
+  'conditions.oneDeviceNote':
+    'هر حساب تلگرام فقط یک بار می‌تواند شرکت کند.',
+  'conditions.subscribe': 'عضویت در «{channel}»',
+  'conditions.join': 'عضویت',
+  'conditions.checkAgain': 'بررسی دوباره',
+  'conditions.openPost': 'مشاهده پست',
+  'conditions.met': 'انجام‌شده',
+  'conditions.notMet': 'انجام‌نشده',
+  'conditions.friendsOnly':
+    'این قرعه‌کشی فقط برای دوستان دعوت‌شده است.',
+  'conditions.alreadyJoined': 'شما قبلاً در این قرعه‌کشی شرکت کرده‌اید.',
+  'conditions.giveawayEnded': 'این قرعه‌کشی به پایان رسیده است.',
+  'conditions.giveawayCancelled': 'این قرعه‌کشی لغو شده است.',
+
+  // --- my giveaways list (§4.1 B; §8.3) --------------------------------------
+  'mygiveaways.title': 'قرعه‌کشی‌های من',
+  'mygiveaways.empty': 'هنوز قرعه‌کشی ندارید.',
+  'mygiveaways.item':
+    '{status} #{id} · {channel} · {participants}',
+  'mygiveaways.statusRunning': '🟢',
+  'mygiveaways.statusScheduled': '🕓',
+  'mygiveaways.statusDraft': '📝',
+  'mygiveaways.statusFinished': '🏁',
+  'mygiveaways.statusCancelled': '⛔',
+  'mygiveaways.page': 'صفحه {page}',
+  'mygiveaways.prevPage': 'قبلی',
+  'mygiveaways.nextPage': 'بعدی',
+
+  // --- profile & stars/stats (§4.3; §8.9) ------------------------------------
+  'profile.title': 'پروفایل',
+  'profile.breadcrumb': 'منوی اصلی › پروفایل',
+  'profile.summary': 'ستاره‌ها: {balance}',
+  'profile.starsLine': 'ستاره‌ها',
+  'profile.statsLine': 'آمار',
+  'profile.info':
+    'ستاره‌ها موجودی و راه‌های خرج کردن را نشان می‌دهد. آمار، قرعه‌کشی‌ها و بردهای شما را نشان می‌دهد.',
+  'profile.stars': 'ستاره‌ها',
+  'profile.stats': 'آمار',
+  'stars.title': 'ستاره‌ها',
+  'stars.balance': 'موجودی: {balance}',
+  'stars.info':
+    'موجودی و تاریخچه ستاره‌های شما. برداشت در فاز ۱ در دسترس نیست.',
+  'stars.history': 'تاریخچه',
+  'stars.noHistory': 'هنوز فعالیتی برای ستاره‌ها نیست.',
+  'stars.withdraw': 'برداشت',
+  'stars.withdrawUnavailable':
+    'برداشت بعداً در دسترس خواهد بود.',
+  'stats.title': 'آمار',
+  'stats.giveaways': 'قرعه‌کشی‌ها: {n}',
+  'stats.wins': 'بردها: {n}',
+  'stats.participants': 'شرکت‌کنندگان: {n}',
+  'stats.empty': 'هنوز آماری نیست.',
+
+  // --- referrals (§4.4; §8.8) ------------------------------------------------
+  'referrals.title': 'معرفی دوستان',
+  'referrals.description':
+    'دوستان خود را با پیوند شخصی خود دعوت کنید. در به‌روزرسانی‌های آینده، به‌عنوان همکار از سهم درآمد ربات یا پاداش معادل کاربران دعوت‌شده بهره‌مند می‌شوید.',
+  'referrals.yourLink': 'پیوند شما: {link}',
+  'referrals.invited': 'کاربران دعوت‌شده: {n}',
+  'referrals.share': 'اشتراک پیوند',
+  'referrals.empty': 'هنوز کاربری دعوت نکرده‌اید.',
+  'referrals.rewardNote':
+    'برای هر دوست +۱ توکن؛ برای دوست پنجم +۲ بیشتر و برای دوست دهم +۵ بیشتر.',
+
+  // --- commands (§4.5; §8.11) ------------------------------------------------
+  'commands.title': 'دستورها',
+  'commands.start': '/start — باز کردن منوی اصلی',
+  'commands.menu': '/menu — نمایش منوی اصلی',
+  'commands.giveaways': '/giveaways — مدیریت قرعه‌کشی‌های شما',
+  'commands.profile': '/profile — مشاهده ستاره‌ها و آمار',
+  'commands.language': '/language — تغییر زبان',
+  'commands.help': '/help — نمایش دستورها و راهنما',
+  'commands.admin': '/admin — باز کردن کنسول مدیریت',
+
+  // --- news & support (§4.6; §8.11) ------------------------------------------
+  'news.title': 'اخبار',
+  'news.open': 'باز کردن کانال اخبار',
+  'news.description': 'کانال رسمی اخبار ربات را دنبال کنید.',
+  'support.title': 'پشتیبانی',
+  'support.open': 'باز کردن گفتگوی پشتیبانی',
+  'support.description':
+    'به کمک نیاز دارید؟ با گروه رسمی پشتیبانی تماس بگیرید.',
+
+  // --- language selector (§4.7; §8.12) ---------------------------------------
+  'lang.title': 'زبان',
+  'lang.header': 'Language · زبان · Язык',
+  'lang.explanation':
+    'زبان خود را از زیر انتخاب کنید؛ همه پیام‌ها فوراً به‌روز می‌شوند.',
+  'lang.en': '🇬🇧 English',
+  'lang.ru': '🇷🇺 Русский',
+  'lang.fa': '🇮🇷 فارسی',
+  'lang.item': '{label}',
+  'lang.itemActive': '{label} ✅',
+  'lang.mainMenu': 'منوی اصلی',
+  'lang.switched': 'زبان تغییر کرد.',
+  'lang.current': 'زبان فعلی: {language}',
+
+  // --- admin console (§11.2) -------------------------------------------------
+  'adm.title': 'کنسول مدیریت',
+  'adm.denied': 'دسترسی مدیر لازم است.',
+  'adm.menu.overview': 'نمای کلی',
+  'adm.menu.broadcast': 'پیام همگانی',
+  'adm.menu.giveaways': 'قرعه‌کشی‌ها',
+  'adm.menu.users': 'کاربران',
+  'adm.menu.admins': 'مدیران',
+  'adm.menu.audit': 'گزارش ممیزی',
+  'adm.overview.title': 'نمای کلی',
+  'adm.overview.mau': 'تخمین کاربران فعال ماهانه (۳۰ روز): {n}',
+  'adm.overview.activeGiveaways': 'قرعه‌کشی‌های فعال: {n}',
+  'adm.overview.participantsToday': 'شرکت‌کنندگان امروز: {n}',
+  'adm.overview.queueDepth': 'عمق صف وظایف: {n}',
+  'adm.broadcast.title': 'پیام همگانی',
+  'adm.broadcast.compose': 'متن پیام همگانی را ارسال کنید.',
+  'adm.broadcast.preview': 'پیش‌نمایش',
+  'adm.broadcast.confirm':
+    'پیام همگانی برای همه کاربران فعال ارسال شود؟',
+  'adm.broadcast.send': 'ارسال پیام همگانی',
+  'adm.broadcast.cancel': 'لغو پیام همگانی',
+  'adm.broadcast.jobs': 'پیام‌های همگانی در حال اجرا',
+  'adm.broadcast.sent': 'ارسال‌شده: {sent}',
+  'adm.broadcast.failed': 'ناموفق: {failed}',
+  'adm.broadcast.none': 'پیام همگانی فعالی نیست.',
+  'adm.giveaways.title': 'قرعه‌کشی‌ها',
+  'adm.giveaways.searchPrompt':
+    'شناسه قرعه‌کشی، مالک یا کانال را برای جستجو ارسال کنید.',
+  'adm.giveaways.forceCancel': 'لغو اجباری',
+  'adm.giveaways.forceDraw': 'قرعه‌کشی اجباری',
+  'adm.giveaways.view': 'مشاهده کارت',
+  'adm.giveaways.notFound': 'قرعه‌کشی مطابقی پیدا نشد.',
+  'adm.users.title': 'کاربران',
+  'adm.users.searchPrompt':
+    'شناسه کاربر تلگرام را برای جستجو ارسال کنید.',
+  'adm.users.block': 'مسدود کردن کاربر',
+  'adm.users.unblock': 'رفع مسدودیت کاربر',
+  'adm.users.tokens': 'توکن‌ها: {n}',
+  'adm.users.wins': 'بردها: {n}',
+  'adm.users.participations': 'مشارکت‌ها: {n}',
+  'adm.users.notFound': 'کاربر پیدا نشد.',
+  'adm.users.blocked': 'کاربر مسدود شد.',
+  'adm.users.unblocked': 'مسدودیت کاربر برداشته شد.',
+  'adm.admins.title': 'مدیران',
+  'adm.admins.add': 'افزودن مدیر',
+  'adm.admins.remove': 'حذف مدیر',
+  'adm.admins.role': 'نقش',
+  'adm.admins.roleSuper': 'ارشد',
+  'adm.admins.roleOperator': 'اپراتور',
+  'adm.admins.roleSupport': 'پشتیبانی',
+  'adm.admins.prompt':
+    'شناسه کاربر تلگرام و نقش را ارسال کنید.',
+  'adm.admins.superOnly':
+    'فقط مدیران ارشد می‌توانند مدیران را مدیریت کنند.',
+  'adm.admins.added': 'مدیر اضافه شد.',
+  'adm.admins.removed': 'مدیر حذف شد.',
+  'adm.audit.title': 'گزارش ممیزی',
+  'adm.audit.empty': 'هنوز رکوردی در گزارش ممیزی نیست.',
+  'adm.audit.entry': '{admin} · {action} · {time}',
+  'adm.action.broadcast': 'پیام همگانی',
+  'adm.action.cancelGiveaway': 'لغو قرعه‌کشی',
+  'adm.action.draw': 'قرعه‌کشی اجباری',
+  'adm.action.blockUser': 'مسدود کردن کاربر',
+  'adm.action.unblockUser': 'رفع مسدودیت کاربر',
+  'adm.action.addAdmin': 'افزودن مدیر',
+  'adm.action.removeAdmin': 'حذف مدیر',
+
+  // --- draw results & notes (§9.5, §9.7) -------------------------------------
+  'draw.resultsTitle': '🎉 نتایج قرعه‌کشی #{id}',
+  'draw.resultsIntro':
+    'قرعه‌کشی #{id} در «{channel}» به پایان رسید. به برندگان تبریک می‌گوییم!',
+  'draw.rank': 'رتبه',
+  'draw.winner': 'برنده',
+  'draw.participants.one': '{n} شرکت‌کننده وارد شدند',
+  'draw.participants.few': '{n} شرکت‌کننده وارد شدند',
+  'draw.participants.many': '{n} شرکت‌کننده وارد شدند',
+  'draw.participants.other': '{n} شرکت‌کننده وارد شدند',
+  'draw.fewerParticipants':
+    'فقط {n} شرکت‌کننده وارد شدند — تعداد شرکت‌کنندگان کمتر از برندگان است، بنابراین همه شرکت‌کنندگان برنده شدند.',
+  'draw.redrawn': 'قرعه‌کشی برای {n} برنده حذف‌شده دوباره انجام شد.',
+  'draw.fingerprint': 'قرعه‌کشی قابل بازبینی',
+  'draw.commitHash': 'هش تعهد: {hash}',
+  'draw.seed': 'بذر افشاشده: {seed}',
+  'draw.resultsChannelNote': 'نتایج در «{channel}» منتشر شد.',
+  'draw.ownerDm': 'نتایج قرعه‌کشی #{id}',
+  'draw.winnerDm': 'شما برنده قرعه‌کشی #{id} در «{channel}» شدید!',
+  'draw.cancelledNotice':
+    'این قرعه‌کشی توسط صاحب آن لغو شد.',
+
+  // --- tokens (§4.1 TOKENS; §8.8) --------------------------------------------
+  'tokens.title': 'توکن‌ها',
+  'tokens.balance': 'موجودی توکن: {n}',
+  'tokens.perFriend': 'برای هر دوست',
+  'tokens.firstToken': 'توکن اولین ورود',
+  'tokens.friendBonus5': 'دوست پنجم +۲ بیشتر',
+  'tokens.friendBonus10': 'دوست دهم +۵ بیشتر',
+  'tokens.dailyToken': 'توکن روزانه',
+  'tokens.dailyTokenNote': 'بازدید روزانه یک توکن می‌دهد.',
+  'tokens.dailyClaimed': 'توکن روزانه دریافت شد.',
+  'tokens.dailyAlreadyClaimed': 'توکن امروز را قبلاً دریافت کرده‌اید.',
+  'tokens.friendsOnly': 'فقط دوستان',
+  'tokens.referralGrant': 'توکن دعوت: +{n}',
+  'tokens.entryGrant': 'توکن شرکت: +{n}',
+  'tokens.ledgerEmpty': 'هنوز تاریخچه توکنی نیست.',
+  'tokens.count.one': '{n} توکن',
+  'tokens.count.few': '{n} توکن',
+  'tokens.count.many': '{n} توکن',
+  'tokens.count.other': '{n} توکن',
+
+  // --- results helpers (§7.1 R3; QA §3) --------------------------------------
+  'results.more': '+{n} بیشتر',
+  'results.participants.one': '{n} شرکت‌کننده',
+  'results.participants.few': '{n} شرکت‌کننده',
+  'results.participants.many': '{n} شرکت‌کننده',
+  'results.participants.other': '{n} شرکت‌کننده',
+};
+
+export const catalog = fa;
+export default fa;
