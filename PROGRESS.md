@@ -11,6 +11,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.2 | done — pure parsers + emoji/bidi-safe truncation + timezone math; 57 new unit tests green (parse/truncate/tz 100% lines & funcs) | 2026-12-17 | Added `tgcloud/lib/text/parse.js`, `tgcloud/lib/text/truncate.js`, `tgcloud/lib/time/tz.js`, `tests/unit/text/parse.test.mjs`, `tests/unit/time/tz.test.mjs`; see details below. |
 | 1.3 | done — render engine (table/buttons/details/banner/markup) + screen-catalog framework + SDK-free send layer; 59 new unit tests green (new lib 100% lines), import-lint green | 2026-12-18 | Added `tgcloud/lib/render/{table,buttons,details,banner,markup}.js`, `tgcloud/lib/render/screens/catalog.js`, `tgcloud/lib/telegram/send.js`, `tests/unit/render/*.test.mjs`, `tests/unit/screens/catalog-framework.test.mjs`; see details below. |
 | 1.4 | done — en/fa/ru catalogs (388 keys each) + pure `t()` + deterministic Mini App messages export + activated i18n parity gate; 28 new unit tests green (173 total), parity/import-lint green | 2026-12-18 | Added `tgcloud/lib/i18n/{en,fa,ru,t}.js`, `scripts/export-messages.mjs`, `miniapp/src/messages.json`, `tests/unit/i18n/*.test.mjs`; updated `scripts/i18n-parity.mjs` + `package.json` (`messages-export`); see details below. |
+| 1.5 | done — pure kv-backed wizard FSM reducer + injected kv store adapter; 37 new unit tests green (210 total), wizard/fsmStore 99.41%/100% lines, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/fsm/wizard.js`, `tgcloud/lib/fsm/fsmStore.js`, `tests/unit/fsm/wizard.test.mjs`; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -930,4 +931,130 @@ launch; not automatable in L1.
 **Flagged (standing):** full `npx tgcloud push` remains blocked by the
 pre-existing task 8.1 `static.source: "dist"` missing-folder issue and
 `tgcloud.jsonc` was intentionally untouched; task 1.4 performed no push/deploy.
+No other deviations; prior flags stand.
+
+## Task 1.5 — lib/fsm/wizard.js (kv-backed FSM) (2026-12-18)
+
+**Status:** done.
+
+**Deliverables:**
+- `tgcloud/lib/fsm/wizard.js` — pure reducer core `(stateIn, event) ->
+  { stateOut, actions[] }` with relative import `../config.js` only (no sdk,
+  no npm packages). State shape: `{ step, data, history, updatedAt }` (unix
+  seconds). Exports the declarative step registry (`defineStep`,
+  `registerStep`, `hasStep`, `getStep`, `listSteps`, `unregisterStep`),
+  `createWizardReducer` (injectable steps/transitions/clock) and default
+  `reduce`/`wizardReducer`, `createInitialState`, `isExpired`, `kvByteLength`,
+  `kvBudget`, canonical step names (`step1`–`step7` + `timezone` + `filters`),
+  TTL/spill constants, and event/action type constants.
+- `tgcloud/lib/fsm/fsmStore.js` — thin injected-kv adapter (`getState`,
+  `saveState`, `deleteState`, `createFsmStore(kvClient)`) using
+  `KEYS.fsmKey(tgId)` (`fsm:<tgId>`) and `TTL.fsmKey` (24 h = 86400 s) from
+  `../config.js`; no sdk import, marked `PHASE 2 WIRING` / `PHASE 3 WIRING`.
+- `tests/unit/fsm/wizard.test.mjs` — pure-Node unit suite covering every QA §3
+  fsm row case: all seven step transitions + timezone sub-dialog + filters
+  editor; Back pops with data intact; invalid text/callback keeps the step
+  with `errorKey` and no advance; new wizard replaces old (with draft-exists
+  `confirmReplace`/`cancelReplace` flow); 24 h expiry boundary; ~50 KB spill
+  boundary; store adapter key/TTL/error paths.
+
+**Behavior contracts:**
+- Step definition contract: `{ render(user, data, { errorKey }), onText(data,
+  text), onCallback(data, arg) }`; directives are `{ data?, errorKey?, next? |
+  advance?, back?, cancel?, deleteDraft? }`. `data` is a shallow patch merged
+  into accumulated wizard data.
+- Parse failure (`errorKey`) re-renders the current step and takes precedence
+  over every transition directive, so invalid input never advances.
+- `next: true` walks `step1 → step2 → … → step7`; named sub-dialog targets
+  (`timezone`, `filters`) and any step name registered by Phase 3 are allowed
+  unless a custom transition policy rejects them. Back pops the history stack
+  with data intact (including sub-dialog returns and root no-op).
+- `start` with an active non-expired wizard emits `confirmReplace` without
+  replacing; `confirmReplace`/`start {confirmed:true}` replaces via
+  `deleteState('replaced')` + `saveState`; expired state is deleted on input,
+  back, cancelReplace, or start (`reason: 'expired'`); cancel/deleteDraft
+  clears state.
+- `kvBudget(data)` computes JSON UTF-8 byte length and returns `'spill'` only
+  when strictly greater than `LIMITS.DRAFT_SPILL_BYTES` (50 KiB), else `'kv'`.
+- `isExpired(state, now, ttlSec = 24h)` returns true strictly when
+  `floor(now) - floor(updatedAt) > ttlSec`; missing `updatedAt` is not proven
+  stale (kv TTL still bounds it).
+- Every transition emits `saveState` (`storage: 'kv'|'spill'`) and `render`
+  actions; reducer never touches kv. `fsmStore` validates kv client shape
+  (`get`/`set`/`delete`), keys via `KEYS.fsmKey`, and writes with
+  `{ ttl: TTL.fsmKey }`.
+
+**Spec quotes implemented (S §6.3; QA §3 fsm row):**
+- S §6.3: "State: `kv.set('fsm:<tgId>', { step, data })` — one active wizard
+  per user; starting a new one replaces the old (with a confirm screen if a
+  draft exists)."
+- S §6.3: "Steps are declarative: each step = `{ render(user, data),
+  onText(data, text), onCallback(data, arg) }`; `wizard.js` persists `data`
+  after each transition and enforces **back-navigation** (`← Back` pops to
+  previous step's render with data intact)."
+- S §6.3: "on parse failure the step re-renders with a localized error and
+  **does not advance**."
+- S §6.3: "Draft expiry: `sweepStaleWizards.js` (hourly cron) drops FSM states
+  older than 24 h and their `drafts` rows; `Delete draft` button deletes
+  immediately."
+- QA §3: "`tests/unit/fsm/wizard.test.mjs` | §6.3 | reducer: step transitions
+  for all 7 steps + timezone sub-dialog + filters editor; Back pops with data
+  intact; invalid text keeps step; new wizard replaces old; draft-expiry
+  predicate (24 h)".
+- Task 1.5 plan: draft payload spill `> ~50KB (L8 — the spill path is a pure
+  function decision: kvBudget(data) → 'kv' | 'spill')`; entry check "reducer
+  imports cleanly; store adapter marked for Phase 2 wiring."
+
+**Decisions:**
+- **DECISION — spill persistence boundary:** the pure reducer decides the
+  storage route via `kvBudget` and emits `saveState` with `storage:
+  'kv'|'spill'`; writing the spilled payload to the `drafts` table (and the
+  small kv pointer via `draft:<tgId>`) is left to the Phase 3 step/handler
+  wiring, matching task 1.5's pure-decision scope. Affected: S §6.3/L8,
+  task 1.5, Phase 3.
+- **DECISION — state/history shape and step IDs:** wizard state persists
+  `{ step, data, history, updatedAt }` (superset of §6.3's `{ step, data }`)
+  so Back can pop the stack with data intact; canonical IDs are `step1`–`step7`,
+  `timezone`, `filters` with Phase 3 registering real step modules by name.
+  `updatedAt` uses unix seconds per conventions. Affected: S §6.3/§8.2, QA §3
+  fsm row, Phase 3.
+- **DECISION — injected store adapter:** `fsmStore.js` accepts an
+  `sdk/kv`-shaped client (`createFsmStore(kv)` / named functions taking
+  `kvClient`) instead of importing `sdk/kv`, keeping it pure-Node importable
+  and testable; marked for Phase 2 wiring with the platform kv client.
+  Affected: task 1.5 entry check, Phase 2.
+
+**Gates / verification:**
+- Entry check: `tgcloud/lib/fsm/` and `tests/unit/fsm/` held only `.gitkeep`;
+  prior tree clean at HEAD `bb944d2`; config constants and adjacent pure-module
+  conventions reviewed.
+- `node --check tgcloud/lib/fsm/wizard.js` / `fsmStore.js` /
+  `tests/unit/fsm/wizard.test.mjs` → exit 0 each.
+- Pure-import check in suite: source files import only `../config.js`, no
+  `sdk`/npm imports, no dynamic import/require.
+- `npm run test-unit` → exit 0: **210 pass, 0 fail, 0 cancelled, 0 skipped,
+  0 todo** (37 new tests). Coverage: `wizard.js` 99.41% lines / 97.28%
+  branches / 100% funcs; `fsmStore.js` 100% lines/branches/funcs; overall lib
+  coverage above the ≥90% line gate (all files 94.18% lines, `tgcloud/lib`
+  modules 100% except `wizard.js` at 99.41%).
+- `npm run import-lint` → exit 0: `[import-lint] OK: 0 giveaways file(s), 0
+  games file(s) checked`.
+- `npm run i18n-parity` → exit 0: `[i18n-parity] OK: en=388 fa=388 ru=388
+  (0 rendered fixture file(s) scanned; messages export in sync)`.
+- Forbidden-marker scan (`TODO|FIXME|.skip(` / skipped tests) on new files →
+  no matches. No secrets; no `tgcloud.jsonc` changes; no push/deploy
+  performed (not required for task 1.5).
+
+**Flagged:**
+- **Flagged (for Phase 2 handlers):** instantiate `createFsmStore(kv)` with
+  platform kv, execute returned actions (`saveState`/`deleteState`/`render`),
+  and route `confirmReplace` actions to the draft-exists confirm screen before
+  committing replacement.
+- **Flagged (for Phase 3 wizard steps):** register the real `step1`–`step7`,
+  `timezone`, and `filters` definitions with `registerStep`; on
+  `saveState.storage === 'spill'`, persist the payload in the `drafts` table
+  (unique per user) and keep only the small kv pointer/state.
+- **Flagged (standing):** prior flags remain; full `npx tgcloud push` stays
+  blocked by the pre-existing task 8.1 `static.source: "dist"` missing-folder
+  issue and `tgcloud.jsonc` was intentionally untouched.
 No other deviations; prior flags stand.
