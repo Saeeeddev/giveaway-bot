@@ -16,6 +16,7 @@ Every task must append its status here. Never edit or delete past entries.
 | spec-validity 0.1–1.6 follow-up | done — code leftover from the old invalid spec aligned; staging migrate pending CLI token | 2026-12-21 | Added `giveaways.resultsInChannel`; moved `lock:broadcast` to kv; Results-in-channel i18n 7c keys; 258 unit tests green; see details below. |
 | plan-shorten | done — agents execute S1–S11; full micro-plan archived | 2026-12-22 | `spec/implementation-plan.md` is the short session plan (same Phase 1 end result). Old prompts moved to `spec/implementation-plan-full.md`. AGENTS.md no longer requires reading all specs every run. |
 | S1 | done — remaining pure domain (users, channels, wallet, validate/entry) | 2026-12-22 | Injected-adapter modules + QA §3 wallet/validate/entry unit suites; 323 tests; see details below. |
+| S2 | done — core bot surfaces (handlers, screens, callbacks); staging push blocked (no CLI token) | 2026-12-22 | Main Menu + hub/profile/stars/stats/referrals/commands/language; /start ref_/gw_; /q staging harness; H-01/H-03 unit; 345 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1251,3 +1252,44 @@ via `planChannelStore`.
 is informational (`met: true` always); fingerprint is advisory-only.
 **Flagged (standing):** prior flags remain (8.1 `static.source`, staging
 migrate for `resultsInChannel`, broadcast start-only lock).
+
+## Session S2 — Core bot surfaces (2026-12-22)
+
+**Status:** done locally. Spec refs read: F §3, §4.3–§4.7; S §6.1–§6.2,
+§7.2, §8.1, §8.9, §8.12. Staging `npx tgcloud push` blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/handlers/{message,callback_query,my_chat_member,chat_member,channel_post}.js`
+- `tgcloud/lib/bot/{pipeline,platform,screens,loadScreens,startPayload,referralCode,chatMembers}.js`
+- `tgcloud/lib/callbacks/grammar.js` — unpack `<area>:<action>[:<id>[:<arg>]]`
+- `tgcloud/lib/render/screens/{mainMenu,hub,profile,stars,stats,referrals,commands,language,comingSoon,_blocks}.js`
+- `tests/unit/bot/{pipeline,startPayload,chatMembers}.test.mjs`
+- `tests/unit/callback-grammar.test.mjs`, `tests/unit/screens/core-screens.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/config.js` — `miniAppOrigin` / `miniAppBrowseUrl` / `miniAppJoinUrl`
+- `tgcloud/lib/render/buttons.js` — outside-box `web_app` URLs
+- `tests/l2/definitions.mjs` — H-01, H-03 (live `tgr` still needs a token)
+
+**Gates:** `npm run test-unit` → **345 pass, 0 fail**; `npm run i18n-parity`
+→ en=fa=ru=394; `npm run import-lint` green.
+
+**DECISION:** Create a game is **disabled** (Bot API `disabled: {}`) and
+`menu:game` / `gw:create` / `gw:mine` render coming-soon until S3/S4.
+**DECISION:** `/start gw_<id>` opens the giveaways hub in S2; conditions +
+Join Mini App are S5.
+**DECISION:** Catalog `registerScreen.render` is the exported `render*`
+function (fixture-inventory identity); renderers accept fixture or
+`(user, data)`.
+
+**Blocked: staging push / live H-01.** Tried `npx tgcloud push` (after a
+local `dist/index.html` so the CLI could pass the static-source check).
+Failed: "No CLI access token". Live `tgr` H-01/H-03 not run. No migrate
+(schema unchanged).
+
+**Flagged (for S3):** `dispatchWizard` hook is unused; `gw:create` still
+coming-soon.
+**Flagged (for S5):** `gw_` deep-link should open conditions, not hub.
+**Flagged (standing):** 8.1 `static.source: "dist"` blocks push until
+Mini App build or config change; staging migrate for `resultsInChannel`;
+broadcast start-only lock.

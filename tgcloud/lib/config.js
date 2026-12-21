@@ -293,6 +293,38 @@ export const URLS = Object.freeze({
 });
 
 /**
+ * Mini App origin `https://app<id>.tgcloud.ai` (session S2 / S8). Browse is
+ * `/browse`; Join uses `/?gw=<id>` (not web_app start_param).
+ * @param {string|number|null|undefined} appId
+ * @returns {string}
+ */
+export function miniAppOrigin(appId) {
+  if (appId === undefined || appId === null || appId === '') {
+    return 'https://app.tgcloud.ai';
+  }
+  return `https://app${appId}.tgcloud.ai`;
+}
+
+/**
+ * Active Giveaways Mini App URL (`/browse`).
+ * @param {string|number|null|undefined} appId
+ * @returns {string}
+ */
+export function miniAppBrowseUrl(appId) {
+  return `${miniAppOrigin(appId)}/browse`;
+}
+
+/**
+ * Join Mini App URL `/?gw=<id>` (not web_app start_param).
+ * @param {string|number|null|undefined} appId
+ * @param {string|number} giveawayId
+ * @returns {string}
+ */
+export function miniAppJoinUrl(appId, giveawayId) {
+  return `${miniAppOrigin(appId)}/?gw=${giveawayId}`;
+}
+
+/**
  * tgiosicons custom-emoji IDs, one named slot per UI icon (spec §16; L13).
  * Single object: if the pack changes, edit this file only (spec §16).
  * PLACEHOLDERS: all ids are null until task 11.1 verifies the live pack
