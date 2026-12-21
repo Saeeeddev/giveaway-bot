@@ -1,7 +1,7 @@
 # Features Specification
 
 > **Status:** Phase 1 product contract. Remaining `TBD` items are listed in §6 and given engineering defaults in the technical spec §20.
-> **Planned Spec Docs:** `spec/01-features.md` (this file) → `spec/02-technical-spec (1).md` → `spec/03-testing-qa.md` → `spec/implementation-plan.md`
+> **Planned Spec Docs:** `spec/01-features.md` (this file) → `spec/02-technical-spec (1).md` → `spec/03-testing-qa.md` → `spec/implementation-plan.md` (short sessions). Archive: `spec/implementation-plan-full.md`.
 
 ---
 

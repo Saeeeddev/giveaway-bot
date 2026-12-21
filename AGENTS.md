@@ -1,9 +1,11 @@
 # AGENTS.md
 
 Orientation for every AI coding assistant (and human) working in this repo.
-Read this file, `PROGRESS.md`, and the three spec files (`spec/01-features.md`,
-`spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`) plus
-`spec/implementation-plan.md` before touching code.
+**Do not read the specs or the old full plan in full on every session.** Read
+this file, the `PROGRESS.md` ledger, the current session in
+`spec/implementation-plan.md`, and **only** the spec headings that session
+lists. Optional archive: `spec/implementation-plan-full.md` (micro-tasks —
+skip unless blocked).
 
 Platform SDK details (db, api, kv/cache, tasks, endpoints) live in
 [docs/tgcloud-sdk.md](docs/tgcloud-sdk.md). This file states the project rules
@@ -90,17 +92,23 @@ The deployed bot mirrors `tgcloud/` exactly (L16): no dead files, no stray
   bump an `err:`/`q:` counter).
 - Relative dates/locales use `Intl`; emoji-aware truncation only.
 
-## Workflow (spec implementation-plan §1)
+## Workflow (spec/implementation-plan.md)
 
+- **Sessions, not micro-tasks:** execute `S1`…`S11` from
+  `spec/implementation-plan.md`. Ship = **S1–S8**. S9–S11 are later.
+- **Cheap reads:** never open Features / technical spec / QA / the full plan
+  cover-to-cover for a session. Open only the headings listed under *Read*.
+- **Prompt:** `Do session S<N> from spec/implementation-plan.md.` plus the
+  token rules in that file.
 - **Debug loop:** `npx tgcloud run <module> '<json5 payload>'` executes local
   code against the real platform without deploying. Use it to iterate.
-- **Push only at phase ends unless the task says otherwise.**
+- **Push** at the end of sessions that add handlers/tasks/endpoints (S2+).
   `npx tgcloud push` deploys code/config/schedules (never data); `migrate` is a
   separate human-confirmed step. `npm run deploy` is the sanctioned
-  build-then-push path once the Mini App exists (placeholder until Phase 8).
-- **Scope fence:** implement ONLY the modules/behaviors the current task lists.
-  Do not refactor, rename, reorganize, or "improve" anything else — record any
-  concern in `PROGRESS.md` under `Flagged:` instead.
+  build-then-push path once the Mini App exists (S8).
+- **Scope fence:** implement ONLY the modules/behaviors the current session
+  lists. Do not refactor, rename, reorganize, or "improve" anything else —
+  record any concern in `PROGRESS.md` under `Flagged:` instead.
 - **Never delete or weaken an existing test.** Never use `--force` pushes;
   never run `migrate --yes` on warning-status changes.
 - **Staging vs production:** all development targets the staging bot/folder.
@@ -117,9 +125,10 @@ The deployed bot mirrors `tgcloud/` exactly (L16): no dead files, no stray
   what reality requires, chosen behavior, affected section/test id).
 - Bugs found in another task's module: do NOT fix here; add
   `Flagged: <file> <issue> <suspected cause>` and open a fix task.
-- After gates pass, land ONE commit: `task X.Y: <title>`.
+- After gates pass, land ONE commit: `session S<N>: <title>` (or `task X.Y`
+  if using the archived micro-plan).
 - If blocked (e.g. missing credentials/platform access), record
-  `Blocked: task X.Y` with what was tried and the smallest safe workaround,
+  `Blocked: session S<N>` with what was tried and the smallest safe workaround,
   commit, and stop. Never fabricate a passing gate.
 
 ## Platform SDK quick pointer

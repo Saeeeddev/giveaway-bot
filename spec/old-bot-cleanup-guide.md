@@ -6,7 +6,7 @@
 >
 > **It removes:** all deployed modules (handlers/endpoints/tasks/lib/schema), the entire old database (all tables and their data), all scheduled cron jobs, the deployed Mini App static site, the BotFather Mini App configurations, the custom menu button and the old command list.
 >
-> **When to run it:** any time before task 11.1 of `implementation-plan.md` (that task deploys the new bot to this same, now-clean, bot). The bot goes **silent** between the cleanup and the new deploy — plan the gap to be short, or announce maintenance to your users.
+> **When to run it:** any time before session **S11** of `spec/implementation-plan.md` (production cutover). The bot goes **silent** between the cleanup and the new deploy — plan the gap to be short, or announce maintenance to your users.
 
 ---
 
@@ -219,7 +219,7 @@ Every line must be true before you call the bot "clean":
 - [ ] The bot's **name and @username unchanged**; the bot still appears in search; old chats with users still open and can send messages to it.
 - [ ] User export file(s) from Step 3 saved somewhere safe (outside the repo).
 
-The bot is now an empty shell with its identity and its audience intact. Proceed to **task 11.1 of `implementation-plan.md`** to deploy the new system into it — and import the saved user list there if you want old users recognized immediately.
+The bot is now an empty shell with its identity and its audience intact. Proceed to **session S11 of `spec/implementation-plan.md`** to deploy the new system into it — and import the saved user list there if you want old users recognized immediately.
 
 ---
 

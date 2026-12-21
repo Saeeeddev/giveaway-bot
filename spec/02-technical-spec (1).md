@@ -2,7 +2,7 @@
 
 > **Project:** High-scale Telegram Giveaway Bot + 2 Mini Apps (Phase 1), Game Arena reserved (Phase 2)
 > **Source docs:** `spec/01-features.md` (product), [Bot API reference](https://core.telegram.org/bots/api) (Bot API 10.5, 22 Nov 2026), [Bots platform page](https://core.telegram.org/bots#replace-entire-websites), [Mini Apps guide](https://core.telegram.org/bots/webapps), [TG-13 blog post](https://telegram.org/blog/welcome-messages-buttons-TG-13) (25 Aug 2026; buttons-in-messages announced here — Rich Messages themselves shipped in Bot API 10.1 on 11 Jun 2026, `RichBlockButtons` on 24 Aug 2026), [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (tgcloud runtime), [Bot FAQ](https://core.telegram.org/bots/faq) (rate limits)
-> **File locations:** this contract lives at `spec/02-technical-spec (1).md`. Companion files: `spec/01-features.md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`.
+> **File locations:** this contract lives at `spec/02-technical-spec (1).md`. Companion files: `spec/01-features.md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md` (agents execute this). Archive: `spec/implementation-plan-full.md`.
 > **Status:** v1.0 — engineering-ready
 > **Scale target:** 100,000 monthly active users (MAU), ~25,000 DAU on peak days
 
@@ -158,7 +158,7 @@ giveaway-bot/
 │  └─ dist/                      # build output, referenced by tgcloud.jsonc "static"
 ├─ tgcloud.jsonc                 # { "static": {...}, "schedules": {...} }
 ├─ package.json                  # deploy/build/test scripts only
-└─ spec/01-features.md, spec/02-technical-spec (1).md, spec/03-testing-qa.md, spec/implementation-plan.md
+└─ spec/01-features.md, spec/02-technical-spec (1).md, spec/03-testing-qa.md, spec/implementation-plan.md (+ implementation-plan-full.md archive)
 ```
 
 Handler coverage is minimal on purpose: the platform wakes the bot **only for update types whose handler exists** (webhook `allowed_updates` is kept in sync by `npx tgcloud webhook sync`). We add no handler we don't use — an update type without a handler is ignored without cost.

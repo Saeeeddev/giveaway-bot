@@ -14,6 +14,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.5 | done — pure kv-backed wizard FSM reducer + injected kv store adapter; 37 new unit tests green (210 total), wizard/fsmStore 99.41%/100% lines, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/fsm/wizard.js`, `tgcloud/lib/fsm/fsmStore.js`, `tests/unit/fsm/wizard.test.mjs`; see details below. |
 | 1.6 | done — pure commit-then-reveal RNG (`draw.js`) + security guards (`guards.js` + thin `guardsStore.js`); 47 new unit tests green (257 total), all security modules 100% lines/branches/funcs, nightly 1M RNG battery passed, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/security/{draw,guards,guardsStore}.js`, `tests/unit/security/{draw,guards}.test.mjs`; see details below. |
 | spec-validity 0.1–1.6 follow-up | done — code leftover from the old invalid spec aligned; staging migrate pending CLI token | 2026-12-21 | Added `giveaways.resultsInChannel`; moved `lock:broadcast` to kv; Results-in-channel i18n 7c keys; 258 unit tests green; see details below. |
+| plan-shorten | done — agents execute S1–S11; full micro-plan archived | 2026-12-22 | `spec/implementation-plan.md` is the short session plan (same Phase 1 end result). Old prompts moved to `spec/implementation-plan-full.md`. AGENTS.md no longer requires reading all specs every run. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
