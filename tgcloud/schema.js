@@ -66,6 +66,7 @@ export const giveaways = table('giveaways', {
   endAt: integer('end_at'),                                // unix seconds (by_time)
   targetCount: integer('target_count'),                     // by_count
   fallbackAt: integer('fallback_at'),                       // created+90d for by_count giveaways (L1/§9.4)
+  resultsInChannel: text('results_in_channel').notNull().default('separate_post'), // 'separate_post' | 'reply_to_post' | 'edit_original'
   // filters
   captchaOn: boolean('captcha_on').notNull().default(true),
   premiumOnly: boolean('premium_only').notNull().default(false),

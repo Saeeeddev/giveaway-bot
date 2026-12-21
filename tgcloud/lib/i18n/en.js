@@ -145,6 +145,12 @@ const en = {
   'wiz.step7.errPast': 'Choose a time in the future.',
   'wiz.step7.errOverflow':
     'That date is out of range. Choose a nearer date.',
+  'wiz.step7c.title': 'Results in channel',
+  'wiz.step7c.prompt':
+    'Choose how winners are published in the run channel.',
+  'wiz.step7c.separatePost': 'Separate post',
+  'wiz.step7c.replyToPost': 'Reply to post',
+  'wiz.step7c.editOriginal': 'Edit original post',
 
   // --- timezone setup (§6.3) -------------------------------------------------
   'wiz.tz.title': 'Timezone setup',
@@ -201,7 +207,8 @@ const en = {
   'review.video': 'Video',
   'review.gif': 'GIF',
   'review.separatePost': 'Separate post',
-  'review.samePost': 'Same post',
+  'review.replyToPost': 'Reply to post',
+  'review.editOriginal': 'Edit original post',
   'review.byTime': 'By time',
   'review.byCount': 'By participant count',
   'review.targetCount': 'Target count',

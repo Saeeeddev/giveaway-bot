@@ -48,11 +48,9 @@ function extractUtcHourMinute(nowUtc) {
  *
  * Direction: east of UTC is positive (India = +330, Iran = +210) so that
  * `local = utc + offset` for formatting and `utc = local - offset` for
- * scheduling (`localToUnix`). Note: the literal subtraction in S §6.3 is
- * written as (utc - user); QA §3 row 2 ("India +5:30, Iran +3:30") and
- * §13's formatting contract require the opposite sign convention (user -
- * utc). The raw difference is normalized across midnight into [-720, +840]
- * so e.g. UTC 23:30 / user 03:00 yields +210 rather than -1230.
+ * scheduling (`localToUnix`). Spec §6.3: user local minus UTC, wrapped into
+ * [-720, +840]. Example: UTC 11:00 / user 14:30 → +210. Midnight wrap:
+ * UTC 23:30 / user 03:00 → +210, not −1230.
  *
  * @param {string} answerHHMM user's local time, "14:30"
  * @param {Date|number} nowUtc real UTC snapshot (Date, unix seconds, or ms)

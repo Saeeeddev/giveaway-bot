@@ -52,6 +52,13 @@ const REQUIRED_PREFIXES = [
 const REQUIRED_EXACT_KEYS = [
   'wiz.review.off',
   'wiz.review.allSettings',
+  'wiz.step7c.title',
+  'wiz.step7c.separatePost',
+  'wiz.step7c.replyToPost',
+  'wiz.step7c.editOriginal',
+  'review.separatePost',
+  'review.replyToPost',
+  'review.editOriginal',
   'results.more',
   'conditions.oneDevice',
   'conditions.oneDeviceNote',
@@ -136,6 +143,7 @@ test('excluded Phase-1 labels do not leak into the catalogs', () => {
     assert.equal(values.includes('Gift link'), false);
     assert.equal(values.includes('Results video'), false);
     assert.equal(values.includes('NFT in the profile'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(catalog, 'review.samePost'), false);
   }
 });
 

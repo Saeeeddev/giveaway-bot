@@ -27,6 +27,8 @@ function unix(year, month, day, hour = 0, minute = 0, second = 0) {
 
 describe('tzOffsetFromClockAnswer', () => {
   test('positive, negative and half-hour offsets against a mocked UTC snapshot', () => {
+    // Spec §6.3 sign check: UTC 11:00, user answers 14:30 → +210.
+    assert.equal(tzOffsetFromClockAnswer('14:30', unix(2026, 9, 17, 11, 0)), 210);
     // India +5:30: UTC 09:00, user answers 14:30.
     assert.equal(tzOffsetFromClockAnswer('14:30', new Date(Date.UTC(2026, 8, 17, 9, 0))), 330);
     // Iran +3:30 (historic half-hour): UTC 10:30, user answers 14:00.

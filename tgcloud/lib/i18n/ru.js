@@ -149,6 +149,12 @@ const ru = {
   'wiz.step7.errPast': 'Выберите время в будущем.',
   'wiz.step7.errOverflow':
     'Эта дата вне допустимого диапазона. Выберите дату поближе.',
+  'wiz.step7c.title': 'Результаты в канале',
+  'wiz.step7c.prompt':
+    'Выберите, как публиковать победителей в канале.',
+  'wiz.step7c.separatePost': 'Отдельный пост',
+  'wiz.step7c.replyToPost': 'Ответ на пост',
+  'wiz.step7c.editOriginal': 'Изменить исходный пост',
 
   // --- timezone setup (§6.3) -------------------------------------------------
   'wiz.tz.title': 'Настройка часового пояса',
@@ -205,7 +211,8 @@ const ru = {
   'review.video': 'Видео',
   'review.gif': 'GIF',
   'review.separatePost': 'Отдельный пост',
-  'review.samePost': 'Тот же пост',
+  'review.replyToPost': 'Ответ на пост',
+  'review.editOriginal': 'Изменить исходный пост',
   'review.byTime': 'По времени',
   'review.byCount': 'По числу участников',
   'review.targetCount': 'Целевое число',

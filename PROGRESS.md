@@ -13,6 +13,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.4 | done — en/fa/ru catalogs (388 keys each) + pure `t()` + deterministic Mini App messages export + activated i18n parity gate; 28 new unit tests green (173 total), parity/import-lint green | 2026-12-18 | Added `tgcloud/lib/i18n/{en,fa,ru,t}.js`, `scripts/export-messages.mjs`, `miniapp/src/messages.json`, `tests/unit/i18n/*.test.mjs`; updated `scripts/i18n-parity.mjs` + `package.json` (`messages-export`); see details below. |
 | 1.5 | done — pure kv-backed wizard FSM reducer + injected kv store adapter; 37 new unit tests green (210 total), wizard/fsmStore 99.41%/100% lines, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/fsm/wizard.js`, `tgcloud/lib/fsm/fsmStore.js`, `tests/unit/fsm/wizard.test.mjs`; see details below. |
 | 1.6 | done — pure commit-then-reveal RNG (`draw.js`) + security guards (`guards.js` + thin `guardsStore.js`); 47 new unit tests green (257 total), all security modules 100% lines/branches/funcs, nightly 1M RNG battery passed, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/security/{draw,guards,guardsStore}.js`, `tests/unit/security/{draw,guards}.test.mjs`; see details below. |
+| spec-validity 0.1–1.6 follow-up | done — code leftover from the old invalid spec aligned; staging migrate pending CLI token | 2026-12-21 | Added `giveaways.resultsInChannel`; moved `lock:broadcast` to kv; Results-in-channel i18n 7c keys; 258 unit tests green; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1162,3 +1163,44 @@ actions; `operator` all except `admins.add`/`admins.remove`; `support` only
   blocked by the pre-existing task 8.1 `static.source: "dist"` missing-folder
   issue and `tgcloud.jsonc` was intentionally untouched.
 No other deviations; prior flags stand.
+
+## Spec-validity follow-up — align 0.1–1.6 code with the corrected spec (2026-12-21)
+
+**Status:** done locally. Spec refs: S §5.2 `resultsInChannel`, §5.4 / §10.1
+`lock:broadcast` start-only kv claim, F §4.1 A.7c Results in channel, S §6.3
+timezone sign (already implemented in 1.2).
+
+**Files changed:**
+- `tgcloud/schema.js` + `tests/unit/schema.test.mjs` — added
+  `resultsInChannel` (`results_in_channel`, default `separate_post`; enum
+  `separate_post` | `reply_to_post` | `edit_original`).
+- `tgcloud/lib/config.js` + `tests/unit/config.test.mjs` —
+  `KEY_STORES.lockBroadcastKey` is `kv` (was incorrectly `cache`).
+- `tgcloud/lib/security/guardsStore.js` + `tests/unit/security/guards.test.mjs`
+  — `lockBroadcast()` uses `kv.add`; comments note continuation chunks must
+  `kv.set`, not `add`.
+- `tgcloud/lib/security/guards.js` — flood comments: 20 cmds / 60 s and 20
+  callback taps / 10 s (logic unchanged).
+- `tgcloud/lib/i18n/{en,fa,ru}.js` + `miniapp/src/messages.json` + catalog
+  tests — added `wiz.step7c.*`; replaced `review.samePost` with
+  `review.replyToPost` and `review.editOriginal`; catalogs now 394 keys each.
+- `tgcloud/lib/time/tz.js` + `tests/unit/time/tz.test.mjs` — comments match
+  the corrected formula; explicit UTC 11:00 + user 14:30 → +210 (already the
+  implementation).
+
+**Gates:** `npm run test-unit` → **258 pass, 0 fail**; `npm run i18n-parity`
+→ en=fa=ru=394; `npm run import-lint` green.
+
+**Blocked: staging migrate.** This environment has no `TGCLOUD_TOKEN` /
+`.env`, so `npm run migrate-dryrun` failed with "No CLI access token". After
+login, run `npx tgcloud push tgcloud/schema.js` then `npx tgcloud migrate`
+(expected: one safe additive column on `giveaways`) and
+`npm run migrate-dryrun` until zero pending. Do not `--yes` a warning-class
+change.
+
+**Flagged (for task 7.1):** `store.lockBroadcast(jobId)` is the **start-only**
+claim. Continuation chunks must `kv.set('lock:broadcast:<jobId>', …)` and
+must not call `lockBroadcast` again.
+
+**Flagged (standing):** task 8.1 `static.source: "dist"`; Join Mini App
+`?gw=<id>` still starts in tasks 5.1 / 8.1 / 8.2.

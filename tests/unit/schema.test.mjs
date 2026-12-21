@@ -80,6 +80,7 @@ const EXPECTED_TABLES = {
       "endAt: integer('end_at')",
       "targetCount: integer('target_count')",
       "fallbackAt: integer('fallback_at')",
+      "resultsInChannel: text('results_in_channel').notNull().default('separate_post')",
       "captchaOn: boolean('captcha_on').notNull().default(true)",
       "premiumOnly: boolean('premium_only').notNull().default(false)",
       "minAccountLevel: integer('min_account_level')",
@@ -312,5 +313,14 @@ test('giveaways includes drawRetryAt for the §9.1 retry grace', () => {
   const parsed = parseSchema(source);
   assert.ok(
     parsed.giveaways.columns.some((column) => column.startsWith("drawRetryAt: integer('draw_retry_at')")),
+  );
+});
+
+test('giveaways includes resultsInChannel for feature §4.1 A.7c', () => {
+  const parsed = parseSchema(source);
+  assert.ok(
+    parsed.giveaways.columns.some((column) =>
+      column.startsWith("resultsInChannel: text('results_in_channel').notNull().default('separate_post')"),
+    ),
   );
 });

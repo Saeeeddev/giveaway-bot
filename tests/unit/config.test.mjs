@@ -88,7 +88,7 @@ const KEY_STORE_TABLE = {
   floodCbKey: 'cache',
   lockDrawKey: 'cache',
   lockJoinKey: 'cache',
-  lockBroadcastKey: 'cache',
+  lockBroadcastKey: 'kv',
   subsKey: 'cache',
   cntPostKey: 'cache',
   langKey: 'cache',

@@ -150,6 +150,12 @@ const fa = {
   'wiz.step7.errPast': 'زمانی در آینده انتخاب کنید.',
   'wiz.step7.errOverflow':
     'این تاریخ خارج از محدوده است. تاریخی نزدیک‌تر انتخاب کنید.',
+  'wiz.step7c.title': 'نتایج در کانال',
+  'wiz.step7c.prompt':
+    'انتخاب کنید نتایج در کانال چگونه منتشر شود.',
+  'wiz.step7c.separatePost': 'پست جداگانه',
+  'wiz.step7c.replyToPost': 'پاسخ به پست',
+  'wiz.step7c.editOriginal': 'ویرایش پست اصلی',
 
   // --- timezone setup (§6.3) -------------------------------------------------
   'wiz.tz.title': 'تنظیم منطقه زمانی',
@@ -206,7 +212,8 @@ const fa = {
   'review.video': 'ویدیو',
   'review.gif': 'گیف',
   'review.separatePost': 'پست جداگانه',
-  'review.samePost': 'همان پست',
+  'review.replyToPost': 'پاسخ به پست',
+  'review.editOriginal': 'ویرایش پست اصلی',
   'review.byTime': 'بر اساس زمان',
   'review.byCount': 'بر اساس تعداد شرکت‌کنندگان',
   'review.targetCount': 'تعداد هدف',

@@ -7,7 +7,7 @@
 
 import { KEYS, TTL } from '../config.js';
 
-/** Flood limits per guard window (spec §6.1: > 20 taps/min trips). */
+/** Flood limits per guard window (spec §6.1: > 20 commands / 60 s, > 20 callback taps / 10 s). */
 export const FLOOD_LIMITS = Object.freeze({
   cmd: 20,
   cb: 20,
@@ -83,7 +83,7 @@ function normalizeActorId(value) {
  * Pure flood decision. `counters` may be the incremented counter number or an
  * object `{ count, limit? }`; `limit` overrides the object/default threshold.
  * A count equal to the limit is allowed; only `count > limit` trips the guard
- * (spec §6.1 "> 20 taps/min").
+ * (spec §6.1: > 20 commands / 60 s, > 20 callback taps / 10 s).
  *
  * @param {number | { count: number, limit?: number }} counters
  * @param {number} [limit]

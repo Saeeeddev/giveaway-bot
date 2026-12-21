@@ -107,7 +107,9 @@ export function createGuardsStore({ cache, kv } = {}) {
       return cache.delete(joinLockKey(giveawayId, userId));
     },
     lockBroadcast(jobId) {
-      return claim(cache, broadcastLockKey(jobId), TTL.lockBroadcastKey);
+      // Start-only claim on kv (spec §5.4 / §10.1). Continuation chunks must
+      // not call this; they refresh the key with kv.set.
+      return claim(kv, broadcastLockKey(jobId), TTL.lockBroadcastKey);
     },
     claimDaily(giveawayId, userId, localDate) {
       return claim(

@@ -82,7 +82,8 @@ export function lockJoinKey(giveawayId, userId) {
 }
 
 /**
- * Broadcast job lock key `lock:broadcast:<jobId>` — kv.add claim, 6 h TTL.
+ * Broadcast job lock key `lock:broadcast:<jobId>` — kv.add **start-only**
+ * claim, 6 h TTL. Continuation chunks must kv.set/refresh this key, not add.
  * Spec §5.4; §10.1.
  */
 export function lockBroadcastKey(jobId) {
@@ -254,7 +255,7 @@ export const KEY_STORES = Object.freeze({
   floodCbKey: 'cache', // volatile callback flood counter (spec §5.4)
   lockDrawKey: 'cache', // volatile draw lock claim (spec §5.4; §9.1)
   lockJoinKey: 'cache', // volatile join lock claim (spec §5.4)
-  lockBroadcastKey: 'cache', // volatile broadcast job lock (spec §5.4; §10.1)
+  lockBroadcastKey: 'kv', // persistent start-only broadcast job lock (spec §5.4; §10.1)
   subsKey: 'cache', // volatile subscription memo (spec §5.4)
   cntPostKey: 'cache', // volatile count-debounce memo (spec §5.4)
   langKey: 'cache', // volatile language fast-path (spec §5.4)

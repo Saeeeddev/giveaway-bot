@@ -152,7 +152,7 @@ describe('floodCheck thresholds and validation (spec §6.1, §5.4)', () => {
     assert.equal(Object.isFrozen(FLOOD_WINDOWS_SEC), true);
   });
 
-  test('more than 20 taps/min trips: 20 allowed, 21 blocked (cmd and cb)', () => {
+  test('more than 20 taps in the window trips: 20 allowed, 21 blocked (cmd and cb)', () => {
     for (const limit of [FLOOD_LIMITS.cmd, FLOOD_LIMITS.cb]) {
       const atLimit = floodCheck(20, limit);
       assert.deepEqual(atLimit, {
@@ -613,7 +613,7 @@ describe('guardsStore thin kv/cache adapter (spec §5.4, §15.2)', () => {
       ['kv', 'add', 'sent:broadcast:7:9001', 1, { ttl: 259200 }],
       ['cache', 'add', 'lock:draw:42', 1, { ttl: 300 }],
       ['cache', 'add', 'lock:join:42:9001', 1, { ttl: 30 }],
-      ['cache', 'add', 'lock:broadcast:job-5', 1, { ttl: 21600 }],
+      ['kv', 'add', 'lock:broadcast:job-5', 1, { ttl: 21600 }],
       ['kv', 'add', 'daily:42:9001:2026-12-18', 1, { ttl: 172800 }],
       ['kv', 'add', 'reft:12345', 1],
       ['cache', 'delete', 'lock:join:42:9001'],
