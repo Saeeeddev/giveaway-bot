@@ -179,7 +179,14 @@ function normalizeButton(descriptor, { inside, ownerHasPremium, ids, policy }) {
       : label;
     if (style) button.style = style;
   } else {
-    if (descriptor.url !== undefined) {
+    const webApp = descriptor.webApp ?? descriptor.web_app;
+    if (webApp !== undefined) {
+      const url = typeof webApp === 'string' ? webApp : webApp && webApp.url;
+      if (typeof url !== 'string' || url.length === 0) {
+        throw new TypeError('outside-box web_app url must be a non-empty string');
+      }
+      button.web_app = { url };
+    } else if (descriptor.url !== undefined) {
       if (typeof descriptor.url !== 'string' || descriptor.url.length === 0) {
         throw new TypeError('outside-box url must be a non-empty string');
       }
@@ -187,7 +194,7 @@ function normalizeButton(descriptor, { inside, ownerHasPremium, ids, policy }) {
     } else if (data !== undefined && data !== null && data !== '') {
       button.callback_data = assertCallbackData(data);
     } else {
-      throw new TypeError('outside-box buttons require url or callback_data');
+      throw new TypeError('outside-box buttons require url, web_app, or callback_data');
     }
     button.text = label;
     if (style) button.style = style;
