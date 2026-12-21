@@ -15,6 +15,7 @@ Every task must append its status here. Never edit or delete past entries.
 | 1.6 | done — pure commit-then-reveal RNG (`draw.js`) + security guards (`guards.js` + thin `guardsStore.js`); 47 new unit tests green (257 total), all security modules 100% lines/branches/funcs, nightly 1M RNG battery passed, import-lint/parity green | 2026-12-18 | Added `tgcloud/lib/security/{draw,guards,guardsStore}.js`, `tests/unit/security/{draw,guards}.test.mjs`; see details below. |
 | spec-validity 0.1–1.6 follow-up | done — code leftover from the old invalid spec aligned; staging migrate pending CLI token | 2026-12-21 | Added `giveaways.resultsInChannel`; moved `lock:broadcast` to kv; Results-in-channel i18n 7c keys; 258 unit tests green; see details below. |
 | plan-shorten | done — agents execute S1–S11; full micro-plan archived | 2026-12-22 | `spec/implementation-plan.md` is the short session plan (same Phase 1 end result). Old prompts moved to `spec/implementation-plan-full.md`. AGENTS.md no longer requires reading all specs every run. |
+| S1 | done — remaining pure domain (users, channels, wallet, validate/entry) | 2026-12-22 | Injected-adapter modules + QA §3 wallet/validate/entry unit suites; 323 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1205,3 +1206,48 @@ must not call `lockBroadcast` again.
 
 **Flagged (standing):** task 8.1 `static.source: "dist"`; Join Mini App
 `?gw=<id>` still starts in tasks 5.1 / 8.1 / 8.2.
+
+## Session S1 — Remaining pure domain (2026-12-22)
+
+**Status:** done. Spec refs read: S §5.1, §6.4, §8.8, §8.10, §18.2, §20
+D6/D12/D13; Q §3 wallet + validate + entry rows. Out of scope respected:
+no handlers, no screens.
+
+**Files created:**
+- `tgcloud/lib/users/{register,language,timezone}.js` — upsert on `tgId`
+  (`onConflictDoUpdate`); lang cache → db → `language_code` (fa/en/ru else
+  en); tz + `tz:` kv mirror; local calendar date for D12.
+- `tgcloud/lib/channels/{resolve,adminCheck,membership}.js` — L10 rights
+  (channel `can_post_messages`, group `can_send_messages`); injected api;
+  `subs:` memo key + chat_member invalidation helper.
+- `tgcloud/lib/wallet/{ledger,tokens,stars}.js` — append-only ledger;
+  referral 1–4 → +1, 5th → +3, 10th → +6; daily claim
+  `daily:<gid>:<uid>:<YYYY-MM-DD>` TTL 48h; Stars `spend`/`deposit` throw
+  `NOT_IMPLEMENTED`.
+- `tgcloud/lib/giveaways/{validate,entry}.js` — create/edit limits,
+  `resultsInChannel` enum, no Friends-only toggle while running, optimistic
+  `version`; `checkConditions` shared array (bot + Mini App).
+- `tests/unit/users/register.test.mjs`, `tests/unit/channels/resolve.test.mjs`,
+  `tests/unit/wallet/ledger.test.mjs`, `tests/unit/giveaways/validate.test.mjs`,
+  `tests/unit/entry/checkConditions.test.mjs`.
+
+**Gates:** `npm run test-unit` → **323 pass, 0 fail**; `npm run i18n-parity`
+→ en=fa=ru=394; `npm run import-lint` green.
+
+**DECISION:** Spec §8.8 writes `amount = 1 + (count >= 5 ? 2 : 0) + (count >= 10 ? 5 : 0)`,
+which pays **8** on the 10th friend. QA §3 and session S1 bind 10th → **+6**
+(1+5, not stacked with the 5th's +2). Implemented the QA table.
+
+**DECISION:** Daily token is the user-local calendar day (D12), not a rolling
+24 h window. QA's "rolling-window predicate" is implemented as "same local
+date → denied; next local date → allowed".
+
+**Flagged (for S2):** instantiate language/timezone/register with platform
+`cache`/`kv`/table builders; `chat_member` must call
+`invalidateMembershipMemo`; `my_chat_member` should upsert `channels.isBotAdmin`
+via `planChannelStore`.
+**Flagged (for S5):** `checkConditions` + `applyGrant` / `grantDailyToken` /
+`grantJoinToken`; friends-only = `user.referredBy != null`; one-device line
+is informational (`met: true` always); fingerprint is advisory-only.
+**Flagged (standing):** prior flags remain (8.1 `static.source`, staging
+migrate for `resultsInChannel`, broadcast start-only lock).
