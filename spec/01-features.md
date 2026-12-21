@@ -1,7 +1,7 @@
 # Features Specification
 
-> **Status:** Draft — high-level overview ready. Each section marked `TBD` will be expanded as detailed flows and reference screenshots are provided.
-> **Planned Spec Docs:** `01-features.md` (this file) → `02-technical-spec.md` → `03-testing-qa.md`
+> **Status:** Phase 1 product contract. Remaining `TBD` items are listed in §6 and given engineering defaults in the technical spec §20.
+> **Planned Spec Docs:** `spec/01-features.md` (this file) → `spec/02-technical-spec (1).md` → `spec/03-testing-qa.md` → `spec/implementation-plan.md`
 
 ---
 
@@ -95,6 +95,9 @@ Clicking **Giveaways** opens the **Channel giveaways** menu:
    - **7b — By time:** Prompts **Timezone setup** if not saved yet, then asks for results date/time (understands formats like `30.09 18:00`, `tomorrow 18:00`, `in 3 days` in FA/EN/RU).
      - **Inside-box buttons:** `In 1 day`, `In 3 days`, `In 7 days` (single row).
      - **Outside-box buttons:** `← Back` (default).
+   - **7c — Results in channel:** Choose how winners are published in the run channel. Default: `Separate post`.
+     - **Inside-box buttons:** `Separate post` (green, default) | `Reply to post` | `Edit original post`.
+     - **Outside-box buttons:** `← Back` (default).
    - **Timezone setup (when needed):** Asks *"What time is it for you right now? Send it like this: `14:30`"*.
      - **Inside-box buttons:** *(none)*
      - **Outside-box buttons:** `← Back` (default).
@@ -103,7 +106,7 @@ Clicking **Giveaways** opens the **Channel giveaways** menu:
 Displayed after Step 7 as `Giveaway #<id> · draft`, formatted with structured tables and expandable sections:
 
 - **POST table:** Channel, Post (length summary), Picture/Media type, Button (text & colour). *(No `Gift link`.)*
-- **RESULTS table:** Winners, Start time, Results trigger (date/time or participant target), Results in channel (`separate post` / etc.). *(No `Results video`.)*
+- **RESULTS table:** Winners, Start time, Results trigger (date/time or participant target), Results in channel (`Separate post` / `Reply to post` / `Edit original post`). *(No `Results video`.)*
 - **ENTRY FILTERS table + collapsible `Off (N)` block:**
   - Active by default: `Subscription`, `Captcha` (`on`/`off`).
   - Optional filters *(details TBD)*: `Premium only`, `Profile filters`, `Account level`, `Channel boosts`, `Countries`. *(No `NFT in the profile`.)*
@@ -111,12 +114,12 @@ Displayed after Step 7 as `Giveaway #<id> · draft`, formatted with structured t
 - **TOKENS table:**
   - `Per friend`: `+1 token`, 5th friend `+2 more`, 10th `+5 more`.
   - `Daily token`: daily return visit grants a token (boosts channel post views).
-  - `Friends only`: `off` / `on`.
+  - `Friends only`: `off` / `on`. When **on**, only users who started the bot through someone's referral/invite link (`referred_by` is set) may join this giveaway. When **off**, anyone who meets the other conditions may join.
 - **Inside-box buttons:**
   - `See the post` (live preview)
   - `Launch giveaway` (green)
   - `Post and button` | `Entry filters`
-  - `Time` | `Results`
+  - `Time` | `Results` *(Results also edits the end condition and `Results in channel`)*
   - `Daily token: on/off` (green when on / red when off)
   - `Friends only: on/off` (green when on / red when off)
 - **Outside-box buttons:** `Delete draft` (red) | `Menu` (default).
@@ -136,6 +139,9 @@ Once confirmed, the bot shows the live management card **`GIVEAWAY #<id>`** plus
      - `Edit` | `Link trackers`
      - `Draw the results now`
      - `Cancel giveaway` (red)
+   - **`Link trackers` screen:** referral/invite stats for this giveaway — total participants who arrived via a referral link, count of distinct referrers, and a per-referrer list (`<name or @username> · <N> invited participants`). Empty state when nobody joined via a referral.
+     - **Inside-box buttons:** *(none)*
+     - **Outside-box buttons:** `← Back`
    - **Outside-box buttons:**
      - `Open post` (link to channel post)
      - `← Back`
@@ -148,12 +154,12 @@ Opened via `Edit` (`What to change in giveaway #<id>`):
 - **Blockquote:** *"The text, picture and button change right in the channel. New conditions apply to people who join after the edit, and to the winners check."*
 - **Native tables** (same 4 tables as Draft — excluding `Gift link`, `Results video`, and `NFT in the profile`):
   - **POST table:** Channel, Post, Picture, Button.
-  - **RESULTS table:** Winners, Start, Results, Results in channel.
+  - **RESULTS table:** Winners, Start, Results, Results in channel (`Separate post` / `Reply to post` / `Edit original post`).
   - **ENTRY FILTERS table + collapsible `Off (N)`:** Subscription, Captcha, plus off-filters.
   - **TOKENS table:** Per friend, Daily token, Friends only, plus live **`Participants`** (`<count> · tokens: <total>`).
 - **Inside-box buttons:**
   - `Post and button` | `Entry filters`
-  - `Time` | `Results`
+  - `Time` | `Results` *(Results also edits `Results in channel`)*
   - `Daily token: on/off` (green when on / red when off) *(no `Friends only` toggle once running)*
 - **Outside-box buttons:** `← Back`.
 
@@ -175,7 +181,7 @@ The `Join` button under the giveaway post in the channel **does not open a web a
   - `One device, one entry` *(shown on every giveaway, as in the reference screenshots)*
 - **Buttons** *(rectangular, below the message)*:
   - `Subscribe to «<Channel>»` — one per required channel not yet joined (link to the channel)
-  - `Join` *(highlighted, with Web App icon)* — opens the **Join Giveaway Web Page** to complete the tasks and enter
+  - `Join` *(highlighted, with Web App icon)* — opens the **Join Giveaway Web Page** to complete the tasks and enter. The Mini App URL carries this giveaway's id (`?gw=<id>`) so the page can load the correct giveaway.
   - `Check again` — re-verifies all conditions and updates the message in place
   - `Open post` — link to the channel post
 - The same conditions are shown again inside the Join Giveaway Web Page (see 4.2).
@@ -190,7 +196,7 @@ The product ships **two separate Telegram Web Apps (Mini Apps)** with distinct p
 
 #### 1. Join Giveaway Page — Participant Task & Entry Flow *(UI details: TBD)*
 
-**Purpose:** The page where a participant **completes every task the giveaway requires and then joins the giveaway.** Participants cannot enter until all required tasks are done. It is opened from the `Join` button on the bot's conditions screen (see 4.1 C), which itself is reached from the `Join` button under the channel post. It is a separate Mini App from the Active Giveaways page.
+**Purpose:** The page where a participant **completes every task the giveaway requires and then joins the giveaway.** Participants cannot enter until all required tasks are done. It is opened from the `Join` button on the bot's conditions screen (see 4.1 C), which itself is reached from the `Join` button under the channel post. The page reads the giveaway id from the Mini App URL query (`?gw=<id>`). It is a separate Mini App from the Active Giveaways page.
 
 **Flow:**
 1. **Giveaway details & conditions:** Shows the giveaway info (channel, post summary, number of winners, results trigger/date, current participant count) and the same conditions list shown in the bot (`✅`/`❌` per requirement, including `One device, one entry`).
@@ -272,3 +278,16 @@ Matches reference card layout (`Main menu › Profile` breadcrumb, `PROFILE` tit
   4. When the game ends, the **winner receives the gift/prize**.
 - **Open points (TBD):** game types for the first release, Telegram Stars role (entry fees / prize funding / creator fees), prize and gift handling and payout, fairness/randomness rules, player limits, and the web-app game UI.
 - **Phase 1 requirement:** Keep button/hook reserved and isolate the domain layer so adding games later requires zero refactoring of the giveaway or wallet core.
+
+---
+
+## 6. Remaining TBD items
+
+These stay open until product copy or screenshots arrive. Engineering defaults live in the technical spec §20 and may be overridden without changing architecture.
+
+- Join-page and Active-page visual UI details (§4.2)
+- Active-page sorting, filtering, pagination, and whether scheduled giveaways are listed (§4.2.2)
+- Exact verification UX for optional entry filters beyond the rules in §4.1 / §4.2 (`Premium only`, `Profile filters`, `Account level`, `Channel boosts`, `Countries`)
+- Referral payout rates (§4.4)
+- Official News channel and Support group URLs (§4.6)
+- Phase 2 game types, Stars roles, prizes, fairness, and game UI (§5.1)

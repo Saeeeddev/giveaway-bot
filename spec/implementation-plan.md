@@ -1,8 +1,8 @@
 # Giveaway Bot — AI Implementation Plan (Prompt-Based, Step-Resumable)
 
-> **What this is:** a complete set of copy-paste AI prompts that build the Telegram Giveaway Bot + 2 Mini Apps exactly as specified in `01-features.md` (product), `02-technical-spec.md` (engineering) and `03-testing-qa.md` (QA).
+> **What this is:** a complete set of copy-paste AI prompts that build the Telegram Giveaway Bot + 2 Mini Apps exactly as specified in `spec/01-features.md` (product), `spec/02-technical-spec (1).md` (engineering) and `spec/03-testing-qa.md` (QA).
 > **Design goal:** you can run the tasks in order, restart after any interruption, switch AI models between tasks, or re-run any single task (e.g. "do task 1.3") — and the codebase never gets corrupted or redone from scratch.
-> **Source of truth hierarchy:** `01-features.md` (WHAT) → `02-technical-spec.md` (HOW — laws L1–L18 are binding) → `03-testing-qa.md` (DONE — test IDs are the acceptance bar). This plan never overrides them; it only sequences them.
+> **Source of truth hierarchy:** `spec/01-features.md` (WHAT) → `spec/02-technical-spec (1).md` (HOW — laws L1–L18 are binding) → `spec/03-testing-qa.md` (DONE — test IDs are the acceptance bar). This plan never overrides them; it only sequences them.
 
 ---
 
@@ -10,9 +10,9 @@
 
 ### 0.1 One-time repo setup (5 minutes)
 
-1. Create the project repository and copy these five files to its **root**:
-   - `01-features.md`, `02-technical-spec.md`, `03-testing-qa.md` (the three spec files)
-   - this file, renamed to `IMPLEMENTATION-PLAN.md`
+1. Keep the contract files in `spec/` (do **not** rename or move them):
+   - `spec/01-features.md`, `spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`
+   - `spec/implementation-plan.md` (this file)
 2. Create an empty `PROGRESS.md` in the repo root with this initial content:
    ```markdown
    # Progress ledger
@@ -30,9 +30,9 @@
 Each task below has a **prompt block**. To run a task, give your AI agent exactly this message:
 
 ```
-Read 01-features.md, 02-technical-spec.md, 03-testing-qa.md, PROGRESS.md and
-IMPLEMENTATION-PLAN.md at the repo root — in full, before writing anything.
-Then execute task <X.Y> ("Task X.Y — <name>") from IMPLEMENTATION-PLAN.md,
+Read spec/01-features.md, spec/02-technical-spec (1).md, spec/03-testing-qa.md,
+spec/implementation-plan.md, PROGRESS.md and AGENTS.md — in full, before writing anything.
+Then execute task <X.Y> ("Task X.Y — <name>") from spec/implementation-plan.md,
 obeying the Master Preamble in its section 1 exactly. Follow the entry check,
 the scope fence, and the completion protocol. Report gate results when done.
 ```
@@ -42,14 +42,14 @@ Replace `<X.Y>` with the task number (e.g. `1.3`). That single message is all an
 **Weak-model safeguard:** if the AI you are using is weak, small-context, or prone to skipping reading, send this longer version instead — it forces the reading order and the spec-section lookup that weak models skip first:
 
 ```
-Read 01-features.md, 02-technical-spec.md, 03-testing-qa.md, PROGRESS.md and
-IMPLEMENTATION-PLAN.md at the repo root — in full, before writing anything.
-Then execute task <X.Y> ("Task X.Y — <name>") from IMPLEMENTATION-PLAN.md,
+Read spec/01-features.md, spec/02-technical-spec (1).md, spec/03-testing-qa.md,
+spec/implementation-plan.md, PROGRESS.md and AGENTS.md — in full, before writing anything.
+Then execute task <X.Y> ("Task X.Y — <name>") from spec/implementation-plan.md,
 obeying the Master Preamble in its section 1 exactly — especially the
 READ-FIRST LAW: after reading the three spec files, locate the task's
 "Spec refs" line, open EACH referenced spec section (e.g. "§9.1" means
-02-technical-spec.md section 9.1) and read it line by line before coding.
-Then check the task's row in IMPLEMENTATION-PLAN.md Appendix D (task → spec
+spec/02-technical-spec (1).md section 9.1) and read it line by line before coding.
+Then check the task's row in spec/implementation-plan.md Appendix D (task → spec
 anchor map) and read every section listed there too. Follow the entry check,
 the scope fence, and the completion protocol. When you are done, quote the
 spec sections you implemented and which gate results prove each requirement.
@@ -104,10 +104,10 @@ READ-FIRST LAW (the #1 rule — breaking it = failed run, even if the code works
 You do NOT know this project from your training data, from the conversation so
 far, or from the task title. EVERYTHING you need is written in the repo files.
 Before writing a single line of code you MUST:
-1. Open and read 01-features.md IN FULL (the WHAT).
-2. Open and read 02-technical-spec.md IN FULL (the HOW — laws L1-L18 in §4 are
+1. Open and read spec/01-features.md IN FULL (the WHAT).
+2. Open and read spec/02-technical-spec (1).md IN FULL (the HOW — laws L1-L18 in §4 are
    binding; §5.2 is the canonical schema; §7 defines every screen element).
-3. Open and read 03-testing-qa.md IN FULL (the DONE bar — test IDs are named
+3. Open and read spec/03-testing-qa.md IN FULL (the DONE bar — test IDs are named
    by your task; you cannot guess them).
 4. Open and read PROGRESS.md and AGENTS.md.
 5. Locate YOUR task's "Spec refs / Feature refs / Tests" line, then jump to
@@ -123,9 +123,9 @@ clauses. When this task block and a spec section disagree, THE SPEC WINS and
 the disagreement must be reported in PROGRESS.md (Appendix B procedure).
 
 MANDATORY READING, in full, before writing any code:
-1. 01-features.md        — product requirements (WHAT; source of truth for features)
-2. 02-technical-spec.md  — engineering spec (HOW; runtime laws L1–L18 in §4 are BINDING)
-3. 03-testing-qa.md      — QA spec (DONE; the test IDs named by the task are the bar)
+1. spec/01-features.md                 — product requirements (WHAT; source of truth for features)
+2. spec/02-technical-spec (1).md       — engineering spec (HOW; runtime laws L1–L18 in §4 are BINDING)
+3. spec/03-testing-qa.md               — QA spec (DONE; the test IDs named by the task are the bar)
 4. PROGRESS.md           — what previous tasks completed
 5. AGENTS.md             — project conventions (created in task 0.1)
 
@@ -255,12 +255,10 @@ Steps:
    a marker file) so the harness itself is proven, and the demo defs are marked
    `demo: true` so CI skips them once real cases land.
 3. scripts/seed.mjs — staging population generator per QA §2.3/§8.1: synthetic
-   Telegram ids from 9_000_000_000+seed, chunked batched inserts run through a
-   `tasks/seed` seeding task (create a minimal tgcloud/tasks/seed.js in this task
-   that inserts a small marker table row — wait, NO: schema.js is task 1.1's.
-   Instead: scripts/seed.mjs is created with the id-range logic and a
-   --self-check mode that validates its parameters without touching the DB; the
-   actual seeding task is finished in task 10.1 when the full schema exists.)
+   Telegram ids from 9_000_000_000+seed. In THIS task create only the id-range
+   logic and a `--self-check` mode that validates parameters without touching
+   the DB. Do **not** create `tgcloud/tasks/seed.js` yet — schema.js belongs to
+   task 1.1, and the seeding task is finished in task 10.1.
 4. scripts/drive-bot.mjs — L3 driver per QA §2.2: declares journeys as step lists
    (send X → expect screen Y contains block Z), drives them via the staging bot's
    dev-only /q harness route (that route is created in task 2.1 with the message
@@ -343,7 +341,7 @@ depends on it.
 
 Steps:
 1. Write tgcloud/schema.js exactly per spec §5.2: users, channels, userChannels,
-   giveaways, giveawayChannels, participants, winners, tokenLedger, referrals,
+   giveaways (including `resultsInChannel` / `results_in_channel`), giveawayChannels, participants, winners, tokenLedger, referrals,
    admins, adminAudit, drafts. Every index/unique from the listing must be present
    (idx_users_tg, idx_users_ref_by, uq_channels_tgid, uq_user_channel, idx_uc_user,
    idx_gw_owner, idx_gw_status, idx_gw_pub, uq_gw_channel, uq_participant,
@@ -401,15 +399,17 @@ Files to create:
 - tgcloud/lib/text/truncate.js — emoji-aware truncation with safe cut points
   (QA §10: never mid-emoji, bidi-safe).
 - tgcloud/lib/time/tz.js exporting: tzOffsetFromClockAnswer(answerHHMM, nowUtc) →
-  minutes offset (spec §6.3 formula); localToUnix(localSpec, tzOffsetMin);
+  minutes offset (spec §6.3: **user local minus UTC**, with midnight wrap into
+  [-12h, +14h]; UTC 11:00 + user 14:30 → +210); localToUnix(localSpec, tzOffsetMin);
   unixToLocalFormat(unix, tzOffsetMin, lang) using Intl (FA Persian calendar,
   RU 24h, EN locale default — spec §13).
 
 Unit tests (QA §3, rows 1–2 are the case lists — implement EVERY case):
 - tests/unit/text/parse.test.mjs — all listed accept/reject cases in all 3
   languages, boundary values, the exact examples from the feature file.
-- tests/unit/time/tz.test.mjs — positive/negative/half-hour offsets (India +5:30,
-  Iran +3:30), mocked clock, round-trips, DST-note behavior (stored offset used
+- tests/unit/time/tz.test.mjs — sign check UTC 11:00 + user 14:30 → +210;
+  positive/negative/half-hour offsets (India +5:30, Iran +3:30); midnight wrap;
+  mocked clock, round-trips, DST-note behavior (stored offset used
   as-is — documented, spec §20 D-note).
 
 Entry check: files exist; import-safe (no sdk imports).
@@ -814,7 +814,8 @@ Files:
 - tgcloud/handlers/callback_query.js — parse callback_data per grammar §6.2;
   route by area (menu, gw, wiz, lang, adm, nav) to area routers in lib/; EVERY
   path answers the callback (answerCallbackQuery in the handler, even on early
-  return — hard rule, QA H-07 depends on it); flood guard flood:cb: 10s;
+  return — hard rule, Bot API + spec §6.2); flood guard flood:cb: 10s / 20 taps
+  (QA H-07);
   auth checks per route (ownership for gw actions). Unknown/malformed → safe
   no-op answer (SEC-04 fuzz targets this).
 - tgcloud/lib/render/screens/giveawaysHub.js — per feature §4.1: description +
@@ -1152,7 +1153,9 @@ Files:
 - lib/fsm/steps/wizStep7.js — inside-box By time (blue) | By participant count
   (blue); 7a presets 100/500/1000/5000 or typed (targetCount; fallbackAt =
   created + 90d — validate.js enforces); 7b presets In 1/3/7 days + free text
-  (tz prompt if needed — reuse 3.4's sub-dialog); outside ← Back.
+  (tz prompt if needed — reuse 3.4's sub-dialog); 7c Results in channel:
+  Separate post (default) | Reply to post | Edit original post
+  (`resultsInChannel`); outside ← Back.
 - lib/render/screens/draftReview.js — "Giveaway #<id> · draft" with:
   POST table (Channel, Post length summary, Media type, Button text+colour),
   RESULTS table (Winners, Start time, Results trigger, Results in channel),
@@ -1340,7 +1343,7 @@ Goal: complete the manage card's actions (draft skeleton was 3.7):
   re-render); Post and button → re-post in place via editMessageText to the
   channel (text/picture/button change RIGHT in the channel per feature file);
   Time → scheduledAt (only while scheduled) or endAt (while running); Results →
-  endCondition/endAt/targetCount (validate.js rules from 1.9); Daily token
+  endCondition/endAt/targetCount and resultsInChannel (validate.js rules from 1.9); Daily token
   toggle. Entry filters → the filters editor (reuse 3.6's, applied to a running
   giveaway with the version guard).
 - Link trackers → referral-stats screen for this giveaway: participants
@@ -1460,8 +1463,9 @@ list from checkConditions (1.9) with ❌/✅ + details ("Account level at least 
 yours is 0"), `One device, one entry` ALWAYS present as an INFORMATIONAL line
 (always ✅ — structural guarantee, spec §8.10/D13; never a live check);
 outside-box buttons: one `Subscribe to «<Channel>»` per unmet channel (URL),
-`Join` (highlighted, web_app button opening the Join Mini App with start_param
-gw_<id> — the ONLY entry to the web flow), `Check again` (re-verify + edit in
+`Join` (highlighted, web_app button whose URL is the Join Mini App with query
+`?gw=<id>` — the ONLY entry to the web flow; do **not** rely on start_param for
+web_app launches), `Check again` (re-verify + edit in
 place), `Open post`.
 
 Files:
@@ -1705,7 +1709,10 @@ Out of scope: results message content (6.3).
 ```
 Task 6.3 — Results publishing
 
-Goal: the results rich message per §9.7: channel post with the winners table
+Goal: the results rich message per §9.7, published according to
+`resultsInChannel` (`separate_post` new channel post / `reply_to_post` reply
+to the giveaway post / `edit_original` editMessageText rich_message on the
+original post). Content: winners table
 (rank + mention links — tg://user?id= for privacy-preserving mentions;
 @username where public), the draw fingerprint (commitHash + revealed seed —
 MANDATORY presence), participant count, collapsed All settings block, the
@@ -1774,13 +1781,15 @@ Out of scope: everything else — verification task only (fix loop allowed insid
 Task 7.1 — The broadcast worker
 
 Goal: the canonical self-re-enqueueing worker per spec §10.1 — EXACTLY its
-pseudocode: claim kv lock:broadcast:<jobId> (ttl 6h); batch = next 25 users
-started=1 AND blocked=0, id > cursor; per user: try send via send.js → 429 →
-re-enqueue SELF with SAME cursor + delay retry_after+1, return; 403 →
-blocked=1, continue; other → audit-log payload, continue; batch empty → job
-done in kv {sent, failed, done:true}; else self-enqueue with cursor=lastId +
-PAUSE (~1s → 25/s ≈ under the free 30 msg/s cap with headroom, L10b).
-Per-user sent: claims make re-runs safe.
+pseudocode: read job kv; if cancelled/done return; **only cursor==0** does
+kv.add lock:broadcast:<jobId> (ttl 6h) — continuation chunks refresh the lock
+with kv.set and MUST NOT add it again; batch = next 25 users
+started=1 AND blocked=0, id > cursor; per user: sent: claim then send via
+send.js → 429 → re-enqueue SELF with SAME cursor + delay retry_after+1, return;
+403 → blocked=1, continue; other → audit-log payload, continue; batch empty →
+job done in kv {sent, failed, done:true} and delete lock; else self-enqueue
+with cursor=lastId + PAUSE (~1s → 25/s ≈ under the free 30 msg/s cap with
+headroom, L10b). Per-user sent: claims make re-runs safe.
 
 Files:
 - tgcloud/tasks/broadcastChunk.js (+ config BROADCAST_* constants already in
@@ -1925,8 +1934,9 @@ Files:
     Telegram); viewport meta; haptic feedback on actions.
   * Serverless.call('endpoint', input, cb) wrapper with error normalization
     (EndpointError codes → localized toasts).
-  * Router: '/' reads Telegram.WebApp.initDataUnsafe.start_param (gw_<id>);
-    '/browse' the Active list. Lazy-load the two route chunks (§12.4).
+  * Router: '/' reads giveawayId from URL query `gw` (fallback: start_param
+    `gw_<id>` only for direct-link launches); '/browse' the Active list.
+    Lazy-load the two route chunks (§12.4).
   * i18n wiring: import the exported messages.json (1.4's export script) —
     same keys as the bot; lang from Serverless getMyStatus/user state; FA →
     document.dir='rtl' + logical CSS properties everywhere (§12.4 RTL rules).
@@ -1962,7 +1972,7 @@ Task 8.2 — Join Giveaway Page
 Goal: the participant task/entry page per feature §4.2.1, wired to the Phase-5
 endpoints:
 
-1. On open: start_param gw_<id> → Serverless.call('getGiveaway') → details
+1. On open: URL query `gw=<id>` (fallback start_param) → Serverless.call('getGiveaway') → details
    (channel, post summary, winners, results trigger/date, live participant
    count) + the conditions checklist (SAME array as the bot screen — ❌/✅ per
    requirement INCLUDING One device, one entry).
@@ -2037,7 +2047,7 @@ Goal: the remaining W-* suite:
 - W-08: language sync both directions (setLanguage endpoint flips both
   surfaces); FA → document.dir='rtl', mirrored flex via logical properties, no
   clipped counters, mirrored nav icons; RU/EN ltr.
-- W-09: hard reload mid-detail keeps state (spa + start_param re-read).
+- W-09: hard reload mid-detail keeps state (spa + `gw` query / start_param fallback re-read).
 
 Also run the FA/EN/RU render battery for the Mini App strings (parity gate
 covers keys; here assert the RENDERED pages in 3 languages — screenshots for
@@ -2300,6 +2310,9 @@ scenarios with their pass thresholds:
 12. S-08 Mini App concurrence (500 concurrent endpoint sessions: joins
     exactly-once; p95 < 700 ms; the 70 KB draft-spill negative test).
 
+Create `scripts/capacity-model.mjs` (plain JS) that prints the §14.1 table from
+the stated assumptions, so the capacity numbers stay reproducible.
+
 Each scenario's results ledger entry (date, seed, counts, elapsed, errors)
 recorded; honesty rules per QA §8.3 (tgcloud run elapsed is the evidence;
 Telegram-side latencies stated as unmeasurable, never fabricated).
@@ -2560,15 +2573,15 @@ Appendix C — the laws AI assistants most often violate (drill these)
 
 Every task's behavior is defined in specific numbered sections of the three spec files. A weak AI model that reads only the task block WILL miss details. Before executing task X.Y, read the task's row here, then open each listed section **in the file, at the heading, line by line**. When the table says a clause is "verbatim", copy it from the spec, never from memory.
 
-Legend: **F** = 01-features.md, **S** = 02-technical-spec.md, **Q** = 03-testing-qa.md.
+Legend: **F** = spec/01-features.md, **S** = spec/02-technical-spec (1).md, **Q** = spec/03-testing-qa.md.
 
 | Task | What you must read first (in this order) | Verbatim-critical content |
 | --- | --- | --- |
 | 0.1 | S §1–§3 (architecture, stack, layout); plan §0.1 | none |
 | 0.2 | Q §2 (environments & tooling); S §19 | the `tgr` driver contract in Q §2 |
 | 0.3 | S §2.3 (BotFather checklist), §19; F §2 (icons/standards) | tgiosicons emoji IDs go in config.js as constants |
-| 1.1 | S §5.1, **§5.2 full listing**, §5.3; Q §13 (M-01) | **§5.2 schema listing is copied EXACTLY** — every table, column name, index, unique. Includes `drawRetryAt` on giveaways (retry grace, S §9.1). No `.references()` anywhere (L5). |
-| 1.2 | S §8.2 (wizard input formats), §6.3 (timezone capture); F §4.1 A (date formats) | date phrase formats `30.09 18:00`, `tomorrow 18:00`, `in 3 days` per F; tz offset formula in S §6.3 |
+| 1.1 | S §5.1, **§5.2 full listing**, §5.3; Q §13 (M-01) | **§5.2 schema listing is copied EXACTLY** — every table, column name, index, unique. Includes `drawRetryAt` and `resultsInChannel` on giveaways. No `.references()` anywhere (L5). |
+| 1.2 | S §8.2 (wizard input formats), §6.3 (timezone capture); F §4.1 A (date formats) | date phrase formats `30.09 18:00`, `tomorrow 18:00`, `in 3 days` per F; tz offset = user local minus UTC, midnight-wrapped (S §6.3); UTC 11:00 + user 14:30 → +210 |
 | 1.3 | S §7 (all of it: R1–R4 laws, two button systems, render modules); F §2, §3 | inside-box = RichBlockButtons/RichMessageButton; outside-box = InlineKeyboardMarkup reply_markup; styles green=success, blue=primary, red=danger |
 | 1.4 | S §13 (i18n); Q §10 (i18n testing) | flat dot-namespaced keys; `t(lang,key,params)`; `Intl.PluralRules`; key parity across en/fa/ru is a build gate |
 | 1.5 | S §6.3 (FSM laws) | state in kv `fsm:<tgId>`; declarative steps; back-navigation pops with data intact; no step advances on invalid input |
@@ -2578,7 +2591,7 @@ Legend: **F** = 01-features.md, **S** = 02-technical-spec.md, **Q** = 03-testing
 | 1.9 | S §8.2 (validation rules), **§8.10 (filter table)**, §20 D6/D13; Q §3 entry row | one-device row is INFORMATIONAL (met always true, D13); countries heuristic: undeterminable + non-empty allowlist → NOT met; ≤10 channels; winnerCount 1..1000; joinBtnText ≤40 |
 | 1.10 | Q §3 (L1 exit criteria); S §19 | coverage ≥90% lines on lib/; zero skipped tests |
 | 2.1 | S §6.1 (pipeline), §7.2 (Main Menu); F §3 (7-row layout table) | Main Menu rows exactly per F §3 table; `Create a game` = disabled button or "coming soon" answer (S §7.2) |
-| 2.2 | S §8.1 (hub), §6.2 (callback grammar); F §4.1 | callback_data grammar `<area>:<action>[:<id>[:<arg>]]`, 1–64 bytes; answerCallbackQuery ALWAYS (H-07) |
+| 2.2 | S §8.1 (hub), §6.2 (callback grammar); F §4.1 | callback_data grammar `<area>:<action>[:<id>[:<arg>]]`, 1–64 bytes; answerCallbackQuery ALWAYS; flood H-07 is 20 taps / 10 s |
 | 2.3 | S §8.9 (profile/stars/stats), §8.8; F §4.3, §4.4 | Stars screen is informational in Phase 1; stats from $count queries |
 | 2.4 | S §8.12 (language); F §4.7 | switch = users.lang update + cache invalidate + immediate in-place re-render including "Main menu" label |
 | 2.5 | S §6.4 (both chat_member handlers) | my_chat_member refreshes isBotAdmin + user_channels; chat_member only invalidates the subs: memo |
@@ -2588,7 +2601,7 @@ Legend: **F** = 01-features.md, **S** = 02-technical-spec.md, **Q** = 03-testing
 | 3.3 | S §8.2 step 3; Q H-10; L8/L11 | entities preserved VERBATIM (no re-parsing); media caps 50MB/20MB; big drafts spill to drafts table |
 | 3.4 | S §8.2 steps 4–5, §6.3; F §4.1 A.4–A.5 | winner presets [1,3,5,10],[20,30,50] or typed 1–1000; timezone sub-dialog before scheduling if tz unknown |
 | 3.5 | S §8.2 step 6; F §4.1 A.6 | join button ≤40 chars; presets Join/Claim/Gimme/Get it/Claim the gift/Take part + Custom; deep-link `https://t.me/<bot>?start=gw_<id>` NOT the web app |
-| 3.6 | S §8.2 step 7 + draft review; F §4.1 B (four tables) | by_count ⇒ fallbackAt = createdAt + 90d; four tables POST/RESULTS/ENTRY FILTERS/TOKENS; collapsible Off (N); no Friends-only toggle once running |
+| 3.6 | S §8.2 step 7 + draft review; F §4.1 A.7c + Draft Review | by_count ⇒ fallbackAt = createdAt + 90d; Results in channel default Separate post; four tables POST/RESULTS/ENTRY FILTERS/TOKENS; collapsible Off (N); no Friends-only toggle once running |
 | 3.7 | S §8.2 Launch + publishGiveaway task; Q K-01/K-02 | scheduled ⇒ publish task NOT enqueued (24h horizon, sweep picks it up); `sent:publish:<id>` idempotency claim |
 | 3.8 | S §9.4 (sweep scans — now FOUR), §6.3, §5.2 orphan note; Q K-09/K-09b/K-10/K-11 | **the 4th scan `verifying & drawRetryAt <= now-600` is the crash-retry door (S §9.1) — omitting it freezes crashed draws forever**; sweeps are thin (L4) |
 | 4.1 | S §8.3; F §4.1 (My giveaways); Q F-02, /q journey | 5/page pagination; status indicators 🟢🕓📝🏁⛔ |
@@ -2596,20 +2609,20 @@ Legend: **F** = 01-features.md, **S** = 02-technical-spec.md, **Q** = 03-testing
 | 4.3 | S §8.7 (cancel); Q §7.1 cancel row, F-10 | guarded flip WHERE status IN ('scheduled','running'); channel post edit appends "cancelled"; 400 message-deleted → skip gracefully |
 | 4.4 | S §15.1 (403 bot-not-admin row), §17 runbook | owner DM ladder; daily retry via sweep; max 7 days then auto-cancel with notice |
 | 4.5 | Q F-05/F-06/F-10/F-17 + §7.1 edit+cancel rows | each ID's exact pass condition |
-| 5.1 | S §8.6; F §4.1 C; Q H-02, F-04 | one-device line ALWAYS present and ALWAYS ✅ (informational, D13); Join = web_app button (the ONLY web entry); Check again invalidates the memo then re-renders in place |
+| 5.1 | S §8.6; F §4.1 C; Q H-02, F-04 | one-device line ALWAYS present and ALWAYS ✅ (informational, D13); Join = web_app button whose URL carries `?gw=<id>` (the ONLY web entry); Check again invalidates the memo then re-renders in place |
 | 5.2 | S §12.2, §12.3; Q E-01..E-07 | EndpointError codes NOT_ELIGIBLE/ALREADY_JOINED/GIVEAWAY_ENDED/CAPTCHA_LOCKED; server re-verifies ALL conditions (client checks are UX only); captcha ≤5 attempts then 10-min cooldown; daily claim key `daily:<gid>:<uid>:<YYYY-MM-DD-local>` (D12) |
 | 5.3 | S §8.8 (referrals + daily); Q H-03, F-11 | attribution once-ever via `reft:` kv claim + uq_referral; bonus math per 1.8; Friends-only blocks non-referred with localized message |
 | 5.4 | Q F-04 + §7.1 join row | double-concurrent join = exactly one row |
 | 6.1 | **S §9.1 (the three-step claim protocol + WHERE clause), §9.2 (12-step algorithm), §9.3; Q §7.2, K-03/K-04/K-04b/K-05** | **the guarded claim UPDATE's WHERE clause is copied VERBATIM from S §9.1 — including the OR (status='verifying' AND COALESCE(drawRetryAt,0) < now-600) branch; step 0 (DELETE unverified winners) runs BEFORE the claim** |
 | 6.2 | S §9.5 (verification + idempotent finalization); Q K-06 | batch 25/run self-chained; same-seed continuation redraw; finished flip guarded WHERE status='verifying' |
-| 6.3 | S §9.7 (results publication); Q F-07/F-08, §7.2 replay | fingerprint (commitHash + seed) MANDATORY in the results post; winner DMs paced 25/run |
+| 6.3 | S §9.7 (results publication); Q F-07/F-08, §7.2 replay | publish per `resultsInChannel`; fingerprint (commitHash + seed) MANDATORY in the results message; winner DMs paced 25/run |
 | 6.4 | Q §7.2 all cases incl. crash + freeze assertion; F-03/F-07/F-08/F-09 | planted stale verifying fixture MUST be re-enqueued by the sweep |
-| 7.1 | S §10.1 (worker pseudocode), §10.3; Q §7.3, K-07/K-08 | batch 25, self-enqueue with cursor, PAUSE ~1s; 429 → same cursor + delay retry_after+1; 403 → blocked=1 and continue; lock:broadcast 6h claim |
+| 7.1 | S §10.1 (worker pseudocode), §10.3; Q §7.3, K-07/K-08 | batch 25, self-enqueue with cursor, PAUSE ~1s; 429 → same cursor + delay retry_after+1; 403 → blocked=1 and continue; lock:broadcast is a **start-only** claim — continuation chunks refresh it and must not `add` again |
 | 7.2 | S §11 (all: roles, screens, invariants, audit); Q §7.4 | role matrix super/operator/support; every adm:* callback checks admins.tgId === from.id AND role; audit rows append-only |
 | 7.3 | S §17 (health sweep) | reconciliation drift > 0 → admin audit alert; stuck-verifying > 2h despite §9.4 retries → admin DM |
 | 7.4 | Q §7.3 saturation + regression list | zero 429s at pacing ≤25/s; no user >1 copy |
-| 8.1 | S §12.1, §12.4 (bundle budget); Q §9 | bundle ≤150KB gz; spa:true; themeParams re-bind |
-| 8.2 | S §12.2 (join flow steps 1–5); F §4.2.1; Q W-01..W-04 | edge states list (already joined / finished / not eligible w/ reason / bot-not-admin); join unlocks only when all met — but the SERVER re-verifies |
+| 8.1 | S §2.2, §12.1, §12.4 (bundle budget); Q §9 | Join route reads `?gw=<id>`; bundle ≤150KB gz; spa:true; themeParams re-bind |
+| 8.2 | S §12.2 (join flow steps 1–5); F §4.2.1; Q W-01..W-04 | open with `?gw=<id>`; edge states list (already joined / finished / not eligible w/ reason / bot-not-admin); join unlocks only when all met — but the SERVER re-verifies |
 | 8.3 | S §12.1 (browse route), §20 D2/D3; F §4.2.2; Q W-05, E-08/E-09 | inline detail NEVER opens another web app; D2 ending-soonest sort; D3 20/page + scheduled badge |
 | 8.4 | S §12.4, §13; Q W-06..W-09, §10 RTL | document.dir='rtl' for fa; logical CSS properties; no clipped counters |
 | 9.1 | S §16 (security), §18 (import-lint rules); Q §11 SEC-01..09 | admin audit has no update/delete path (lint-enforced); callback_data never trusted as authorization |

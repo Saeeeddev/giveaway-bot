@@ -1,7 +1,8 @@
 # 03 — Testing & QA Specification
 
 > **Project:** High-scale Telegram Giveaway Bot + 2 Mini Apps (Phase 1)
-> **Companion document:** `02-technical-spec.md` (the §-references below point there)
+> **Companion document:** `spec/02-technical-spec (1).md` (the §-references below point there)
+> **Product source of truth:** `spec/01-features.md`
 > **Governing platform rules:** [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (runtime laws L1–L18, spec §4), [Bot API 10.5](https://core.telegram.org/bots/api), [Bot FAQ](https://core.telegram.org/bots/faq) (flood limits), [TG-13 blog](https://telegram.org/blog/welcome-messages-buttons-TG-13) (Rich Messages)
 > **Quality bar:** the product must work correctly, without bugs, at 100,000 MAU. This document defines how that claim is **proven**, not asserted.
 > **Status:** v1.0
@@ -89,7 +90,7 @@ The Serverless model makes staging trivially clean: a staging project folder is 
 | Suite | Covers spec | Key cases (must-pass) |
 | --- | --- | --- |
 | `tests/unit/text/parse.test.mjs` | §8.2 | `30.09 18:00` → correct UTC with tz offset; `tomorrow 18:00` in en/ru/fa; `in 3 days` in all 3; invalid (`32.13`, `99:99`, `in -1 days`) rejected with localized error keys; winner-count parse: `1..1000` accepted, `0`, `1001`, `2.5`, `-3`, `abc` rejected; join-button text ≤ 40 chars; base64url start-param codec roundtrip |
-| `tests/unit/time/tz.test.mjs` | §8.2 step 5 | offset from "14:30" vs UTC snapshot (mocked clock): positive/negative/half-hour offsets (India +5:30, Iran +3:30 historic, etc.); DST boundary: user offset stored once is used as-is (documented behavior, spec §20 D-note); scheduled time = local wall-clock → UTC seconds conversion round-trips |
+| `tests/unit/time/tz.test.mjs` | §6.3 / §8.2 step 5 | offset from "14:30" vs UTC snapshot (mocked clock): **sign check** UTC 11:00 + user 14:30 → `+210`; negative/half-hour offsets (India +5:30, Iran +3:30); midnight wrap (UTC 23:00 + user 01:00 → `+120`); DST boundary: user offset stored once is used as-is (documented behavior, spec §20 D-note); scheduled time = local wall-clock → UTC seconds conversion round-trips |
 | `tests/unit/security/draw.test.mjs` | §9.2 | **RNG per-commit bias battery (20 seeds × n=1000, k=50)**: per-participant selection counts within chi-square p > 0.01; **RNG nightly deep battery (1M draws, n=100, k=10 — CI-off-peak, `--nightly` flag)**: every participant's selection frequency within ±1.5% of k/n, chi-square p > 0.001 (the two batteries have DIFFERENT thresholds by design — do not unify them); **replay**: same seed + same ordered ids → identical winners (run 3×); commitHash stability: sha256(seed‖gid‖n) matches fixture; partial Fisher-Yates touches only first k slots (permutation property: remaining n−k ids keep original order); mod-bias rejection sampling never loops forever (bounded rejection cap test); `min(n, k)` edge: k ≥ n → all win, ranked by shuffle order |
 | `tests/unit/render/table.test.mjs` | §7.1 | two-column key-value rows produce `RichBlockTable` with `is_striped: true`, header row `is_header`, `is_compact`; empty value cells render as `—`; 1000-winner results table truncates with "+N more" per R3 |
 | `tests/unit/render/buttons.test.mjs` | §7.1 | inside-box rows built as `RichBlockButtons` with `RichMessageButton` styles success/primary/danger/omitted; outside-box as `InlineKeyboardMarkup`; **callback_data ≤ 64 bytes** for every generated button across all screens (property test over the screen-catalog fixtures); tgiosicons emoji IDs injected only when Premium flag on (L13) and degrade without it (R4); button-label i18n (no hardcoded strings, R-lang) |
@@ -98,7 +99,7 @@ The Serverless model makes staging trivially clean: a staging project folder is 
 | `tests/unit/fsm/wizard.test.mjs` | §6.3 | reducer: step transitions for all 7 steps + timezone sub-dialog + filters editor; Back pops with data intact; invalid text keeps step; new wizard replaces old; draft-expiry predicate (24 h) |
 | `tests/unit/i18n/*.test.mjs` | §13 | `t()` interpolation; `Intl.PluralRules` fa/en/ru correctness for "N participants"; date formatting: FA gets Persian calendar, RU/EN Gregorian; RTL marker not applied to en/ru; **parity harness consumed by scripts/i18n-parity.mjs** |
 | `tests/unit/callback-grammar.test.mjs` | §6.2 | grammar pack/parse roundtrip; unknown area → safe no-op answer; 64-byte budget property test |
-| `tests/unit/giveaways/validate.test.mjs` | §8.2 | ≤10 required channels; winnerCount range; button text/color enums; endCondition invariants (by_count ⇒ targetCount + fallbackAt = +90d; by_time ⇒ endAt > publish time); edit rules (no friendsOnly toggle while running; scheduledAt only while scheduled; version bump on every edit) |
+| `tests/unit/giveaways/validate.test.mjs` | §8.2 | ≤10 required channels; winnerCount range; button text/color enums; endCondition invariants (by_count ⇒ targetCount + fallbackAt = +90d; by_time ⇒ endAt > publish time); `resultsInChannel` ∈ {separate_post, reply_to_post, edit_original}; edit rules (no friendsOnly toggle while running; scheduledAt only while scheduled; version bump on every edit) |
 | `tests/unit/wallet/ledger.test.mjs` | §8.8 | per-friend token math: counts 1–4 → +1; 5th → +3 (1+2); 10th → +6 (1+5 — **not** cumulative misread: 10th friend grants 1+5=6, feature file "+5 more" on top of base +1); daily-token rolling-window predicate; ledger append-only shapes |
 | `tests/unit/entry/checkConditions.test.mjs` | §8.10 | each filter's met/unmet/detail rendering (incl. "Account level at least 2: yours is 0"); one-device line is INFORMATIONAL (always `met: true`, `key: 'one_device'` — structural guarantee via uq_participant, never a live check, spec §8.10/D13); advisory fingerprint predicate (records but never blocks); countries heuristic: undeterminable + non-empty allowlist → blocked; premium/boosts/level boundary values |
 
@@ -115,12 +116,12 @@ Each test = one platform invocation with a crafted payload + assertions on the r
 | ID | Test | Payload sketch | Assertions |
 | --- | --- | --- | --- |
 | H-01 | `/start` fresh user | `handlers/message '{ chat: {id: T1}, from: {id: 901, first_name:"A"}, text: "/start" }'` | user row upserted (`started=1`, `lang` from `from.language_code` fallback en); Main Menu screen-spec returned: banner block present, 7-row outside keyboard exactly per feature file §3 (`Create a game` present, Giveaways, Active giveaways web_app, Profile+Referrals, Commands, News+Support, Language) |
-| H-02 | `/start gw_<id>` conditions screen | running giveaway fixture w/ 2 required channels + captcha | screen shows title `🎟 Giveaway #<id> in «…»`, blockquote, conditions lines with ❌/✅, outside buttons incl. one `Subscribe to «…»` per unmet channel, `Join` w/ web_app, `Check again`, `Open post` |
+| H-02 | `/start gw_<id>` conditions screen | running giveaway fixture w/ 2 required channels + captcha | screen shows title `🎟 Giveaway #<id> in «…»`, blockquote, conditions lines with ❌/✅, outside buttons incl. one `Subscribe to «…»` per unmet channel, `Join` w/ web_app URL ending `?gw=<id>`, `Check again`, `Open post` |
 | H-03 | `/start ref_<code>` attribution | code of seeded referrer | `referrals` row created once; second identical run: **no** new row, no extra token (kv `reft:` claim); tokenLedger has exactly the per-friend entry for the referrer |
 | H-04 | callback router — owner tap `gw:launch:1024` on draft | draft fixture | confirmation prompt screen (exact feature-file copy pattern, localized); giveaway still `draft` |
 | H-05 | callback `gw:launch:1024` then `wiz:confirmLaunch` | two-step | status → `running` (immediate case) + `publishGiveaway` enqueued (assert via `npx tgcloud tasks` delta or `q:publish` counter) + posted notification shape |
 | H-06 | **non-owner tap** `gw:cancel:1024` | participant user | screen shows "not your giveaway" (auth check, spec §16), audit NOT written (user action, not admin), giveaway unchanged |
-| H-07 | flood guard | 25 rapid identical `handlers/callback_query` payloads | first ~20 pass; beyond threshold → answered with localized "slow down", no screen edit (spec §5.4 `flood:cb:`) |
+| H-07 | flood guard | 25 rapid identical `handlers/callback_query` payloads inside 10 s | first ~20 pass; beyond threshold → answered with localized "slow down", no screen edit (spec §5.4 `flood:cb:` 10 s window, §6.1) |
 | H-08 | `my_chat_member` promote | bot added as admin in channel chat fixture | `channels.isBotAdmin=1`, `user_channels` row for the inviting admin |
 | H-09 | `chat_member` join/leave | member joins required channel | `cache subs:` key for that (user, chat) invalidated (next conditions screen shows ✅) |
 | H-10 | wizard free-text step (post intake) | message with photo+caption fixture | `drafts` row created with `post_media { file_id, file_unique_id, type }` + text + entities preserved verbatim (deep-equal on entities array) |
@@ -151,7 +152,7 @@ Each test = one platform invocation with a crafted payload + assertions on the r
 | K-04b | `drawGiveaway` **crash-retry** (plant `status='verifying'` + unverified winners rows + `drawRetryAt = now - 3600`) | step 0 deletes the unverified rows, the grace-clause UPDATE re-claims (spec §9.1), fresh winner set, exactly one results enqueue; re-run twice more → still one set (the giveaway can never freeze in `verifying`) |
 | K-05 | `drawGiveaway` n < k (3 participants, k=1000) | 3 winners, results note "fewer participants than winners" |
 | K-06 | `verifyWinners` 1000 winners | completes in 40 self-chained runs (batch 25); 2 planted ineligibilities (kicked from channel mid-giveaway) → removed with reasons + redrawn replacement for exactly 2 (same-seed continuation), results message notes "redrawn for 2 removed" |
-| K-07 | `broadcastChunk` 100 synthetic users | all 100 sent exactly once (sent-claims), cursor advanced, job kv state `{sent:100, failed:0, done:true}`; blocked users (planted 403) → `users.blocked=1` and excluded from next batch scan |
+| K-07 | `broadcastChunk` 100 synthetic users | all 100 sent exactly once (sent-claims), cursor advanced across **multiple chained runs** (proves continuation chunks are not blocked by the start lock), job kv state `{sent:100, failed:0, done:true}`; blocked users (planted 403) → `users.blocked=1` and excluded from next batch scan |
 | K-08 | `broadcastChunk` 429 injection | a planted `retry_after` (staging knob) → self-re-enqueue with same cursor + delay; **no message sent to any user twice** (asserted via sent-claims over full population) |
 | K-09 | `sweepDueGiveaways` | four fixtures (scheduled-due, running-endAt-due, fallback-due, stuck-verifying with stale `drawRetryAt`) → exactly 4 enqueues (`q:` counters), sweep itself performs no heavy work (elapsed < 5 s, L4) |
 | K-09b | `sweepDueGiveaways` **crash-retry scan** | fixture `status='verifying'` + `drawRetryAt = now - 700` → enqueued (grace 600 s passed); fixture `status='verifying'` + `drawRetryAt = now - 60` → NOT enqueued (claim still fresh, §9.1) |
@@ -172,16 +173,16 @@ Full journeys with a real Telegram client (tester accounts) + `scripts/drive-bot
 | ID | Journey | Feature file ref |
 | --- | --- | --- |
 | F-01 | `/start` → Main Menu → every menu entry opens correct screen (Create a game = "coming soon", Giveaways hub, Active giveaways opens Mini App, Profile, Referrals, Commands, News/Support links resolve, Language) | §3 |
-| F-02 | Create wizard full path: channel via `@username` → bot-admin verified → 3 required subs → post (photo+caption) → winners 10 → Right away → button "Claim" green → by_time tomorrow 18:00 (tz prompt first) → review screen shows 4 tables + `Off (N)` + TOKENS row values (`Per friend +1, 5th +2 more, 10th +5 more`, daily on, friends off) → `See the post` preview → Launch confirm → **posted**: channel post visible with deep-link button; owner gets "posted" notification; manage card shows running + participants 0 | §4.1 A |
+| F-02 | Create wizard full path: channel via `@username` → bot-admin verified → 3 required subs → post (photo+caption) → winners 10 → Right away → button "Claim" green → by_time tomorrow 18:00 (tz prompt first) → Results in channel default `Separate post` → review screen shows 4 tables + `Off (N)` + TOKENS row values (`Per friend +1, 5th +2 more, 10th +5 more`, daily on, friends off) → `See the post` preview → Launch confirm → **posted**: channel post visible with deep-link button; owner gets "posted" notification; manage card shows running + participants 0 | §4.1 A |
 | F-03 | Scheduled launch: schedule +3 h → sweep publishes within 1 min after due (watch `q:` counters + channel) | §4.1 A step 5 |
-| F-04 | Participant path: from channel post `Join` → bot conditions screen (❌ subs) → Subscribe buttons → `Check again` flips to ✅ → `Join` opens Mini App → captcha → verify subs → join unlocks → join → token +1, participant count on post button ticks up → re-open = "already joined" | §4.1 C, §4.2 |
+| F-04 | Participant path: from channel post `Join` → bot conditions screen (❌ subs) → Subscribe buttons → `Check again` flips to ✅ → `Join` opens Mini App at `/?gw=<id>` → captcha → verify subs → join unlocks → join → token +1, participant count on post button ticks up → re-open = "already joined" | §4.1 C, §4.2 |
 | F-05 | My Giveaways: two giveaways (running + draft) → listed `🟢 #id · Channel · N participants` → tap running → manage card → `All settings` expands inline → `Link trackers` shows referral-derived participants | §4.1 B |
 | F-06 | Edit running: change button text/colour → channel post updates **in place**; new participant after edit sees new conditions; owner blockquote text matches feature file §4.1 (Edit view) | §4.1 Edit |
-| F-07 | by_count end: target 100 reached → auto-draw within seconds → results post with winners + fingerprint; winner receives DM; owner gets results card | §4.1 A step 7a |
+| F-07 | by_count end: target 100 reached → auto-draw within seconds → results published per `resultsInChannel` (default separate post) with winners + fingerprint; winner receives DM; owner gets results card | §4.1 A step 7a / 7c |
 | F-08 | by_time end: endAt due → sweep draws within 1 min → results published | §4.1 A step 7b |
 | F-09 | 3-month fallback: `fallbackAt` planted to due → sweep draws despite target unmet | §4.1 A step 7a |
 | F-10 | Cancel: owner cancels → confirm → status cancelled, channel post edited with notice, participants notified (paced); card shows cancelled | §4.1 Active view |
-| F-11 | Referral: user B starts via A's link → A's referral count +1, token per rules; B's profile shows referred-by; `Friends only` giveaway: C (no referrer) blocked, B allowed | §4.4 |
+| F-11 | Referral: user B starts via A's link → A's referral count +1, token per rules; B's profile shows referred-by; `Friends only` giveaway: C (no `referred_by`) blocked, B allowed (feature file §4.1 TOKENS) | §4.1, §4.4 |
 | F-12 | Profile/Stats/Stars screens per feature file §4.3 layout; Stars = balance 0 in Phase 1 with explanation copy | §4.3 |
 | F-13 | Language: switch RU → **entire** menu re-renders in place including `Main menu` button label; Mini App opens in ru; switch FA → Mini App renders RTL | §4.7 |
 | F-14 | Commands screen lists the 6 commands + `/help` behaves; News/Support buttons open the right chats | §4.5, §4.6 |
@@ -206,13 +207,13 @@ The feature file is the requirements source of truth; this section guarantees **
 | §2 inside/outside button placement (per screen tables) | Screen-catalog unit battery asserts per-screen separation; L3 F-01/02/05 visual confirmation | e.g. conditions screen: Join INSIDE flow but rectangular below per feature file §4.1 C ("Buttons (rectangular, below the message)") — asserted structurally: `reply_markup` not rich-blocks |
 | §3 Main Menu 7 rows, full-width layout, exclusions (`Subscription`, `Top chats` absent) | H-01 + catalog | `Create a game` full width + highlighted; excluded buttons asserted ABSENT |
 | §4.1 hub: inside `Create giveaway` (green) + `My giveaways` (blue), outside `Menu` (red); no `My APIs` | catalog + F-02 | `My APIs` asserted absent |
-| §4.1 A wizard steps 1–7 incl. presets, ≤10 subs, 1–1000 winners, tz dialog text "14:30" | parse/validate units + F-02 | exact preset rows asserted (1/3/5/10; 20/30/50; 100/500/1000/5000; In 1/3/7 days; Right away/Schedule; By time/By count) |
-| §4.1 draft review: tables + collapsible Off(N) + tokens config; `Gift link`/`Results video`/`NFT` ABSENT | catalog battery | absent-fields asserted per feature file |
+| §4.1 A wizard steps 1–7 incl. presets, ≤10 subs, 1–1000 winners, tz dialog text "14:30", Results in channel | parse/validate units + F-02 | exact preset rows asserted (1/3/5/10; 20/30/50; 100/500/1000/5000; In 1/3/7 days; Right away/Schedule; By time/By count; Separate post / Reply to post / Edit original post) |
+| §4.1 draft review: tables + collapsible Off(N) + tokens config + Results in channel; `Gift link`/`Results video`/`NFT` ABSENT | catalog battery | absent-fields asserted per feature file |
 | §4.1 launch prompt copy + Yes/No | H-04/H-05 | "The post goes out in «Channel» right away / at scheduled time" pattern |
-| §4.1 active card: summary table, All settings, Edit/Link trackers/Draw now/Cancel, Open post/Back | F-05, F-10 | status vocabulary: running/scheduled/finished/cancelled |
+| §4.1 active card: summary table, All settings, Edit/Link trackers/Draw now/Cancel, Open post/Back; Link trackers totals + per-referrer list + empty state | F-05, F-10 | status vocabulary: running/scheduled/finished/cancelled |
 | §4.1 edit view: blockquote copy, 4 tables + Participants `N · tokens: M`, no Friends-only toggle | F-06 + unit validate | toggle asserted absent once running |
 | §4.1 B list format `<indicator> #<id> · <Channel> · <N> participants`, pagination | F-05 + catalog R3 | indicator emoji per status |
-| §4.1 C conditions screen: title pattern, blockquote copy, per-condition ❌/✅ + detail ("yours is 0"), One-device line ALWAYS present, subscribe buttons per unmet channel, Join w/ Web App icon, Check again in-place update, Open post | H-02 + F-04 | One device one entry present on EVERY giveaway render (catalog asserts it in the conditions screen fixture for all configs) |
+| §4.1 C conditions screen: title pattern, blockquote copy, per-condition ❌/✅ + detail ("yours is 0"), One-device line ALWAYS present, subscribe buttons per unmet channel, Join w/ Web App icon opening `/?gw=<id>`, Check again in-place update, Open post | H-02 + F-04 | One device one entry present on EVERY giveaway render (catalog asserts it in the conditions screen fixture for all configs) |
 | §4.2.1 Join page: details, same conditions incl. One device, task checklist w/ live status, join gated until all done, first token on join, after-join panel (balance, invite link, daily claim), edge states (already joined / finished / not eligible w/ reason) | E-01..E-05 + Mini App suite §9 | gating asserted server-side (E-04) not only UI |
 | §4.2.2 Active page: cards, inline detail (NOT another web app), back action, D2/D3 defaults | E-08 + Mini App suite | navigation never leaves the page (route assert) |
 | §4.3 Profile layout: breadcrumb, PROFILE title, summary + info blockquotes, Stars/Stats/Menu rows | F-12 + catalog | Phase-1 scoping (Stars and Stats only) |
@@ -307,7 +308,7 @@ Goal: demonstrate the design numbers in spec §14 under real platform execution,
 
 | ID | Test | Assertions |
 | --- | --- | --- |
-| W-01 | Open Join page w/ `start_param=gw_<id>` | details render; conditions checklist matches endpoint data; One-device line present (feature file: same list as bot) |
+| W-01 | Open Join page w/ URL `/?gw=<id>` (and a fallback case with `start_param=gw_<id>`) | details render; conditions checklist matches endpoint data; One-device line present (feature file: same list as bot) |
 | W-02 | Checklist gating | `Join` disabled until every required task `done` (captcha + subs + boosts when configured); each Verify round-trips `Serverless.call` and updates one row |
 | W-03 | Join + after-join panel | balance, invite link (`ref_<code>`), daily-claim button when `dailyTokenOn`; claim once per day |
 | W-04 | Edge states | already-joined / finished / cancelled / not-eligible-with-reason screens per feature file §4.2.1 edge list |
@@ -315,7 +316,7 @@ Goal: demonstrate the design numbers in spec §14 under real platform execution,
 | W-06 | Serverless errors | endpoint `EndpointError` codes map to friendly localized toasts (NOT_ELIGIBLE etc.); platform `UNAUTHORIZED` (invalid init data) surfaces graceful re-open prompt |
 | W-07 | Theme & viewport | light/dark via injected `themeParams` — CSS variables re-bind; 360/768/1280 px viewports: no horizontal scroll (RTL included); iOS safe-area respected |
 | W-08 | Language sync | `setLanguage` endpoint flips both surfaces; FA renders `dir=rtl` with logical-property layout mirroring; RU/EN ltr |
-| W-09 | Refresh resilience | hard reload mid-detail keeps state (spa + start_param re-read) |
+| W-09 | Refresh resilience | hard reload mid-detail keeps state (spa + `gw` query / start_param fallback re-read) |
 
 ### 9.3 Cross-client pass
 
@@ -481,4 +482,4 @@ Every runtime law (spec §4), critical invariant, and feature-file requirement m
 
 ---
 
-*End of testing & QA specification. Companion: `02-technical-spec.md`.*
+*End of testing & QA specification. Companion: `spec/02-technical-spec (1).md`.*

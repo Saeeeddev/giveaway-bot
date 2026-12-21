@@ -1,7 +1,8 @@
 # 02 — Technical Specification
 
 > **Project:** High-scale Telegram Giveaway Bot + 2 Mini Apps (Phase 1), Game Arena reserved (Phase 2)
-> **Source docs:** `01-features.md` (product), [Bot API reference](https://core.telegram.org/bots/api) (Bot API 10.5, Nov 22 2026), [Bots platform page](https://core.telegram.org/bots#replace-entire-websites), [TG-13 blog post](https://telegram.org/blog/welcome-messages-buttons-TG-13) (buttons-in-messages / rich messages, Aug 25 2026), [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (tgcloud runtime), [Bot FAQ](https://core.telegram.org/bots/faq) (rate limits)
+> **Source docs:** `spec/01-features.md` (product), [Bot API reference](https://core.telegram.org/bots/api) (Bot API 10.5, 22 Nov 2026), [Bots platform page](https://core.telegram.org/bots#replace-entire-websites), [Mini Apps guide](https://core.telegram.org/bots/webapps), [TG-13 blog post](https://telegram.org/blog/welcome-messages-buttons-TG-13) (25 Aug 2026; buttons-in-messages announced here — Rich Messages themselves shipped in Bot API 10.1 on 11 Jun 2026, `RichBlockButtons` on 24 Aug 2026), [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (tgcloud runtime), [Bot FAQ](https://core.telegram.org/bots/faq) (rate limits)
+> **File locations:** this contract lives at `spec/02-technical-spec (1).md`. Companion files: `spec/01-features.md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`.
 > **Status:** v1.0 — engineering-ready
 > **Scale target:** 100,000 monthly active users (MAU), ~25,000 DAU on peak days
 
@@ -42,7 +43,7 @@ Rationale, tied to the product:
 - **Zero servers to keep alive at 100k MAU.** The platform scales invocations automatically; a viral giveaway that dumps 20 updates/second on us is absorbed by isolated V8 invocations, not by a box we sized wrong.
 - **The database travels with the bot.** SQLite-backed store, Drizzle-like DSL, reviewed migrations. Our data (users, giveaways, participants, tokens) is exactly the "per-user state + counters" shape it is designed for.
 - **The two Mini Apps are hosted and called in-platform.** The build output is deployed with the code to `https://app<app_id>.tgcloud.ai/`, and `Telegram.WebApp.Serverless.call()` reaches our `endpoints/` with the user's `initData` **already verified by the platform before our code runs**. That deletes an entire authentication subsystem (and a class of security bugs) from our scope.
-- **Official support for rich bot UI.** The feature file demands "native Telegram tables", colored inside-box buttons and collapsible sections — these are Bot API **Rich Messages** (`sendRichMessage`, `RichBlockTable`, `RichBlockButtons`, `RichBlockDetails`) shipped with the TG-13 update (Aug 25 2026). Telegram Serverless exposes every current *and future* Bot API method through `api.<method>()` with no SDK update required.
+- **Official support for rich bot UI.** The feature file demands "native Telegram tables", colored inside-box buttons and collapsible sections — these are Bot API **Rich Messages** (`sendRichMessage`, `RichBlockTable`, `RichBlockDetails` from Bot API 10.1 / 10.2; `RichBlockButtons` from the 24 Aug 2026 Bot API update announced with TG-13). Telegram Serverless exposes every current *and future* Bot API method through `api.<method>()` with no SDK update required.
 
 **What we deliberately do NOT build:** custom webhook endpoints, user-session JWTs for the web apps, a separate DB server, a queue service, cron servers, file storage. All of these exist inside the platform (`handlers/`, verified `initData`, `db`, `tasks` + schedules, `InputFile`/`getFileContent`).
 
@@ -56,8 +57,8 @@ Rationale, tied to the product:
 | Database | Platform-managed SQLite, accessed via `sdk/db` (Drizzle-like DSL) | Ships with the bot; every call is `await`ed; no foreign keys (see §5.2) |
 | Bot API access | `sdk/api` — `api.<method>(params)` | All Bot API methods, snake_case params, results unwrapped, errors as `BotApiError` |
 | Background work | `sdk/tasks` (`tasks.enqueue`) + schedules (cron in `tgcloud.jsonc`) | Draws, broadcasts, sweeps, reminder-type jobs |
-| Fast scratch state | `sdk/cache` (30-day max TTL, LRU-ish) | Flood control, rate-limit locks, membership-check memo |
-| Durable key-value | `sdk/kv` (persistent, atomic ops) | FSM dialogs, wizard drafts, distributed locks |
+| Fast scratch state | `cache` imported from `sdk` (30-day max TTL, LRU-ish) | Flood control, rate-limit locks, membership-check memo |
+| Durable key-value | `kv` imported from `sdk` (persistent, atomic ops) | FSM dialogs, wizard drafts, distributed locks |
 | Mini App frontend | **React 18 + Vite** (one build, two routes) | SPA hosted by the platform; `spa: true` serving; zero backend of our own |
 | Mini App ↔ backend | `Telegram.WebApp.Serverless.call('endpoint', input, cb)` | Init data verified by platform; no public API surface to protect |
 | External HTTP | `sdk/fetch` (streamable, 30 MB cap) | News/notifications integrations if needed |
@@ -79,8 +80,8 @@ Node.js 18+ is required only on dev machines (CLI); at runtime there are no npm 
 ### 2.2 Frontend (single Vite build, two Mini Apps)
 
 - **React 18 + TypeScript + Vite.** One build output (`dist/`), two routes served under the platform's Mini App host:
-  - `/` → **Join Giveaway Page** (opened with `start_param`/`chat_instance` payload carrying `giveawayId` via `Telegram.WebApp.initDataUnsafe.start_param`).
-  - `/browse` → **Active Giveaways Page** (opened from the Main Menu button).
+  - `/` → **Join Giveaway Page**. A `web_app` button opens the HTTPS URL in `WebAppInfo`; Telegram does **not** put `start_param` on that launch path (`start_param` is documented for `?startapp=` direct links and attachment-menu links). The Join button therefore opens `https://app<app_id>.tgcloud.ai/?gw=<id>`. The page reads `giveawayId` from that query string. If the Mini App was instead opened by a direct link, `start_param=gw_<id>` is accepted as a fallback.
+  - `/browse` → **Active Giveaways Page** (opened from the Main Menu button and the bot menu button).
 - **Styling:** hand-rolled CSS with CSS custom properties bound to `Telegram.WebApp.themeParams` (follows Telegram light/dark automatically). No heavy UI framework — the bundle must stay small (see §12.4 budget).
 - **Telegram SDK:** include `telegram-web-app.js` per the Mini Apps docs; use `Telegram.WebApp.Serverless.call` for every backend call.
 - **i18n:** messages mirrored from the backend catalogs (§13), `dir="rtl"` applied when language is `fa`.
@@ -92,7 +93,7 @@ Node.js 18+ is required only on dev machines (CLI); at runtime there are no npm 
 2. Set the bot's **menu button** to open the Active Giveaways Mini App (`setChatMenuButton` with `menu_button` of type `web_app` — call once from `lib/botSetup.js` invoked via `npx tgcloud run`).
 3. Set commands (localized, `setMyCommands` with `language_code` scopes): `/start`, `/menu`, `/giveaways`, `/profile`, `/language`, `/help` (+ admin-only `/admin` in the `chat` scope for admins).
 4. Owner must have **Telegram Premium** → enables `icon_custom_emoji_id` on buttons and `RichTextCustomEmoji` in rich texts, per the Bot API field docs. Custom emoji come from the `tgiosicons` pack (`t.me/addemoji/tgiosicons`).
-5. Configure Mini App URLs in BotFather from the address `npx tgcloud push` prints (`https://app<app_id>.tgcloud.ai/` and `/browse`).
+5. Configure Mini App URLs in BotFather from the address `npx tgcloud push` prints. One hosted origin serves both pages: Join = `https://app<app_id>.tgcloud.ai/?gw=<id>` (query added per button), Active = `https://app<app_id>.tgcloud.ai/browse`. The menu button uses the Active URL.
 6. Keep the **bot API token** and **CLI token** out of the repo; the CLI stores credentials in `.tgcloud/` (git-ignored) or `TGCLOUD_TOKEN` in CI.
 
 ---
@@ -117,7 +118,7 @@ giveaway-bot/
 │  │  ├─ verifyTask.js           # verify one task (subscription/captcha/boost) for a user
 │  │  ├─ listActiveGiveaways.js  # cards for Active Giveaways page
 │  │  ├─ getMyStatus.js          # token balance, invite link, daily-token claim state
-│  │  ├─ claimDailyToken.js      # daily return-visit token (idempotent per UTC day)
+│  │  ├─ claimDailyToken.js      # daily return-visit token (idempotent per user-local calendar day, D12)
 │  │  ├─ getProfile.js           # Stars balance + stats
 │  │  ├─ getReferrals.js         # referral link + invited count
 │  │  └─ setLanguage.js          # language switch from Mini App (mirrors bot state)
@@ -139,21 +140,25 @@ giveaway-bot/
 │  │  │  └─ ledger.js            # double-entry style append-only token ledger
 │  │  ├─ users/                  # register.js (upsert), language.js, timezone.js
 │  │  ├─ channels/               # resolve.js (@username/link/ID/forward), adminCheck.js, membership.js
-│  │  ├─ fsm/                    # wizard.js: kv-backed finite-state machine (§6.3)
+│  │  ├─ fsm/                    # wizard.js + steps/ (kv-backed finite-state machine, §6.3)
 │  │  ├─ security/               # guards.js (admin gate, flood control, idempotency keys)
 │  │  │  └─ draw.js              # RNG seeding + Fisher-Yates (§9)
+│  │  ├─ telegram/               # send.js — the only Bot API send/edit wrappers (L18)
+│  │  ├─ callbacks/              # per-area callback routers (menu/gw/wiz/lang/adm/nav)
+│  │  ├─ broadcast/              # workerCore.js shared paced-send helper (§10)
 │  │  ├─ text/                   # parse.js (timezone phrases, number parsing), truncate.js
 │  │  ├─ time/                   # tz.js (user timezone from "14:30" answer, DST-safe)
 │  │  ├─ domains/games/          # PHASE 2 ONLY — isolated arena module (§18; empty now)
 │  │  ├─ admin.js                # admin roster, audit log writer, admin command router
-│  │  └─ config.js               # constants: limits, emoji IDs, timeouts
-│  └─ schema.js
+│  │  ├─ botSetup.js             # one-time setChatMenuButton / setMyCommands via tgcloud run
+│  │  └─ config.js               # constants: limits, emoji IDs, banner file_id, timeouts
+│  └─ schema.js                  # canonical tables (same file as the top of this tree)
 ├─ miniapp/                      # the front-end project (Vite) — root is ours, only tgcloud/ deploys
 │  ├─ src/…                      # React app, routes: '/' (Join), '/browse' (Active list)
 │  └─ dist/                      # build output, referenced by tgcloud.jsonc "static"
 ├─ tgcloud.jsonc                 # { "static": {...}, "schedules": {...} }
 ├─ package.json                  # deploy/build/test scripts only
-└─ 02-technical-spec.md, 03-testing-qa.md
+└─ spec/01-features.md, spec/02-technical-spec (1).md, spec/03-testing-qa.md, spec/implementation-plan.md
 ```
 
 Handler coverage is minimal on purpose: the platform wakes the bot **only for update types whose handler exists** (webhook `allowed_updates` is kept in sync by `npx tgcloud webhook sync`). We add no handler we don't use — an update type without a handler is ignored without cost.
@@ -276,6 +281,7 @@ export const giveaways = table('giveaways', {
   endAt: integer('end_at'),                                // unix seconds (by_time)
   targetCount: integer('target_count'),                     // by_count
   fallbackAt: integer('fallback_at'),                       // created+90d for by_count giveaways (L1/§9.4)
+  resultsInChannel: text('results_in_channel').notNull().default('separate_post'), // 'separate_post' | 'reply_to_post' | 'edit_original'
   // filters
   captchaOn: boolean('captcha_on').notNull().default(true),
   premiumOnly: boolean('premium_only').notNull().default(false),
@@ -412,10 +418,10 @@ export const drafts = table('drafts', {
 | `fsm:<tgId>` | kv | 24 h | Wizard/dialog state (step + small payload); big payloads spill to `drafts` table |
 | `draft:<tgId>` | kv | 24 h | Wizard draft snapshot (media file_ids, channels) — pointer into `drafts` row when > ~50 KB |
 | `flood:cmd:<tgId>` | cache | 60 s | Command-level flood guard: `incr` and compare, per L9 atomicity |
-| `flood:cb:<tgId>` | cache | 10 s | Callback-tap burst guard (double-tap protection) |
+| `flood:cb:<tgId>` | cache | 10 s | Callback-tap burst guard: more than 20 taps in this 10 s window → slow-down |
 | `lock:draw:<giveawayId>` | cache | 300 s | Draw claim via `cache.add` — only one draw ever starts (§9.1) |
 | `lock:join:<giveawayId>:<userId>` | cache | 30 s | Prevents double `joinGiveaway` endpoint storms |
-| `lock:broadcast:<jobId>` | cache | 6 h | Broadcast job claim (§10) |
+| `lock:broadcast:<jobId>` | kv | 6 h | Broadcast **job-start** claim only (§10.1). Continuation chunks refresh this key; they do not `add` it again. |
 | `subs:<userId>:<chatId>` | cache | 300 s | `getChatMember` result memo (halves API calls at 100k MAU, §14) |
 | `cnt:post:<giveawayId>` | cache | 600 s | Participant count for post-button live update debounce |
 | `lang:<tgId>` | cache | none (30 d) | Language fast-path (read on every update) |
@@ -434,7 +440,7 @@ export const drafts = table('drafts', {
 
 ```
 update arrives → platform routes to handler/<type>.js
-  1. guards.flood(tgId)            # cache.incr; > 20 taps/min → answerCallbackQuery('calm down'), return
+  1. guards.flood(tgId)            # cache.incr on flood:cb / flood:cmd; > 20 callback taps in 10 s (or > 20 commands in 60 s) → answerCallbackQuery('calm down'), return
   2. users.register(from)          # upsert (onConflictDoUpdate), set lastSeen, started=true if /start
   3. lang = language.of(user)      # cache fast-path, fallback users.lang
   4. route(update)                 # command parser → FSM → callback router (below)
@@ -452,14 +458,17 @@ update arrives → platform routes to handler/<type>.js
 areas: menu, gw (giveaway), wiz (wizard), lang, adm, nav
 ```
 
-Every button press must `api.answerCallbackQuery` **within the handler** (even on early return) — otherwise the user sees a spinner forever. This is a hard rule (QA doc §4.1 (H-07)).
+Every button press must `api.answerCallbackQuery` **within the handler** (even on early return) — otherwise the user sees a spinner forever. This is a hard rule (Bot API `answerCallbackQuery`; QA SEC-04 / callback-router tests).
 
 ### 6.3 Wizard FSM (`lib/fsm/wizard.js`)
 
 - State: `kv.set('fsm:<tgId>', { step, data })` — one active wizard per user; starting a new one replaces the old (with a confirm screen if a draft exists).
 - Steps are declarative: each step = `{ render(user, data), onText(data, text), onCallback(data, arg) }`; `wizard.js` persists `data` after each transition and enforces **back-navigation** (`← Back` pops to previous step's render with data intact).
-- Free-text inputs (post, timezone `14:30`, results date phrases, winner counts) are parsed by `lib/text/parse.js` (§8.5) with per-language grammars; on parse failure the step re-renders with a localized error and **does not advance**.
-- Timezone capture: user's answer `14:30` vs real UTC time → `tzOffsetMin = (utcHour*60+utcMin) - (userHour*60+userMin)` — persisted to `users.tzOffsetMin` and never asked again (unless user later asks to change it).
+- Free-text inputs (post, timezone `14:30`, results date phrases, winner counts) are parsed by `lib/text/parse.js` (§8.2) with per-language grammars; on parse failure the step re-renders with a localized error and **does not advance**.
+- Timezone capture: user's answer `14:30` vs real UTC time. Offset is **user local minus UTC**, in minutes:
+  `raw = (userHour*60+userMin) - (utcHour*60+utcMin)`;
+  if `raw > 14*60` then `raw -= 24*60`; if `raw < -12*60` then `raw += 24*60` (midnight wrap).
+  Example: UTC `11:00`, user `14:30` → `tzOffsetMin = +210`. Persist to `users.tzOffsetMin` and never ask again (unless the user later asks to change it).
 - Draft expiry: `sweepStaleWizards.js` (hourly cron) drops FSM states older than 24 h and their `drafts` rows; `Delete draft` button deletes immediately.
 
 ### 6.4 `my_chat_member` / `chat_member` handlers
@@ -485,7 +494,7 @@ Both kinds live in one message: rich blocks (tables, blockquotes, inside buttons
 - `lib/render/table.js` — `RichBlockTable` builder with `is_striped: true` (the "alternating shading" the feature file requires), `is_bordered`, `is_compact`, header row via `RichBlockTableCell.is_header`.
 - `lib/render/buttons.js` — inside-box `RichBlockButtons` rows (max ~3 per row, `align: 'center'`) and outside-box `InlineKeyboardMarkup` rows; callback_data from the §6.2 grammar; styles from feature file colors (green/blue/red/default).
 - `lib/render/details.js` — `RichBlockDetails` for collapsible sections (`Off (N)`, `All settings`) with `summary` + `blocks` + `is_open`.
-- `lib/render/banner.js` — `RichBlockPhoto` for the banner image (startbanner.jpg) at top of the Main Menu, plus section headings.
+- `lib/render/banner.js` — `RichBlockPhoto` for the banner image at top of the Main Menu, plus section headings. Runtime has **no filesystem** (L7), so `spec/startbanner.jpg` cannot be read from disk. On first staging/prod setup, upload the banner once (`InputFile` or an HTTPS URL under the Mini App static host), store the resulting `file_id` in `config.js` / kv `banner:file_id`, and send that `file_id` thereafter (L11).
 - `lib/render/markup.js` — inline text: `RichTextBold`, `RichTextItalic`, `RichTextCustomEmoji` (tgiosicons), links, `RichTextDateTime` (dates rendered in user's locale/timezone — no string math).
 
 **Rendering laws:**
@@ -528,11 +537,12 @@ FSM steps in order (feature file §4.1 A). All free-text parsing in `lib/text/pa
 
 **Step 6 — Join button:** 6a text (≤40 chars, presets `Join`/`Claim`/`Gimme`/`Get it`/`Claim the gift`/`Take part` + `Custom text`), 6b colour (`Green`→`success`, `Blue`→`primary`, `Red`→`danger`, `Default`→omitted). The post's under-post button is built by `lib/render/buttons.js` as a URL button: `https://t.me/<bot>?start=gw_<id>` — **deep-link to the bot**, not the web app (feature file §4.1 C).
 
-**Step 7 — Results:** `By time` / `By participant count`.
+**Step 7 — Results:** `By time` / `By participant count`, then **Results in channel**.
 - 7a by count: presets 100/500/1000/5000 or typed; sets `targetCount` and `fallbackAt = now + 90 days` (feature file: automatic fallback draw after 3 months).
 - 7b by time: timezone prompt if needed, then a date/time phrase in FA/EN/RU — understood formats (per feature file): `30.09 18:00`, `tomorrow 18:00`, `in 3 days` — parsed to UTC unix seconds via `lib/text/parse.js` + `lib/time/tz.js`. Preset buttons `In 1 day` / `In 3 days` / `In 7 days`.
+- 7c Results in channel (feature file): `Separate post` (default, `separate_post`) | `Reply to post` (`reply_to_post`) | `Edit original post` (`edit_original`). Stored on `giveaways.resultsInChannel`.
 
-**Draft review screen** (after step 7): renders the four tables (POST / RESULTS / ENTRY FILTERS with collapsible `Off (N)` / TOKENS) exactly per feature file, with inside-box buttons `See the post`, `Launch giveaway` (green), `Post and button` | `Entry filters`, `Time` | `Results`, `Daily token: on/off` (green on / red off), `Friends only: on/off`; outside-box `Delete draft` (red) | `Menu`. Toggles flip `dailyTokenOn`/`friendsOnlyOn` and re-render in place. `Entry filters` opens the filters editor (defaults: Subscription on, Captcha on; optional: Premium only, Profile filters, Account level, Channel boosts, Countries — per feature file, no NFT).
+**Draft review screen** (after step 7): renders the four tables (POST / RESULTS including `Results in channel` / ENTRY FILTERS with collapsible `Off (N)` / TOKENS) exactly per feature file, with inside-box buttons `See the post`, `Launch giveaway` (green), `Post and button` | `Entry filters`, `Time` | `Results`, `Daily token: on/off` (green on / red off), `Friends only: on/off`; outside-box `Delete draft` (red) | `Menu`. Toggles flip `dailyTokenOn`/`friendsOnlyOn` and re-render in place. `Results` re-opens step 7 (end condition + Results in channel). `Entry filters` opens the filters editor (defaults: Subscription on, Captcha on; optional: Premium only, Profile filters, Account level, Channel boosts, Countries — per feature file, no NFT).
 
 **Launch:** confirmation prompt ("Launch giveaway #<id> now? …") → `Yes, launch` (green) | `No`. On yes:
 - `giveaways.status = scheduled` (or `running` if immediate);
@@ -552,14 +562,14 @@ FSM steps in order (feature file §4.1 A). All free-text parsing in `lib/text/pa
 
 - **`Draw the results now`** → confirm → `tasks.enqueue('drawGiveaway', { giveawayId, manual: true })` (§9).
 - **`Cancel giveaway`** → confirm → `status='cancelled'`; post edited to announce cancellation (edit channel post); participants notified only if they had joined (batched task, §10 pacing).
-- **`Link trackers`** → referral/invite stats screen for this giveaway (participants via referral link, counts per source) — data from `participants` joined `referrals` where `giveawayId` matches and `referredBy` set.
+- **`Link trackers`** → feature-file screen: total participants of this giveaway whose `users.referredBy` is set, count of distinct referrers, and a per-referrer list (`name or @username · N invited participants`). Empty state when nobody joined via a referral. Outside-box `← Back`. Data: `participants` of this `giveawayId` joined to `users`/`referrals` on `referredBy`.
 
 ### 8.5 Edit running giveaway
 
 `lib/giveaways/edit.js` — optimistic-lock flow: read `version`, validate edits, `UPDATE … WHERE id=? AND version=?`; if `rowsAffected=0` → re-read and re-render (someone else edited; single-user in practice, but the guard also protects against double-tap). Editable while `status IN (scheduled, running)`:
-- **Post and button:** new post media/text and button text/colour → re-post via `editMessageText({ rich_message })` to the channel **in place** (feature file: "The text, picture and button change right in the channel"). New conditions apply to people who join after the edit, and to the winners check (re-verification at draw time reads current config).
+- **Post and button:** new post media/text and button text/colour → `editMessageText({ rich_message, reply_markup })` on the channel post **in place** (feature file: "The text, picture and button change right in the channel"). The giveaway post is a rich message, so picture changes go through the rich-message media blocks and reuse `file_id`s; `editMessageMedia` is the fallback only if a client stored a classic photo/video message. New conditions apply to people who join after the edit, and to the winners check (re-verification at draw time reads current config).
 - **Time:** change scheduledAt (only while scheduled) or endAt (while running).
-- **Results:** change endCondition/endAt/targetCount.
+- **Results:** change endCondition/endAt/targetCount and `resultsInChannel`.
 - **Daily token:** toggle.
 - No `Friends only` toggle once running (feature file) — validated in edit.js.
 
@@ -568,7 +578,7 @@ FSM steps in order (feature file §4.1 A). All free-text parsing in `lib/text/pa
 `/start gw_<id>` (from the under-post `Join` deep-link) → `renderConditionsScreen(giveaway, user)`:
 - Title `🎟 Giveaway #<id> in «<Channel>»`; blockquote per feature file; conditions list — one line per requirement, `❌`/`✅` with details (`Account level at least 2: yours is 0`), always including the informational `One device, one entry` line (always `✅` — it is guaranteed by the one-account-one-entry constraint, not a live check; §8.10).
 - Each condition's live status from `lib/giveaways/entry.js#checkConditions(giveaway, user)` → array of `{ key, met, detail }` — subscriptions via `getChatMember` + `cache subs:` memo (300 s), Premium from `users.isPremium` (refreshed from `from.is_premium` on updates), account level / boosts / countries per §8.10.
-- Outside-box buttons: per-not-met-channel `Subscribe to «<Channel>»` (URL button), `Join` (highlighted, **with Web App icon** — `web_app` button opening the Join Giveaway Mini App with `start_param = gw_<id>`), `Check again` (re-verify + `editMessageText` in place), `Open post`.
+- Outside-box buttons: per-not-met-channel `Subscribe to «<Channel>»` (URL button), `Join` (highlighted, **with Web App icon** — `web_app` button whose `WebAppInfo.url` is `https://app<app_id>.tgcloud.ai/?gw=<id>`), `Check again` (re-verify + `editMessageText` in place), `Open post`.
 - The `Join` button here is the **only** entry to the web app entry flow (bot-first per feature file §4.1 C) — the same conditions are re-rendered inside the Mini App (§12).
 
 ### 8.7 Cancel / finish flows
@@ -581,7 +591,7 @@ FSM steps in order (feature file §4.1 A). All free-text parsing in `lib/text/pa
 - **Attribution:** `/start ref_<code>` → `kv.add('reft:<tgId>')` (once-ever) → insert `referrals` (unique on `invitedId`), set `users.referredBy`; **from day one** (feature file §4.4) so early referrals are preserved.
 - **Per-friend token rules** (feature file: `+1 token`, 5th friend `+2 more`, 10th `+5 more`): on each new attributed referral, `count = $count(referrals, referrerId)`; `amount = 1 + (count >= 5 ? 2 : 0) + (count >= 10 ? 5 : 0)`; append `tokenLedger` row, `kv.incr('tokbal:<uid>')` display counter, and a small DM/notification to the referrer (paced, deduped).
 - **Daily token:** participant visits (bot or Mini App) → claim key `daily:<gid>:<uid>:<YYYY-MM-DD>` where the date is the **user's local calendar day** computed from `users.tzOffsetMin` (D12); `kv.add(..., { ttl: 172800 })` (48 h covers any timezone skew, then expires); if written → +1 token. One claim per giveaway per user-local day — matches how users read "daily return visit" (a rolling 24 h window would silently deny a 23:00 claimer returning at 23:30 the next day); the visit also increments channel post views naturally (user opens the post).
-- **Friends only:** when ON, only users who arrived via someone's referral link may join (checked in join flow; blocks with localized message).
+- **Friends only:** when ON, only users with `users.referredBy` set (they started the bot through someone's referral/invite link) may join this giveaway (feature file §4.1 TOKENS). Checked in the join flow; blocked users get a localized message.
 
 ### 8.9 Profile & Stars
 
@@ -659,7 +669,7 @@ drawGiveaway(input):
   4. n = participants total (db.$count)
   5. if n < winnerCount → draw anyway over n (min(n, winnerCount) winners; feature: 1..1000 winners)
   6. seed = secure random 128-bit from crypto.getRandomValues (V8)
-  7. commitHash = sha256(seed || giveawayId || n)      # published BEFORE reveal
+  7. commitHash = sha256(seed || giveawayId || n)      # stored before the seed is copied into the revealed state
      → store { phase:'committed', seed, commitHash, n, startedAt } in giveaways.drawState
   8. page participants by (giveawayId, id ASC, id > cursor), accumulate ids[]
   9. Fisher-Yates partial shuffle on ids for winnerCount draws:
@@ -670,7 +680,7 @@ drawGiveaway(input):
  12. enqueue verifyWinners (§9.5)
 ```
 
-**Why commit-then-reveal:** anyone (including us) could otherwise be accused of picking a seed that favors someone. Publishing `commitHash` in the giveaway's `drawState` (exposed on the results screen and in the results post as "draw fingerprint") and revealing the seed after the draw makes the selection **reproducible**: re-running Fisher-Yates with the revealed seed over the same ordered participant list yields exactly the same winners — we publish both in the results message, and the testing doc contains a test that re-computes winners from the published seed (QA doc §7.2 Draw fairness battery). This is the industry-standard fair-draw pattern adapted to a single-isolate environment.
+**Why commit-then-reveal:** the hash is written to `drawState` before the seed is copied into the revealed phase, and the results post publishes **both** the fingerprint and the seed together. Anyone can re-run Fisher-Yates with the revealed seed over the same ordered participant list and get exactly the same winners (QA doc §7.2). This is a **replayable audit**, not a public pre-commit window: commit and reveal happen in the same task, so outsiders do not see the hash before the seed. The RNG itself is unbiased (`crypto.getRandomValues` + rejection sampling); the published pair lets a third party verify the shuffle after the fact.
 
 **Why not `Math.random`:** it is neither cryptographically seeded nor reproducible. `crypto.getRandomValues` is available in V8 isolates (same API as browsers).
 
@@ -710,7 +720,11 @@ Draw completion appends a `tokenLedger` entry per winner? **No** — tokens are 
 
 ### 9.7 Results publication
 
-`sendRichMessage` to the channel: results table (rank, winner mention links), the draw fingerprint (commitHash + revealed seed), participant count, and the collapsed "All settings" details block; DM to owner (full table); DMs to winners (paced 25/run batch); Mini App cards flip to finished state (read from DB on open).
+Publish according to `resultsInChannel`:
+- `separate_post` (default): `sendRichMessage` a new channel post with the results table (rank, winner mention links), the draw fingerprint (commitHash + revealed seed), participant count, and the collapsed "All settings" details block.
+- `reply_to_post`: same results message, sent as a reply to `publishedMessageId`.
+- `edit_original`: `editMessageText({ rich_message })` on `publishedMessageId`, replacing the giveaway post with the results content (media in the edited rich message must reuse stored `file_id`s).
+Then: DM to owner (full table); DMs to winners (paced 25/run batch); Mini App cards flip to finished state (read from DB on open).
 
 ---
 
@@ -724,14 +738,22 @@ The Serverless guide's broadcast example is the canonical shape (L3): a task sen
 
 ```
 broadcastChunk({ jobId, text, cursor, attempt? }):
-  claim  kv.add('lock:broadcast:<jobId>', 1, ttl 6h)  → else return (already owned/running)
+  job = kv.get('broadcast:<jobId>')                  # { cursor, sent, failed, done, cancelled }
+  if job.cancelled OR job.done → return
+  if cursor == 0:
+    # start claim ONLY — continuation chunks must NOT kv.add the same lock
+    # (a second add would fail and freeze the job after batch 1)
+    if !kv.add('lock:broadcast:<jobId>', 1, { ttl: 21600 }) → return
+  else:
+    kv.set('lock:broadcast:<jobId>', 1, { ttl: 21600 })  # refresh / re-claim after crash TTL
   batch = next 25 users with started=1 AND blocked=0, users.id > cursor (indexed scan)
   for each user:
+    if !kv.add('sent:broadcast:<jobId>:<userId>', 1, { ttl: 259200 }) → continue  # already sent
     try api.sendRichMessage({ chat_id: tgId, ...build(text) })
     catch BotApiError 429 → re-enqueue SELF with SAME cursor, { delay: parameters.retry_after + 1 }, return
     catch 403 (blocked) → users.blocked = 1, continue       # self-healing list
     catch 400/other     → log to adminAudit payload, continue
-  if batch empty → mark job done in kv (broadcast:<jobId> = { done, sent, failed })
+  if batch empty → mark job done in kv; kv.delete lock
   else → tasks.enqueue(ctx.task.name, { jobId, text, cursor: lastId }, { delay: PAUSE })   # self-chain (L3)
 ```
 
@@ -786,14 +808,14 @@ The `admin_audit` table is append-only: no code path updates or deletes rows. Th
 
 | Mini App | Route | Entry | Primary endpoints |
 | --- | --- | --- | --- |
-| **Join Giveaway Page** | `/` | bot conditions screen `Join` button (`web_app` button, start_param `gw_<id>`) | `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus`, `claimDailyToken` |
+| **Join Giveaway Page** | `/?gw=<id>` | bot conditions screen `Join` button (`web_app` URL with query `gw=<id>`) | `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus`, `claimDailyToken` |
 | **Active Giveaways Page** | `/browse` | Main Menu `Active giveaways` (web_app button) + menu button | `listActiveGiveaways`, `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus` |
 
-`Telegram.WebApp.initDataUnsafe.start_param` carries `gw_<id>` to `/`. Both routes share components (condition list, task checklist, join button, token panel) — the Active page embeds the **same inline detail view** as the Join page (feature file: tapping a card must NOT open another web app; detail+tasks+join render inline with a back action).
+The Join page reads `giveawayId` from the URL query `gw`. `start_param` is used only when the Mini App was opened by a `?startapp=gw_<id>` direct link. `chat_instance` is not used (direct-link only). Both routes share components (condition list, task checklist, join button, token panel) — the Active page embeds the **same inline detail view** as the Join page (feature file: tapping a card must NOT open another web app; detail+tasks+join render inline with a back action).
 
 ### 12.2 Join flow in the Mini App
 
-1. On open: read `start_param` → `Serverless.call('getGiveaway', { giveawayId })` → render details (channel, post summary, winners, results trigger/date, live participant count) + conditions checklist with ✅/❌ (same `checkConditions` array as the bot screen — single source of truth).
+1. On open: read `giveawayId` from URL query `gw` (fallback: `start_param` if it is `gw_<id>`) → `Serverless.call('getGiveaway', { giveawayId })` → render details (channel, post summary, winners, results trigger/date, live participant count) + conditions checklist with ✅/❌ (same `checkConditions` array as the bot screen — single source of truth). The query/start_param is routing only; the endpoint still authorizes and re-checks eligibility (L14).
 2. Task checklist: only owner-configured tasks appear (captcha if on; each required channel with its own `Subscribe → Verify` pair; boosts task with verify; premium/level/country/profile shown as static status lines). Each `Verify` → `Serverless.call('verifyTask', { giveawayId, taskKey })` → re-render single task row.
 3. `Join` unlocks when all `met` → `Serverless.call('joinGiveaway', { giveawayId })`.
 4. After join: token balance, personal invite link (`t.me/<bot>?start=ref_<code>` with per-friend token rules), `Daily token` claim button if enabled.
@@ -832,7 +854,7 @@ Endpoints throw `EndpointError(description, { code })` for user-facing failures 
 
 ## 14. Scaling & capacity plan for 100k MAU
 
-Numbers computed in `scripts/capacity_model.py` (all derived from official limits in the FAQ + measured interaction depths; assumptions stated below).
+Numbers computed in `scripts/capacity-model.mjs` (plain JS, no runtime Python; all derived from official limits in the FAQ + measured interaction depths; assumptions stated below).
 
 ### 14.1 Traffic model
 
@@ -940,7 +962,7 @@ The testing doc's job (its §7.1 Idempotency & race battery) is to fire every on
 
 **Requirement (feature file §5.1): adding games later requires zero refactoring of the giveaway or wallet core.** The architecture reserves:
 
-1. **Module isolation:** all Phase-2 code lives in `lib/domains/games/**` + future `tasks/games/*`, `endpoints/games/*`, `handlers/` untouched (games reuse `callback_query` router with area prefix `game:`). Giveaway code never imports from `games/`, and `games/` may import only from shared `lib/` (i18n, render, fsm, telegram, security, time, text) — never from `lib/giveaways/**`. Enforced by a CI import-lint rule (simple grep script in the QA doc §2.2 `scripts/import-lint.mjs`).
+1. **Module isolation:** all Phase-2 code lives in `lib/domains/games/**` plus **flat** future modules such as `tasks/gameDraw.js` and `endpoints/gameJoin.js` (`tasks/` and `endpoints/` cannot nest). `handlers/` stays untouched; games reuse the `callback_query` router with area prefix `game:`. Giveaway code never imports from `games/`, and `games/` may import only from shared `lib/` (i18n, render, fsm, telegram, security, time, text, config) — never from `lib/giveaways/**`. Enforced by a CI import-lint rule (simple grep script in the QA doc §2.2 `scripts/import-lint.mjs`).
 2. **Wallet hooks:** `lib/wallet/stars.js` exists now with a read-only balance API (`getBalance`, `addAuditEntry`) and a **stub `spend()`/`deposit()`** that throws `NOT_IMPLEMENTED` — Phase 2 games call the same interfaces for entry fees / prize funding / creator fees, so the ledger & audit design is settled before any money flows. Stars balance is already surfaced in Profile (§8.9) and the `stars` column exists.
 3. **Menu reservation:** `Create a game` main-menu button renders "Coming soon" (disabled state) and routes to `game:enter` callback that answers with the Phase-2 notice — the route exists from day one; the domain behind it does not.
 4. **Data isolation:** Phase-2 tables (game sessions, players, wagers) will follow the same laws (no FKs, guarded updates, append-only ledger for money movement) and get their own `lib/domains/games/schema-extension`-style PR — the giveaway tables above are not touched.
@@ -971,15 +993,16 @@ These are product decisions the feature file marks TBD; engineering has taken a 
 | D5 | Referral payout rates (§4.4) | Placeholder copy only; `referred_by` tracked from day one (feature file requirement) — no money math in Phase 1 | None (data) |
 | D6 | Account-level derivation (§8.10) | Phase 1: level = 0 for everyone (filter off by default); derivation TBD — any formula drops into `lib/users/level.js` | Low |
 | D7 | Country determination (§8.10) | Heuristic (language/ietf hints); undeterminable + non-empty allowlist → blocked, message explains why | Medium |
-| D8 | Winners announcement format details | Results rich-message with table + fingerprint + collapsed settings (§9.7) | Low |
+| D8 | Winners announcement format details | Results rich-message with table + fingerprint + collapsed settings; publication mode is the owner’s `Results in channel` choice (§9.7) | Low |
 | D9 | Phase-2 game types, Stars roles, prize payout (§5.1) | Out of scope; interfaces reserved (§18) | By design: zero refactor |
 | D10 | Captcha exact shape | Arithmetic/custom-emoji slider challenge, server-verified, 5 attempts/10-min cooldown (§12.3) | Low |
 | D11 | Cross-posting the giveaway to required-subscription channels (feature file §4.1 A.2 sentence: "If the creator is admin in added channels, the post can also publish there") | **Deferred — not in Phase 1.** The publish task posts to the single run channel only (§8.2). No schema reservation needed (a future `crossPostChannels` JSON column on `giveaways` + a wizard toggle suffice). This entry exists so the implementing AI treats the feature-file sentence as explicitly deferred, not forgotten — do NOT invent cross-posting behavior in Phase 1 tasks. | Low (additive) |
 | D12 | Daily-token "day" semantics (feature file §4.1 TOKENS: "daily return visit grants a token") | **User-local calendar day** (not a rolling 24 h): claim key `daily:<gid>:<uid>:<YYYY-MM-DD local>` where the local date is computed from the user's `tzOffsetMin`; TTL 48 h (covers the longest timezone skew). Rationale: "daily" reads as a calendar day to users (a rolling window silently denies a user who claims at 23:00 and returns 23:30 the next day). A user can earn at most one token per giveaway per their own calendar day. | Low |
 | D13 | "One device, one entry" semantics (feature file §4.1 C / §4.2.1) | Structural guarantee: one Telegram account = one entry (`uq_participant` unique). The conditions-screen line is informational copy (always ✅); the platform/tgw_version fingerprint is advisory-only abuse signal for admin review (§8.10) — it NEVER auto-rejects (platform+version is shared by millions of devices; false-positive rate is far too high). | Low |
+| D14 | News / Support URLs (feature file §4.6) | Placeholders in `config.js` until the real channel/group links are supplied; F-14 asserts against config, not literals | Low |
 
 **Assumption disclosures (for the record):** traffic model numbers in §14.1 are estimates (labeled); `getUserChatBoosts` requires bot-admin in the boosted channel (checked at intake, L10); paid broadcasts are not assumed (free 30 msg/s cap planned); "3-month fallback" implemented as 90 days.
 
 ---
 
-*End of technical specification. Companion document: `03-testing-qa.md` — every law (L1–L18), invariant, and function above has a traceable test case there (traceability matrix, QA doc §16).*
+*End of technical specification. Companion document: `spec/03-testing-qa.md` — every law (L1–L18), invariant, and function above has a traceable test case there (traceability matrix, QA doc §16).*
