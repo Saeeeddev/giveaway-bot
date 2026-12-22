@@ -8,6 +8,13 @@ import { applyGrant, grantReferralBonus } from '../wallet/tokens.js';
 import { parseCommand } from './startPayload.js';
 import { newReferralCode } from './referralCode.js';
 import * as screens from './screens.js';
+import {
+  handleWizardCallback,
+  handleWizardText,
+  rerenderWizard,
+  showLaunchConfirm,
+  startCreateWizard,
+} from '../giveaways/wizardDispatch.js';
 
 function nowUnix(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -105,8 +112,10 @@ async function show(deps, ctx, user, name) {
       return deliver(deps, ctx, screens.language(user));
     case 'comingSoon':
       return deliver(deps, ctx, screens.comingSoon(user, 'menu.createGame'));
-    case 'createGiveaway':
-      return deliver(deps, ctx, screens.comingSoon(user, 'hub.createGiveaway'));
+    case 'createGiveaway': {
+      const started = await startCreateWizard(user, deps);
+      return deliver(deps, ctx, started.screen);
+    }
     case 'myGiveaways':
       return deliver(deps, ctx, screens.comingSoon(user, 'hub.myGiveaways'));
     default:
@@ -189,6 +198,9 @@ export async function processMessage(message, deps) {
     referredBy: referrer ? referrer.id : null,
   });
   user = await withLang(deps, user, from);
+  if (typeof deps.listUserChannels === 'function') {
+    user = { ...user, connected: await deps.listUserChannels(user.id) };
+  }
 
   if (referrer) {
     await finalizeReferral(deps, referrer, user);
@@ -202,6 +214,8 @@ export async function processMessage(message, deps) {
         return show(deps, ctx, user, 'giveawaysHub');
       }
       if (kind === 'addchannel' || kind === 'addgroup') {
+        const resumed = await rerenderWizard(user, deps);
+        if (resumed && resumed.screen) return deliver(deps, ctx, resumed.screen);
         return show(deps, ctx, user, 'giveawaysHub');
       }
       return show(deps, ctx, user, 'mainMenu');
@@ -221,9 +235,9 @@ export async function processMessage(message, deps) {
     if (parsed.type === 'unknown_command') {
       return deliver(deps, ctx, screens.unknownCommand(user));
     }
-    if (parsed.type === 'text' && deps.dispatchWizard) {
-      const handled = await deps.dispatchWizard(user, parsed.raw, ctx);
-      if (handled) return handled;
+    if (parsed.type === 'text' || parsed.type === 'unknown') {
+      const handled = await handleWizardText(user, message, deps);
+      if (handled && handled.screen) return deliver(deps, ctx, handled.screen);
     }
     return show(deps, ctx, user, 'mainMenu');
   } catch {
@@ -289,6 +303,9 @@ export async function processCallback(query, deps) {
 
     let user = await registerFrom(deps, from, { onStart: false, referredBy: null });
     user = await withLang(deps, user, from);
+    if (typeof deps.listUserChannels === 'function') {
+      user = { ...user, connected: await deps.listUserChannels(user.id) };
+    }
 
     const parsed = unpack(query.data);
     if (!parsed.ok) {
@@ -335,14 +352,31 @@ export async function processCallback(query, deps) {
     }
 
     if (area === 'gw' && action === 'create') {
-      result = await show(deps, ctx, user, 'createGiveaway');
+      const started = await startCreateWizard(user, deps);
+      result = await deliver(deps, ctx, started.screen);
       await answer();
       return result;
+    }
+    if (area === 'gw' && action === 'launch') {
+      const confirm = await showLaunchConfirm(user, id, deps);
+      result = await deliver(deps, ctx, confirm.screen);
+      await answer();
+      return { ...result, status: 'draft' };
     }
     if (area === 'gw' && action === 'mine') {
       result = await show(deps, ctx, user, 'myGiveaways');
       await answer();
       return result;
+    }
+    if (area === 'wiz') {
+      const handled = await handleWizardCallback(user, parsed, deps);
+      if (handled && handled.screen) {
+        result = await deliver(deps, ctx, handled.screen);
+        await answer();
+        return { ...result, ...(handled.status ? { status: handled.status } : {}), launched: handled.launched };
+      }
+      await answer();
+      return { ok: true, noop: !handled };
     }
 
     await answer();
