@@ -13,3 +13,4 @@ import '../render/screens/wizard.js';
 import '../render/screens/owner.js';
 import '../render/screens/conditions.js';
 import '../giveaways/results.js';
+import '../render/screens/admin.js';

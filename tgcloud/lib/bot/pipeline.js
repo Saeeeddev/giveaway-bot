@@ -3,7 +3,6 @@
 import { KEYS, PHASE } from '../config.js';
 import { unpack } from '../callbacks/grammar.js';
 import { resolveLangSources, setLang as persistLang } from '../users/language.js';
-import { t } from '../i18n/t.js';
 import { applyGrant, grantReferralBonus } from '../wallet/tokens.js';
 import { parseCommand } from './startPayload.js';
 import { newReferralCode } from './referralCode.js';
@@ -17,6 +16,7 @@ import {
 } from '../giveaways/wizardDispatch.js';
 import { handleOwnerCallback } from '../giveaways/ownerDispatch.js';
 import { handleJoinCallback, showConditions } from '../giveaways/joinDispatch.js';
+import { handleAdminCallback, handleAdminText, openAdminConsole } from '../adminDispatch.js';
 
 function nowUnix(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -231,16 +231,15 @@ export async function processMessage(message, deps) {
     if (parsed.type === 'language') return show(deps, ctx, user, 'language');
     if (parsed.type === 'help') return show(deps, ctx, user, 'commands');
     if (parsed.type === 'admin') {
-      return deliver(deps, ctx, {
-        blocks: [{ type: 'paragraph', text: t(user.lang, 'adm.denied') }],
-        replyMarkup: null,
-        meta: { screen: 'adminDenied', lang: user.lang },
-      });
+      const opened = await openAdminConsole(user, deps);
+      return deliver(deps, ctx, opened.screen);
     }
     if (parsed.type === 'unknown_command') {
       return deliver(deps, ctx, screens.unknownCommand(user));
     }
     if (parsed.type === 'text' || parsed.type === 'unknown') {
+      const adminText = await handleAdminText(user, message, deps);
+      if (adminText && adminText.screen) return deliver(deps, ctx, adminText.screen);
       const handled = await handleWizardText(user, message, deps);
       if (handled && handled.screen) return deliver(deps, ctx, handled.screen);
     }
@@ -387,6 +386,15 @@ export async function processCallback(query, deps) {
         return { ...result, cancelled: handled.cancelled, denied: handled.denied, audit: handled.audit };
       }
     }
+    if (area === 'adm') {
+      const handled = await handleAdminCallback(user, parsed, deps);
+      if (handled && handled.screen) {
+        result = await deliver(deps, ctx, handled.screen);
+        await answer();
+        return result;
+      }
+    }
+
     if (area === 'wiz') {
       const handled = await handleWizardCallback(user, parsed, deps);
       if (handled && handled.screen) {

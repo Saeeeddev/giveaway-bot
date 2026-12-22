@@ -21,6 +21,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S4 | done — owner management (list/manage/edit/cancel/lost-admin); staging push blocked (no CLI token) | 2026-12-22 | My Giveaways 5/page; manage card; link trackers; optimistic edit; guarded cancel; bot-kicked ladder; 362 tests; see details below. |
 | S5 | done — join bot conditions + Mini App endpoints; staging push blocked (no CLI token) | 2026-12-22 | Conditions screen; Join `/?gw=`; check-again memo; getGiveaway/verifyTask/joinGiveaway/getMyStatus/claimDailyToken; 372 tests; see details below. |
 | S6 | done — draw + results; staging push blocked (no CLI token) | 2026-12-22 | drawGiveaway claim/commit-then-reveal; verifyWinners 25/run + same-seed redraw; resultsInChannel publish + paced DMs; 390 tests; see details below. |
+| S7 | done — broadcast + admin; staging push blocked (no CLI token) | 2026-12-22 | broadcastChunk 25/run start-only lock; admin 6 screens + roles + append-only audit; health sweep 03:00 UTC; 401 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1418,3 +1419,30 @@ K-03 replay 10k/k=10; K-04 double-trigger one set; K-04b grace re-claim; K-05 n<
 
 **Flagged (for S7):** broadcastChunk + admin console.
 **Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.
+
+## Session S7 — Broadcast + admin (2026-12-22)
+
+**Status:** done locally. Spec refs read: S §10.1 (start-only lock), §11, §17.
+Staging push still blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/lib/{broadcast,admin,adminDispatch}.js`
+- `tgcloud/lib/giveaways/broadcastDispatch.js`
+- `tgcloud/lib/render/screens/admin.js`
+- `tgcloud/tasks/{broadcastChunk,healthSweep}.js`
+- `tests/unit/admin/broadcast-s7.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/bot/{pipeline,platform,loadScreens}.js` — `/admin` + `adm:*` routing; admin/broadcast deps
+- `tgcloud.jsonc` — `healthSweep` cron `0 3 * * *`
+- `tests/l2/definitions.mjs` — K-07/K-08 stubs
+
+**Gates:** `npm run test-unit` → **401 pass, 0 fail**; i18n parity + import-lint green.
+K-07 100 users chained + 403 blocked; K-08 429 same cursor no dupes; F-15 compose/send/cancel + audit; F-16 force-draw/cancel + non-admin denied audit.
+
+**DECISION:** 429 retry of cursor 0 passes `attempt` so the start lock uses `kv.set` (not a second `kv.add`), otherwise the same-cursor retry is frozen by the start-only add (K-08). Sent-claim for a 429 recipient is deleted so that user is retried. Affected: S §10.1, Q K-08.
+
+**Blocked: staging push / live F-15.** No `TGCLOUD_TOKEN`. No migrate.
+
+**Flagged (for S8):** Mini App Join/browse ship; `static.source` vs `miniapp/dist`.
+**Flagged (standing):** `static.source: dist`; staging migrate.
