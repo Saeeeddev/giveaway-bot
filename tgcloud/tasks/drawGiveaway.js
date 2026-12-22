@@ -1,5 +1,9 @@
-// Placeholder until session S6. Sweep may enqueue this name (spec §9.4).
+// tasks/drawGiveaway.js — claim, commit-then-reveal, enqueue verify (spec §9.1–§9.2).
+
+import { runDrawGiveaway } from '../lib/giveaways/drawDispatch.js';
+import { createDrawTaskDeps } from '../lib/bot/drawPlatform.js';
 
 export default async function drawGiveaway(input = {}) {
-  return { ok: false, reason: 'NOT_IMPLEMENTED', giveawayId: input.giveawayId ?? null };
+  const deps = await createDrawTaskDeps();
+  return runDrawGiveaway(input, deps);
 }

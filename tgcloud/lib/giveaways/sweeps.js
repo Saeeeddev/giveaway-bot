@@ -69,7 +69,16 @@ export function planStaleWizards(states, nowUnix, ttlSec = WIZARD_TTL_SEC) {
 /**
  * Nightly orphan plan: stale drafts + giveaway_channels whose giveaway is gone.
  */
-export function planOrphans({ drafts = [], giveawayIds = [], links = [], nowUnix, draftMaxAgeSec = WIZARD_TTL_SEC }) {
+export function planOrphans({
+  drafts = [],
+  giveawayIds = [],
+  links = [],
+  participants = [],
+  userIds = [],
+  ledger = [],
+  nowUnix,
+  draftMaxAgeSec = WIZARD_TTL_SEC,
+}) {
   const idSet = new Set(giveawayIds);
   const deleteDrafts = [];
   for (const draft of drafts) {
@@ -82,5 +91,14 @@ export function planOrphans({ drafts = [], giveawayIds = [], links = [], nowUnix
   for (const link of links) {
     if (!idSet.has(link.giveawayId)) deleteLinks.push(link.id);
   }
-  return { deleteDrafts, deleteLinks };
+  const deleteParticipants = [];
+  for (const row of participants) {
+    if (!idSet.has(row.giveawayId)) deleteParticipants.push(row.id);
+  }
+  const userSet = new Set(userIds);
+  const deleteLedger = [];
+  for (const row of ledger) {
+    if (!userSet.has(row.userId)) deleteLedger.push(row.id);
+  }
+  return { deleteDrafts, deleteLinks, deleteParticipants, deleteLedger };
 }

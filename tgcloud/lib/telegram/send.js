@@ -103,6 +103,10 @@ export function buildRichMessageParams(screen, options = {}) {
     params.message_id = options.messageId;
   }
 
+  if (options.replyToMessageId !== undefined && options.replyToMessageId !== null) {
+    params.reply_to_message_id = options.replyToMessageId;
+  }
+
   return params;
 }
 
