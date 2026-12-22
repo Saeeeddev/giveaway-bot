@@ -13,6 +13,9 @@
     "messages-export": "node scripts/export-messages.mjs",
     "import-lint": "node scripts/import-lint.mjs",
     "migrate-dryrun": "node scripts/migrate-dryrun.mjs",
-    "deploy": "node -e \"console.error('miniapp not built until Phase 8'); process.exit(1)\""
+    "miniapp-install": "npm install --prefix miniapp",
+    "miniapp-build": "npm run build --prefix miniapp",
+    "bundle-budget": "node scripts/bundle-budget.mjs",
+    "deploy": "npm run miniapp-build && npm run bundle-budget && tgcloud push"
   }
 }

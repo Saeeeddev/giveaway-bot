@@ -35,6 +35,7 @@ const fa = {
   'errors.notEligible':
     'هنوز شرایط شرکت را برآورده نکرده‌اید.',
   'errors.captchaLocked': 'تلاش‌های کپچا تمام شد. ۱۰ دقیقه دیگر دوباره تلاش کنید.',
+  'errors.unauthorized': 'لطفاً این مینی‌اپ را دوباره از تلگرام باز کنید.',
   'errors.invalidInput':
     'ورودی معتبر نیست. لطفاً دوباره تلاش کنید.',
   'errors.botLostAdmin':
@@ -519,6 +520,15 @@ const fa = {
   'results.participants.few': '{n} شرکت‌کننده',
   'results.participants.many': '{n} شرکت‌کننده',
   'results.participants.other': '{n} شرکت‌کننده',
+
+  // --- Mini App (spec §12; feature §4.2) ------------------------------------
+  'ma.verify': 'تأیید',
+  'ma.scheduled': 'زمان‌بندی‌شده',
+  'ma.claim': 'دریافت توکن روزانه',
+  'ma.empty': 'هنوز قرعه‌کشی فعالی نیست.',
+  'ma.botNotAdmin': 'ربات در این کانال ادمین نیست. از صاحب بخواهید آن را درست کند.',
+  'ma.winners': 'برندگان: {n}',
+  'ma.participants': 'شرکت‌کنندگان: {n}',
 };
 
 export const catalog = fa;

@@ -322,6 +322,20 @@ export async function createPlatformDeps() {
     async listAllGiveaways() {
       return (await db.select().from(giveaways).all()) ?? [];
     },
+    async listActiveGiveaways() {
+      const rows =
+        (await db
+          .select()
+          .from(giveaways)
+          .where(inArray(giveaways.status, ['running', 'scheduled']))
+          .all()) ?? [];
+      const out = [];
+      for (const row of rows) {
+        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
+        out.push({ ...row, channel: ch || row.channel });
+      }
+      return out;
+    },
     async findUserByTgId(tgId) {
       return db.select().from(users).where(eq(users.tgId, tgId)).get();
     },
