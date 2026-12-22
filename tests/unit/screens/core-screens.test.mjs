@@ -106,15 +106,22 @@ describe('core screens catalog', () => {
     assert.match(collectText(stats), /Giveaways: 1/);
   });
 
-  test('language selector ✅ and Main menu label; FA/RU labels', () => {
+  test('language selector flags only (no icons) and Main menu label', () => {
     const en = renderLanguageSelector({ lang: 'en' });
     const ru = renderLanguageSelector({ lang: 'ru' });
     const fa = renderLanguageSelector({ lang: 'fa' });
-    assert.match(collectText(en), /English ✅/);
-    assert.match(collectText(ru), /Русский ✅/);
-    assert.match(collectText(fa), /فارسی ✅/);
-    assert.equal(ru.replyMarkup.inline_keyboard[2][0].text, t('ru', 'lang.mainMenu'));
-    assert.equal(fa.replyMarkup.inline_keyboard[2][0].text, t('fa', 'lang.mainMenu'));
+    const enRow = en.replyMarkup.inline_keyboard[0];
+    assert.equal(enRow.length, 3);
+    assert.equal(enRow[0].text, '🇬🇧 ✅');
+    assert.equal(enRow[1].text, '🇮🇷');
+    assert.equal(enRow[2].text, '🇷🇺');
+    assert.equal('icon_custom_emoji_id' in enRow[0], false);
+    assert.equal('icon_custom_emoji_id' in enRow[1], false);
+    assert.equal('icon_custom_emoji_id' in enRow[2], false);
+    assert.equal(ru.replyMarkup.inline_keyboard[0][2].text, '🇷🇺 ✅');
+    assert.equal(fa.replyMarkup.inline_keyboard[0][1].text, '🇮🇷 ✅');
+    assert.equal(ru.replyMarkup.inline_keyboard[1][0].text, t('ru', 'lang.mainMenu'));
+    assert.equal(fa.replyMarkup.inline_keyboard[1][0].text, t('fa', 'lang.mainMenu'));
   });
 
   test('commands lists the six commands; coming soon copy', () => {

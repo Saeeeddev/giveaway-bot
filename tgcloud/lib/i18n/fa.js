@@ -396,9 +396,9 @@ const fa = {
   'lang.header': 'Language · زبان · Язык',
   'lang.explanation':
     'زبان خود را از زیر انتخاب کنید؛ همه پیام‌ها فوراً به‌روز می‌شوند.',
-  'lang.en': '🇬🇧 English',
-  'lang.ru': '🇷🇺 Русский',
-  'lang.fa': '🇮🇷 فارسی',
+  'lang.en': '🇬🇧',
+  'lang.ru': '🇷🇺',
+  'lang.fa': '🇮🇷',
   'lang.item': '{label}',
   'lang.itemActive': '{label} ✅',
   'lang.mainMenu': 'منوی اصلی',

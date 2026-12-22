@@ -393,9 +393,9 @@ const ru = {
   'lang.header': 'Language · زبان · Язык',
   'lang.explanation':
     'Выберите язык ниже; все сообщения обновятся сразу.',
-  'lang.en': '🇬🇧 English',
-  'lang.ru': '🇷🇺 Русский',
-  'lang.fa': '🇮🇷 فارسی',
+  'lang.en': '🇬🇧',
+  'lang.ru': '🇷🇺',
+  'lang.fa': '🇮🇷',
   'lang.item': '{label}',
   'lang.itemActive': '{label} ✅',
   'lang.mainMenu': 'Главное меню',

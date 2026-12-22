@@ -65,7 +65,12 @@ function referralLink(deps, code) {
 async function deliver(deps, ctx, screen) {
   if (deps.send && ctx.chatId != null) {
     if (ctx.edit && ctx.messageId != null) {
-      const edited = await deps.send.edit(ctx.chatId, ctx.messageId, screen);
+      let edited;
+      try {
+        edited = await deps.send.edit(ctx.chatId, ctx.messageId, screen);
+      } catch {
+        edited = { ok: false, action: 'fresh' };
+      }
       if (edited && edited.ok === false && edited.action === 'fresh') {
         await deps.send.send(ctx.chatId, screen);
       }

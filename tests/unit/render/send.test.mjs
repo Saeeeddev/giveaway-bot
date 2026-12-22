@@ -6,9 +6,13 @@ import assert from 'node:assert/strict';
 
 import {
   SEND_ACTIONS,
+  KEYBOARD_ONLY_TEXT,
   classifyApiError,
   buildRichMessageParams,
   toInputRichBlocks,
+  photoOnlyMedia,
+  withoutPhotoBlocks,
+  extractPhotoFileId,
   createSendLayer,
   send,
   edit,
@@ -51,6 +55,17 @@ test('classifyApiError maps the spec §15.1 cases', () => {
   );
   assert.equal(
     classifyApiError({ code: 400, description: 'Bad Request: message to edit not found' }).action,
+    'fresh',
+  );
+  assert.equal(
+    classifyApiError({
+      code: 400,
+      description: 'Bad Request: there is no text in the message to edit',
+    }).action,
+    'fresh',
+  );
+  assert.equal(
+    classifyApiError({ code: 400, description: "Bad Request: message can't be edited" }).action,
     'fresh',
   );
   assert.equal(
@@ -184,6 +199,76 @@ test('send layer rejects a bad client and missing methods', async () => {
     () => createSendLayer({}).editReplyMarkup(1, {}, { inline_keyboard: [] }),
     TypeError,
   );
+});
+
+test('photo-only Main Menu uses sendPhoto so Telegram overlays the post time', async () => {
+  const calls = [];
+  const photos = [];
+  const api = {
+    async sendPhoto(params) {
+      calls.push(params);
+      return {
+        message_id: 3,
+        photo: [{ file_id: 'AgAC-small' }, { file_id: 'AgAC-banner' }],
+      };
+    },
+    async sendRichMessage() {
+      throw new Error('must not send rich for photo-only');
+    },
+  };
+  const banner = {
+    blocks: [{ type: 'photo', photo: { file_id: 'https://app1.tgcloud.ai/startbanner.jpg' } }],
+    replyMarkup: outsideButtonRow([{ label: 'Giveaways', callback: pack('menu', 'giveaways') }]),
+    meta: { screen: 'mainMenu', lang: 'en' },
+  };
+  assert.equal(photoOnlyMedia(banner), 'https://app1.tgcloud.ai/startbanner.jpg');
+  assert.equal(photoOnlyMedia(screen()), null);
+  assert.equal(extractPhotoFileId({ photo: [{ file_id: 'a' }, { file_id: 'b' }] }), 'b');
+
+  const sent = await createSendLayer(api, {
+    onSentPhoto: (id) => photos.push(id),
+  }).send(9, banner);
+  assert.equal(sent.via, 'sendPhoto');
+  assert.equal(calls[0].photo, 'https://app1.tgcloud.ai/startbanner.jpg');
+  assert.equal(calls[0].chat_id, 9);
+  assert.equal(calls[0].reply_markup.inline_keyboard[0][0].callback_data, 'menu:giveaways');
+  assert.equal('caption' in calls[0], false);
+  assert.deepEqual(photos, ['AgAC-banner']);
+});
+
+test('photo-only send never falls back to errors.generic; edit of banner is always fresh', async () => {
+  const texts = [];
+  const banner = {
+    blocks: [{ type: 'photo', photo: { file_id: 'https://app1.tgcloud.ai/startbanner.jpg' } }],
+    replyMarkup: outsideButtonRow([{ label: 'Giveaways', callback: pack('menu', 'giveaways') }]),
+    meta: { screen: 'mainMenu', lang: 'en' },
+  };
+  assert.equal(withoutPhotoBlocks(banner).blocks[0].text, KEYBOARD_ONLY_TEXT);
+
+  const api = {
+    async sendPhoto() {
+      throw { code: 400, description: 'Bad Request: failed to get HTTP URL content' };
+    },
+    async sendRichMessage() {
+      throw { code: 400, description: 'Bad Request: message text is empty' };
+    },
+    async sendMessage(params) {
+      texts.push(params);
+      return { message_id: 4 };
+    },
+  };
+  const sent = await createSendLayer(api).send(9, banner);
+  assert.equal(sent.fallback, 'sendMessage');
+  assert.equal(texts[0].text, KEYBOARD_ONLY_TEXT);
+  assert.equal(texts[0].text.includes('Something went wrong'), false);
+  assert.equal(texts[0].reply_markup.inline_keyboard[0][0].callback_data, 'menu:giveaways');
+
+  const fresh = await createSendLayer({
+    async editMessageText() {
+      throw new Error('must not edit a photo banner in place');
+    },
+  }).edit(9, 3, banner);
+  assert.equal(fresh.action, 'fresh');
 });
 
 test('one-shot send/edit helpers bind a layer', async () => {
