@@ -196,7 +196,7 @@ These settings live with the bot's Telegram profile, not with the code — the w
 Open **@BotFather** → `/mybots` → select your bot:
 
 1. **Old Mini Apps** → **Bot Settings → Configure Mini App** (older clients: the `/myapps` / Mini Apps section): every old Mini App attached to this bot gets removed here — delete/deactivate each one. The user asked for old Mini Apps to be gone: this is the step that actually does it (the `static: false` push in Section 6 only removed the hosted *files*; the *bot profile attachment* is this one).
-2. **Main Mini App** → under Bot Settings, if the bot has a "Main Mini App" configured (the big profile Launch button): remove it. (The new bot sets a fresh one in task 11.1 if desired.)
+2. **Main Mini App** → under Bot Settings, if the bot has a "Main Mini App" configured (the big profile Launch button): remove it. (The new bot attaches **one** Mini App with Join `/?gw=` and Active `/browse` on the same origin — never two Mini Apps.)
 3. **Menu Button** → Bot Settings → Menu Button (or `/setmenubutton`): reset it to the default commands menu, so no old Mini App URL lingers under the `≡` button.
 4. **Commands** → `/setcommands`: select the bot, and clear the list (BotFather accepts deleting the list; alternatively the new bot's setup overwrites commands for all users via `setMyCommands` in task 11.1 — clearing here makes the interim state clean).
 5. **Optional, cosmetic:** update the bot's Description/About/Description Photo via `/setdescription`, `/setabouttext` — nothing breaks if you skip this.

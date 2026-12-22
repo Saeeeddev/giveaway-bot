@@ -7,10 +7,10 @@
 
 ## 1. Product Overview
 
-A high-scale Telegram Bot with **two separate Telegram Web Apps (Mini Apps)** supporting giveaways now and Star-based group/channel games in the next release.
+A high-scale Telegram Bot with **one Telegram Mini App** (two giveaway pages in Phase 1; game pages added in Phase 2 in the same app) supporting giveaways now and Star-based group/channel games in the next release.
 
-- **Phase 1 (Current):** Complete Giveaway system (bot + 2 web pages), Profile, Referrals, Commands, News/Support, and full 3-language support.
-- **Phase 2 (Reserved):** A game **arena** where users create and share games (e.g. Poker, Russian Roulette) built on game types we design, other users play them (in the bot, in the web app, or in group chats/channels), and the winner receives a gift/prize. Not implemented in Phase 1, but its menu entry, Stars balance hooks, and isolated code module must be reserved from the start.
+- **Phase 1 (Current):** Complete Giveaway system (bot + one Mini App with Join and Active pages), Profile, Referrals, Commands, News/Support, and full 3-language support.
+- **Phase 2 (Reserved):** A game **arena** where users create and share games (e.g. Poker, Russian Roulette) built on game types we design, other users play them (in the bot, in the **same Mini App**, or in group chats/channels), and the winner receives a gift/prize. Not implemented in Phase 1, but its menu entry, Stars balance hooks, isolated code module, and Mini App `/arena` folder must be reserved from the start.
 
 ---
 
@@ -35,7 +35,7 @@ All buttons below are **outside-box** (below the banner photo):
 | --- | --- | --- | --- |
 | 1 | `Create a game` *(full width, highlighted)* | — | Phase 2 placeholder ("Coming soon") — will open the game arena creation flow (see 5.1) |
 | 2 | `Giveaways` *(full width)* | — | Opens Giveaways submenu |
-| 3 | `Active giveaways` *(full width, Web App)* | — | Opens **Active Giveaways Web Page** (lists every active giveaway running inside the bot — see 4.2) |
+| 3 | `Active giveaways` *(full width, Web App)* | — | Opens the Mini App **Active Giveaways page** (lists every active giveaway running inside the bot — see 4.2) |
 | 4 | `Profile` | `Referrals` | Bot views |
 | 5 | `Commands` *(full width)* | — | Bot view |
 | 6 | `News` *(link)* | `Support` *(link)* | External Telegram links (Channel / Group) |
@@ -110,7 +110,7 @@ Displayed after Step 7 as `Giveaway #<id> · draft`, formatted with structured t
 - **ENTRY FILTERS table + collapsible `Off (N)` block:**
   - Active by default: `Subscription`, `Captcha` (`on`/`off`).
   - Optional filters *(details TBD)*: `Premium only`, `Profile filters`, `Account level`, `Channel boosts`, `Countries`. *(No `NFT in the profile`.)*
-  - *(Every filter/task enabled here becomes a required step on the **Join Giveaway Web Page** — see 4.2.)*
+  - *(Every filter/task enabled here becomes a required step on the Mini App Join page — see 4.2.)*
 - **TOKENS table:**
   - `Per friend`: `+1 token`, 5th friend `+2 more`, 10th `+5 more`.
   - `Daily token`: daily return visit grants a token (boosts channel post views).
@@ -181,22 +181,24 @@ The `Join` button under the giveaway post in the channel **does not open a web a
   - `One device, one entry` *(shown on every giveaway, as in the reference screenshots)*
 - **Buttons** *(rectangular, below the message)*:
   - `Subscribe to «<Channel>»` — one per required channel not yet joined (link to the channel)
-  - `Join` *(highlighted, with Web App icon)* — opens the **Join Giveaway Web Page** to complete the tasks and enter. The Mini App URL carries this giveaway's id (`?gw=<id>`) so the page can load the correct giveaway.
+  - `Join` *(highlighted, with Web App icon)* — opens the Mini App **Join Giveaway page** to complete the tasks and enter. The URL is the same Mini App origin with this giveaway's id (`?gw=<id>`).
   - `Check again` — re-verifies all conditions and updates the message in place
   - `Open post` — link to the channel post
-- The same conditions are shown again inside the Join Giveaway Web Page (see 4.2).
+- The same conditions are shown again inside the Mini App Join page (see 4.2).
 
 *(Reference screenshots: giveaway #2908 and #2703 condition screens.)*
 
 ---
 
-### 4.2 Web Pages (2 Separate Mini Apps)
+### 4.2 Mini App (one Web App, two pages)
 
-The product ships **two separate Telegram Web Apps (Mini Apps)** with distinct purposes:
+The product ships **one Telegram Mini App**: one BotFather attachment, one hosted origin (`https://app<app_id>.tgcloud.ai/`), one Vite/React codebase. Join and Active are **two pages** with **separate visual design** (layout, colors, copy may fully diverge). They share code (Telegram SDK, `Serverless.call`, i18n, condition/task/join components). Tapping a card on Active **must not** open another Mini App.
+
+**Phase 2:** Games are **more pages in this same Mini App** (`/arena`, `/game/...`), not a second Mini App. Phase 1 only reserves the route and an empty folder.
 
 #### 1. Join Giveaway Page — Participant Task & Entry Flow *(UI details: TBD)*
 
-**Purpose:** The page where a participant **completes every task the giveaway requires and then joins the giveaway.** Participants cannot enter until all required tasks are done. It is opened from the `Join` button on the bot's conditions screen (see 4.1 C), which itself is reached from the `Join` button under the channel post. The page reads the giveaway id from the Mini App URL query (`?gw=<id>`). It is a separate Mini App from the Active Giveaways page.
+**Purpose:** The page where a participant **completes every task the giveaway requires and then joins the giveaway.** Participants cannot enter until all required tasks are done. It is opened from the `Join` button on the bot's conditions screen (see 4.1 C), which itself is reached from the `Join` button under the channel post. The page reads the giveaway id from the Mini App URL query (`?gw=<id>`). Same Mini App as Active; different page and look.
 
 **Flow:**
 1. **Giveaway details & conditions:** Shows the giveaway info (channel, post summary, number of winners, results trigger/date, current participant count) and the same conditions list shown in the bot (`✅`/`❌` per requirement, including `One device, one entry`).
@@ -213,7 +215,7 @@ The product ships **two separate Telegram Web Apps (Mini Apps)** with distinct p
 **Purpose:** A page that **shows all active giveaways running inside the bot** (not only the user's own), so any user can browse them.
 - Opened from the Main Menu `Active giveaways` Web App button.
 - Each giveaway is displayed as a card with key info (channel, giveaway summary, participants count, winners, results date/target).
-- Tapping a giveaway **does not open another web app**. Its details, conditions, task checklist, and `Join` action are shown **directly inside the Active Giveaways page** (inline detail view with a back action to the list), so the user can complete the tasks and enter without leaving it.
+- Tapping a giveaway **does not open another Mini App or page origin**. Its details, conditions, task checklist, and `Join` action are shown **directly inside the Active Giveaways page** (inline detail view with a back action to the list), so the user can complete the tasks and enter without leaving it.
 - *(Sorting, filtering, pagination, and whether scheduled/not-yet-started giveaways are listed: TBD.)*
 
 Both pages must respect the user's selected language (including RTL layout for Farsi).
@@ -263,7 +265,7 @@ Matches reference card layout (`Main menu › Profile` breadcrumb, `PROFILE` tit
     - Row 1: `🇷🇺 Русский` | `🇬🇧 English` (active language displays `✅` and updates in-place immediately)
     - Row 2 (full width): `🇮🇷 فارسی` (`✅` when active)
     - Row 3 (full width): `Main menu` (localized immediately upon switch)
-- Applies consistently across all bot messages/menus/notifications AND both **Join Giveaway** and **Active Giveaways** web pages (including RTL layout for Farsi).
+- Applies consistently across all bot messages/menus/notifications AND both Mini App pages (Join and Active, including RTL layout for Farsi). Phase 2 game pages use the same language.
 
 ---
 
@@ -274,7 +276,7 @@ Matches reference card layout (`Main menu › Profile` breadcrumb, `PROFILE` tit
 - **Flow (high level):**
   1. User taps `Create a game`, picks a game type, and configures the session (e.g. players, entry rules, the gift/prize the winner receives).
   2. The bot generates a shareable game (link/invite) the creator can send to users, groups, or channels.
-  3. Participants join and play — in the bot, in a Telegram group chat/channel, or inside the web app.
+  3. Participants join and play — in the bot, in a Telegram group chat/channel, or inside the **same Mini App** (game pages; not a second Mini App).
   4. When the game ends, the **winner receives the gift/prize**.
 - **Open points (TBD):** game types for the first release, Telegram Stars role (entry fees / prize funding / creator fees), prize and gift handling and payout, fairness/randomness rules, player limits, and the web-app game UI.
 - **Phase 1 requirement:** Keep button/hook reserved and isolate the domain layer so adding games later requires zero refactoring of the giveaway or wallet core.
@@ -290,4 +292,4 @@ These stay open until product copy or screenshots arrive. Engineering defaults l
 - Exact verification UX for optional entry filters beyond the rules in §4.1 / §4.2 (`Premium only`, `Profile filters`, `Account level`, `Channel boosts`, `Countries`)
 - Referral payout rates (§4.4)
 - Official News channel and Support group URLs (§4.6)
-- Phase 2 game types, Stars roles, prizes, fairness, and game UI (§5.1)
+- Phase 2 game types, Stars roles, prizes, fairness, and game UI (§5.1) — games stay pages of the one Mini App (§4.2)

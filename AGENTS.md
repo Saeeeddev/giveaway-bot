@@ -13,10 +13,11 @@ that are binding on top of the SDK.
 
 ## What this project is
 
-A high-scale Telegram Giveaway Bot with two Telegram Web Apps (Mini Apps),
-running 100% on Telegram Serverless (`tgcloud`): JavaScript ES modules in V8
-isolates, platform SQLite via `sdk/db`, Bot API via `sdk/api`, background work
-via `sdk/tasks` + cron schedules, Mini App backend via `endpoints/`.
+A high-scale Telegram Giveaway Bot with **one** Telegram Mini App (Join +
+Active pages in Phase 1; games later in the same app), running 100% on
+Telegram Serverless (`tgcloud`): JavaScript ES modules in V8 isolates,
+platform SQLite via `sdk/db`, Bot API via `sdk/api`, background work via
+`sdk/tasks` + cron schedules, Mini App backend via `endpoints/`.
 Phase 1 = giveaways, profile, referrals, commands, 3 languages (en/fa/ru).
 Phase 2 (Game Arena) is reserved and isolated — see spec §18.
 
@@ -29,8 +30,8 @@ Phase 2 (Game Arena) is reserved and isolated — see spec §18.
 - `tgcloud/lib/` — shared code; the ONLY place subdirectories are allowed
   (`i18n/`, `render/`, `giveaways/`, `wallet/`, `users/`, `channels/`, `fsm/`,
   `security/`, `text/`, `time/`, `domains/games/`).
-- `miniapp/` — React 18 + TypeScript + Vite front-end (not deployed as code;
-  only its `dist/` is hosted as static via `tgcloud.jsonc`).
+- `miniapp/` — React 18 + TypeScript + Vite front-end (one app: `pages/join`,
+  `pages/browse`, reserved `pages/arena`; only `dist/` is hosted as static).
 - `scripts/` — local dev/CI tooling (never deployed).
 - `tests/unit/` — `node:test` L1 suites (pure `lib/` functions, no SDK imports).
 - `tgcloud.jsonc` — `static` + `schedules` config; full schedules block on push.
