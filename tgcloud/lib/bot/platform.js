@@ -229,12 +229,12 @@ export async function createPlatformDeps() {
       void _now;
       void _rc;
       await db.insert(giveaways).values(row).run();
-      const row = await db
+      const createdRows = await db
         .select()
         .from(giveaways)
         .where(eq(giveaways.ownerId, payload.ownerId))
         .all();
-      const created = row && row.length ? row[row.length - 1] : null;
+      const created = createdRows && createdRows.length ? createdRows[createdRows.length - 1] : null;
       if (created && Array.isArray(required)) {
         for (const ch of required) {
           if (!ch || !ch.id) continue;

@@ -6,6 +6,8 @@
 // what is deployed), proving the deployed schema matches the live DB.
 // Equivalent to: node scripts/migrate-dryrun.mjs [--self-check]
 
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   loadDotEnv,
   runTgcloud,
@@ -114,7 +116,11 @@ schema change is pending or the local schema differs from the deployed one.`);
   console.log(`[migrate-dryrun] OK: no pending schema changes on staging (${proc.elapsedMs} ms)`);
 }
 
-main().catch((err) => {
-  console.error(`[migrate-dryrun] Error: ${err?.stack ?? err}`);
-  process.exit(1);
-});
+const invoked =
+  process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (invoked) {
+  main().catch((err) => {
+    console.error(`[migrate-dryrun] Error: ${err?.stack ?? err}`);
+    process.exit(1);
+  });
+}
