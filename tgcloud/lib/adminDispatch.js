@@ -2,7 +2,16 @@
 
 import { adminGate } from './security/guards.js';
 import { KEYS, TTL } from './config.js';
-import { audit, AUDIT_ACTIONS, lastAuditPage, overviewCounters, searchGiveaways } from './admin.js';
+import {
+  audit,
+  AUDIT_ACTIONS,
+  ensureBootstrapSupers,
+  isSuperAdminTgId,
+  lastAuditPage,
+  overviewCounters,
+  resolveAdminRole,
+  searchGiveaways,
+} from './admin.js';
 import { freshJobState, jobStateKey } from './broadcast.js';
 import {
   renderAdminAdmins,
@@ -24,10 +33,16 @@ function nowOf(deps) {
   return Math.floor(Date.now() / 1000);
 }
 
+function superIds(deps) {
+  return deps && Array.isArray(deps.superAdminTgIds) ? deps.superAdminTgIds : undefined;
+}
+
 async function loadRole(deps, tgId) {
-  if (typeof deps.getAdmin !== 'function') return null;
+  const ids = superIds(deps);
+  if (isSuperAdminTgId(tgId, ids)) return 'super';
+  if (typeof deps.getAdmin !== 'function') return resolveAdminRole(tgId, null, ids);
   const row = await deps.getAdmin(tgId);
-  return row && row.role ? row.role : null;
+  return resolveAdminRole(tgId, row && row.role, ids);
 }
 
 async function requireAction(user, action, deps) {
@@ -103,6 +118,7 @@ async function screenFor(user, page, deps, extra = {}) {
 }
 
 export async function openAdminConsole(user, deps) {
+  await ensureBootstrapSupers(deps, superIds(deps));
   const gate = await requireAdmin(user, deps);
   if (!gate.ok) return gate;
   return { ok: true, role: gate.role, screen: renderAdminHome(user) };
@@ -204,6 +220,9 @@ export async function handleAdminCallback(user, parsed, deps) {
     const allowed = await requireAction(user, 'admins.remove', deps);
     if (!allowed.ok) return allowed;
     const tgId = Number(id);
+    if (isSuperAdminTgId(tgId, superIds(deps))) {
+      return { ok: true, screen: await screenFor(user, 'adms', deps, { role }) };
+    }
     if (typeof deps.removeAdmin === 'function') await deps.removeAdmin(tgId);
     await audit(deps, user.tgId, AUDIT_ACTIONS.ADMIN_REMOVE, { tgId });
     return { ok: true, screen: await screenFor(user, 'adms', deps, { role }) };
@@ -242,7 +261,8 @@ export async function handleAdminText(user, message, deps) {
     if (!allowed.ok) return allowed;
     const parts = text.split(/\s+/);
     const tgId = Number(parts[0]);
-    const role = parts[1] === 'support' || parts[1] === 'super' ? parts[1] : 'operator';
+    let role = parts[1] === 'support' ? 'support' : 'operator';
+    if (isSuperAdminTgId(tgId, superIds(deps))) role = 'super';
     if (Number.isInteger(tgId) && typeof deps.addAdmin === 'function') {
       await deps.addAdmin({ tgId, role, addedBy: user.id });
       await audit(deps, user.tgId, AUDIT_ACTIONS.ADMIN_ADD, { tgId, role });

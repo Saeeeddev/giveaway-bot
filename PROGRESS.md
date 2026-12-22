@@ -24,6 +24,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S7 | done — broadcast + admin; staging push blocked (no CLI token) | 2026-12-22 | broadcastChunk 25/run start-only lock; admin 6 screens + roles + append-only audit; health sweep 03:00 UTC; 401 tests; see details below. |
 | one-mini-app spec | done — Features/technical/QA/plan: one Mini App, two pages; games later in same app | 2026-12-22 | Specs + S8 leftovers only; S1–S7 code already one origin. See details below. |
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
+| bootstrap supers | done — `/admin` + super actions locked to two Telegram ids | 2026-12-22 | `SUPER_ADMIN_TG_IDS` 5582070508 and 6082750182; cannot remove; UI cannot add another super. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1463,6 +1464,7 @@ K-07 100 users chained + 403 blocked; K-08 429 same cursor no dupes; F-15 compos
 
 **Files changed:** `spec/01-features.md`, `spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`, `spec/implementation-plan-full.md` (archive header), `spec/old-bot-cleanup-guide.md`, `AGENTS.md`, this ledger.
 
+<<<<<<< HEAD
 ## Session S8 — One Mini App, two pages (ship) (2026-12-22)
 
 **Status:** done locally. Spec refs read: F §4.2; S §2.2, §12.1–§12.4, §20 D2/D3.
@@ -1493,3 +1495,11 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 
 **Flagged (for S9):** hardening SEC/i18n battery; run `botSetup` once on staging after first push.
 **Flagged (standing):** staging migrate.
+
+## Bootstrap super-admins (2026-12-22)
+
+**Status:** done locally. Staging push still blocked (no CLI token).
+
+**Done:** Hardcoded `SUPER_ADMIN_TG_IDS` = `5582070508`, `6082750182`. Those ids are always `super` (open `/admin`, broadcasts, force-draw/cancel, manage staff). A DB row of `super` for anyone else is treated as `operator`. Bootstrap ids cannot be removed. The Admins UI can still add `operator`/`support` only. First `/admin` and the health sweep upsert the two rows.
+
+**Files:** `tgcloud/lib/config.js`, `tgcloud/lib/admin.js`, `tgcloud/lib/adminDispatch.js`, `tgcloud/lib/bot/platform.js`, `tgcloud/tasks/healthSweep.js`, unit tests.
