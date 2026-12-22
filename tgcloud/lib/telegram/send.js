@@ -19,7 +19,6 @@
 // duck-typed on `.code` / `.description` / `.parameters`, matching BotApiError.
 
 import { validateScreen } from '../render/screens/catalog.js';
-import { t } from '../i18n/t.js';
 
 /** Error actions surfaced to callers (spec §15.1; R2). */
 export const SEND_ACTIONS = Object.freeze({
@@ -35,6 +34,9 @@ const NOT_FOUND_RE = /message to edit not found/i;
 /** Photo/media messages cannot be editMessageText'd — send a fresh bubble. */
 const CANNOT_EDIT_RE =
   /there is no text in the message to edit|message can't be edited|message is not a (?:text|rich) message|can't edit (?:this )?message/i;
+
+/** Invisible placeholder when a keyboard-only fallback needs a non-empty text. */
+export const KEYBOARD_ONLY_TEXT = '\u200b';
 
 function requireChatId(chatId) {
   if (typeof chatId !== 'string' && typeof chatId !== 'number') {
@@ -110,11 +112,28 @@ export function photoOnlyMedia(screen) {
  * @returns {string|null}
  */
 export function extractPhotoFileId(message) {
-  if (!isPlainObject(message)) return null;
-  const photos = message.photo;
+  const msg = isPlainObject(message) && isPlainObject(message.result) ? message.result : message;
+  if (!isPlainObject(msg)) return null;
+  const photos = msg.photo;
   if (!Array.isArray(photos) || photos.length === 0) return null;
   const last = photos[photos.length - 1];
   return last && typeof last.file_id === 'string' && last.file_id.length > 0 ? last.file_id : null;
+}
+
+/**
+ * Drop photo blocks so a fallback send is keyboard-only (no empty caption
+ * strip under a rich-message photo).
+ * @param {object} screen
+ * @returns {object}
+ */
+export function withoutPhotoBlocks(screen) {
+  const blocks = Array.isArray(screen.blocks)
+    ? screen.blocks.filter((block) => !(isPlainObject(block) && block.type === 'photo'))
+    : [];
+  return {
+    ...screen,
+    blocks: blocks.length > 0 ? blocks : [{ type: 'paragraph', text: KEYBOARD_ONLY_TEXT }],
+  };
 }
 
 export function toInputRichBlocks(blocks) {
@@ -227,7 +246,10 @@ export function classifyApiError(error) {
   if (code === 400 && NOT_MODIFIED_RE.test(description)) {
     return { action: SEND_ACTIONS.IGNORE, error };
   }
-  if (code === 400 && (NOT_FOUND_RE.test(description) || CANNOT_EDIT_RE.test(description))) {
+  if (
+    code === 400 &&
+    (NOT_FOUND_RE.test(description) || CANNOT_EDIT_RE.test(description))
+  ) {
     return { action: SEND_ACTIONS.FRESH, error };
   }
   return { action: SEND_ACTIONS.RETHROW, error };
@@ -322,35 +344,54 @@ export function createSendLayer(apiClient, hooks = {}) {
      * @param {{replyMarkup?: object|null}} [options]
      */
     async send(chatId, screen, options = {}) {
+      const replyMarkup =
+        options.replyMarkup === undefined ? screen.replyMarkup : options.replyMarkup;
       const photo = photoOnlyMedia(screen);
       if (photo && typeof apiClient.sendPhoto === 'function') {
         const params = { chat_id: requireChatId(chatId), photo };
-        const replyMarkup =
-          options.replyMarkup === undefined ? screen.replyMarkup : options.replyMarkup;
         if (replyMarkup !== null && replyMarkup !== undefined) {
           params.reply_markup = replyMarkup;
         }
         if (options.replyToMessageId !== undefined && options.replyToMessageId !== null) {
           params.reply_to_message_id = options.replyToMessageId;
         }
-        const sent = await execute('sendPhoto', params);
-        if (sent.ok && typeof hooks.onSentPhoto === 'function') {
-          const fileId = extractPhotoFileId(sent.result);
-          if (fileId) await hooks.onSentPhoto(fileId);
+        try {
+          const sent = await execute('sendPhoto', params);
+          if (sent.ok) {
+            if (typeof hooks.onSentPhoto === 'function') {
+              const fileId = extractPhotoFileId(sent.result);
+              if (fileId) await hooks.onSentPhoto(fileId);
+            }
+            return { ...sent, via: 'sendPhoto' };
+          }
+          if (sent.action === SEND_ACTIONS.RETRY || sent.action === SEND_ACTIONS.BLOCKED) {
+            return sent;
+          }
+        } catch (error) {
+          if (error && error.code === 429) throw error;
+          // Photo URL/file_id rejected — send the keyboard without a rich photo
+          // card (that card is what draws a fake "caption" time strip).
         }
-        return sent.ok ? { ...sent, via: 'sendPhoto' } : sent;
       }
+
+      const payload = photo ? withoutPhotoBlocks(screen) : screen;
       try {
-        return await execute('sendRichMessage', buildRichMessageParams(screen, { chatId, ...options }));
+        return await execute(
+          'sendRichMessage',
+          buildRichMessageParams(payload, { chatId, ...options }),
+        );
       } catch (error) {
         if (error && error.code === 400 && typeof apiClient.sendMessage === 'function') {
-          const text = (screen.blocks || [])
+          const text = (payload.blocks || [])
             .map((block) => (typeof block.text === 'string' ? block.text : ''))
-            .filter(Boolean)
-            .join('\n')
-            || t(screen.meta && screen.meta.lang ? screen.meta.lang : 'en', 'errors.generic');
+            .filter((value) => value && value !== KEYBOARD_ONLY_TEXT)
+            .join('\n') || KEYBOARD_ONLY_TEXT;
           try {
-            const result = await apiClient.sendMessage({ chat_id: chatId, text });
+            const params = { chat_id: chatId, text };
+            if (replyMarkup !== null && replyMarkup !== undefined) {
+              params.reply_markup = replyMarkup;
+            }
+            const result = await apiClient.sendMessage(params);
             return { ok: true, result, fallback: 'sendMessage' };
           } catch {
             throw error;
@@ -367,11 +408,23 @@ export function createSendLayer(apiClient, hooks = {}) {
      * @param {object} screen
      * @param {{replyMarkup?: object|null}} [options]
      */
-    edit(chatId, messageId, screen, options = {}) {
-      return execute(
-        'editMessageText',
-        buildRichMessageParams(screen, { chatId, messageId, ...options }),
-      );
+    async edit(chatId, messageId, screen, options = {}) {
+      // A photo post cannot become a rich screen in place, and a rich screen
+      // cannot become sendPhoto in place. Always send a fresh banner.
+      if (photoOnlyMedia(screen)) {
+        return { ok: false, action: SEND_ACTIONS.FRESH };
+      }
+      try {
+        return await execute(
+          'editMessageText',
+          buildRichMessageParams(screen, { chatId, messageId, ...options }),
+        );
+      } catch (error) {
+        if (error && error.code === 400 && !NOT_MODIFIED_RE.test(String(error.description ?? ''))) {
+          return { ok: false, action: SEND_ACTIONS.FRESH, error };
+        }
+        throw error;
+      }
     },
 
     /**

@@ -1549,3 +1549,11 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Tapping Giveaways after a photo menu no longer shows `errors.generic`: `editMessageText` 400s like "there is no text in the message to edit" are treated as `fresh` and a new hub message is sent.
 
 **DECISION:** Feature file §4.7 shows `🇷🇺 Русский` / `🇬🇧 English` / `🇮🇷 فارسی` plus a globe icon. Operator asked for flags only and no per-button icons. Catalogs `lang.en|fa|ru` are now the flags; names are not shown on the buttons. Affected: F §4.7, S §8.12.
+
+## Banner time strip + /start generic error (2026-12-22)
+
+**Status:** done (code). Live bot still on S9 until this branch is pushed.
+
+**Cause:** Main Menu as `sendRichMessage` + photo is a card with an empty body, so Telegram draws the time under the image like a caption. When that send 400s (photo URL), the fallback `sendMessage` used `errors.generic` and **dropped the keyboard** — that is the `/start` "Something went wrong" bubble.
+
+**Fix:** Banner is `sendPhoto` with no caption (native time-on-image). Photo is never put in a rich message. `editMessageText` on a photo menu always `fresh`-sends. Keyboard-only fallback uses ZWSP + `reply_markup`, never `errors.generic`.
