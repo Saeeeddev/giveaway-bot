@@ -18,6 +18,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S1 | done — remaining pure domain (users, channels, wallet, validate/entry) | 2026-12-22 | Injected-adapter modules + QA §3 wallet/validate/entry unit suites; 323 tests; see details below. |
 | S2 | done — core bot surfaces (handlers, screens, callbacks); staging push blocked (no CLI token) | 2026-12-22 | Main Menu + hub/profile/stars/stats/referrals/commands/language; /start ref_/gw_; /q staging harness; H-01/H-03 unit; 345 tests; see details below. |
 | S3 | done — create wizard + publish + sweeps; staging push blocked (no CLI token) | 2026-12-22 | FSM steps 1–7 + tz/filters/review/launch; publishGiveaway claim; thin sweeps + schedules; 355 tests; see details below. |
+| S4 | done — owner management (list/manage/edit/cancel/lost-admin); staging push blocked (no CLI token) | 2026-12-22 | My Giveaways 5/page; manage card; link trackers; optimistic edit; guarded cancel; bot-kicked ladder; 362 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1324,6 +1325,39 @@ can enqueue the name; S6 replaces it.
 
 **Flagged (for S4):** My Giveaways list still coming-soon; manage card exists
 for post-launch only.
+**Flagged (for S5):** `/start gw_<id>` still opens the hub.
+**Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
+**Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.
+
+## Session S4 — Owner management (2026-12-22)
+
+**Status:** done locally. Spec refs read: F §4.1 B + Edit + Link trackers;
+S §8.3–§8.5, §8.7, §15.1. Staging push still blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/lib/giveaways/{list,edit,owner,ownerDispatch}.js`
+- `tgcloud/lib/render/screens/owner.js` — myGiveaways, linkTrackers, editGiveaway, confirms
+- `tgcloud/tasks/{notifyCancelled,retryLostAdmin}.js`
+- `tests/unit/giveaways/owner-s4.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/render/screens/wizard.js` — full manage card (All settings, Edit, trackers, draw, cancel)
+- `tgcloud/lib/bot/{pipeline,platform,loadScreens,screens}.js` — `gw:mine` list; owner callbacks; adapters
+- `tgcloud/handlers/my_chat_member.js` — lost-admin ladder on kick / resume on re-add
+- `tgcloud/lib/config.js` — `lostAdminKey`, `LIMITS.LOST_ADMIN_DAYS`
+- `tgcloud/lib/i18n/{en,fa,ru}.js` + `miniapp/src/messages.json` — trackers + bot-lost-admin keys
+- `tests/unit/config.test.mjs`, `tests/l2/definitions.mjs` — H-06
+
+**Gates:** `npm run test-unit` → **362 pass, 0 fail**; i18n parity + import-lint green.
+F-05/06/10/17 and H-06 covered in unit.
+
+**DECISION:** `updateGiveawayWhere` loads then updates (status/version guards in
+app code) because prior sessions only used `eq()` on `sdk/db`.
+**DECISION:** Daily lost-admin retry uses `tasks.enqueue(..., { delay: 23h })`
+(L1 24 h horizon) instead of a new cron.
+
+**Blocked: staging push / live F-05.** No `TGCLOUD_TOKEN`. No migrate.
+
 **Flagged (for S5):** `/start gw_<id>` still opens the hub.
 **Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
 **Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.

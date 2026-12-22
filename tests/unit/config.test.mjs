@@ -57,6 +57,7 @@ const KEY_LENGTH_CASES = [
   ['qKey', [MAX_MODULE]],
   ['errKey', [MAX_MODULE]],
   ['broadcastStateKey', [MAX_JOB]],
+  ['lostAdminKey', [MAX_ID]],
 ];
 
 const TTL_TABLE = {
@@ -79,6 +80,7 @@ const TTL_TABLE = {
   qKey: null, // persistent gauge
   errKey: null, // persistent counter
   broadcastStateKey: null, // persistent job state
+  lostAdminKey: null, // persistent lost-admin ladder
 };
 
 const KEY_STORE_TABLE = {
@@ -101,6 +103,7 @@ const KEY_STORE_TABLE = {
   qKey: 'kv',
   errKey: 'kv',
   broadcastStateKey: 'kv',
+  lostAdminKey: 'kv',
 };
 
 function extractExportBlock(source, name) {
@@ -173,11 +176,12 @@ describe('LIMITS', () => {
       MY_GIVEAWAYS_PAGE_SIZE: 5,
       ACTIVE_PAGE_SIZE: 20,
       SWEEP_MAX_SCAN: 500,
+      LOST_ADMIN_DAYS: 7,
     });
   });
 
   test('values are positive integers and respect invariants', () => {
-    assert.equal(Object.keys(LIMITS).length, 20);
+    assert.equal(Object.keys(LIMITS).length, 21);
     for (const [name, value] of Object.entries(LIMITS)) {
       assert.ok(Number.isInteger(value) && value > 0, `${name} must be a positive integer`);
     }
@@ -219,6 +223,7 @@ describe('KEYS and key builders', () => {
       qKey: ['q', 'drawGiveaway'],
       errKey: ['err', 'handlers/message'],
       broadcastStateKey: ['broadcast', 'job-9'],
+      lostAdminKey: ['lostadmin', '77'],
     };
     const calls = {
       fsmKey: ['12345'],
@@ -240,6 +245,7 @@ describe('KEYS and key builders', () => {
       qKey: ['drawGiveaway'],
       errKey: ['handlers/message'],
       broadcastStateKey: ['job-9'],
+      lostAdminKey: ['77'],
     };
     for (const [name, [prefix, suffix]] of Object.entries(expected)) {
       const value = KEYS[name](...calls[name]);

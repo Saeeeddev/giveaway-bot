@@ -31,6 +31,7 @@ export const LIMITS = Object.freeze({
   MY_GIVEAWAYS_PAGE_SIZE: 5, // My Giveaways inline page size (spec §7 R3)
   ACTIVE_PAGE_SIZE: 20, // Active Giveaways page size (spec §20 D2; QA E-08)
   SWEEP_MAX_SCAN: 500, // max rows per thin sweep scan query (L4 thin-scanner guard)
+  LOST_ADMIN_DAYS: 7, // bot-kicked auto-cancel after 7 days of no re-add (spec §15.1; F-17)
 });
 
 /**
@@ -175,6 +176,16 @@ export function qKey(task) {
 }
 
 /**
+ * Bot-lost-admin ladder key `lostadmin:<giveawayId>` — kv { firstAt, lastDmAt }.
+ * Spec §15.1; F-17 daily retry then auto-cancel at LIMITS.LOST_ADMIN_DAYS.
+ * @param {string|number} giveawayId
+ * @returns {string}
+ */
+export function lostAdminKey(giveawayId) {
+  return `lostadmin:${giveawayId}`;
+}
+
+/**
  * Error counter key `err:<module>` — kv counter, persistent (no TTL).
  * Spec §17; QA §12.
  */
@@ -215,6 +226,7 @@ export const KEYS = Object.freeze({
   qKey, // q:<task>
   errKey, // err:<module>
   broadcastStateKey, // broadcast:<jobId>
+  lostAdminKey, // lostadmin:<giveawayId>
 });
 
 /**
@@ -242,6 +254,7 @@ export const TTL = Object.freeze({
   qKey: null, // persistent queue gauge (spec §17)
   errKey: null, // persistent error counter (spec §17)
   broadcastStateKey: null, // persistent job state (spec §10.1)
+  lostAdminKey: null, // persistent lost-admin ladder (spec §15.1; F-17)
 });
 
 /**
@@ -268,6 +281,7 @@ export const KEY_STORES = Object.freeze({
   qKey: 'kv', // persistent queue gauge (spec §17)
   errKey: 'kv', // persistent error counter (spec §17)
   broadcastStateKey: 'kv', // persistent broadcast job state (spec §10.1)
+  lostAdminKey: 'kv', // persistent lost-admin ladder (spec §15.1; F-17)
 });
 
 /**

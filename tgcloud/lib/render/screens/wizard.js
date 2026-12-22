@@ -2,7 +2,8 @@
 
 import { t } from '../../i18n/t.js';
 import { headingBlock } from '../banner.js';
-import { details } from '../details.js';
+import { allSettings, details } from '../details.js';
+import { settingsTableBlocks } from './owner.js';
 import { insideButtonRow, insideRows, outsideButtonRow, outsideRows, pack } from '../buttons.js';
 import { keyValueTable } from '../table.js';
 import { SCREEN_LANGS, registerScreen } from './catalog.js';
@@ -500,22 +501,26 @@ export function renderWizPosted(first, second) {
   return screenSpec('wizPosted', lang, blocks, replyMarkup, { giveawayId: id });
 }
 
+function manageStatusKey(status) {
+  if (status === 'scheduled') return 'manage.statusScheduled';
+  if (status === 'draft') return 'manage.statusDraft';
+  if (status === 'finished') return 'manage.statusFinished';
+  if (status === 'cancelled') return 'manage.statusCancelled';
+  if (status === 'verifying') return 'manage.statusVerifying';
+  return 'manage.statusRunning';
+}
+
 export function renderManageCard(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
-  const id = data.giveawayId ?? 0;
+  const id = data.giveawayId ?? data.id ?? 0;
   const status = data.status || 'running';
-  const statusKey =
-    status === 'scheduled'
-      ? 'manage.statusScheduled'
-      : status === 'draft'
-        ? 'manage.statusDraft'
-        : 'manage.statusRunning';
+  const live = status === 'scheduled' || status === 'running';
   const blocks = [
     headingBlock(t(lang, 'manage.title', { id })),
     keyValueTable(
       [
-        [t(lang, 'manage.status'), t(lang, statusKey)],
+        [t(lang, 'manage.status'), t(lang, manageStatusKey(status))],
         [t(lang, 'manage.channel'), channelLabel(data.channel)],
         [
           t(lang, 'manage.participants'),
@@ -529,13 +534,29 @@ export function renderManageCard(first, second) {
       ],
       { header: [t(lang, 'review.settings'), t(lang, 'review.value')] },
     ),
+    allSettings(t(lang, 'manage.allSettings'), settingsTableBlocks(lang, data)),
   ];
-  const url = data.postUrl || 'https://t.me/c/1/1';
-  const replyMarkup = outsideRows([
-    [{ label: t(lang, 'manage.openPost'), url }],
-    [{ label: t(lang, 'common.back'), callback: pack('menu', 'giveaways') }],
-  ]);
-  return screenSpec('manageCard', lang, blocks, replyMarkup, { giveawayId: id, status });
+  if (live) {
+    blocks.push(
+      insideRows([
+        [
+          { label: t(lang, 'manage.edit'), callback: pack('gw', 'edit', id) },
+          { label: t(lang, 'manage.linkTrackers'), callback: pack('gw', 'trackers', id) },
+        ],
+      ]),
+      insideButtonRow([{ label: t(lang, 'manage.drawNow'), callback: pack('gw', 'draw', id) }]),
+      insideButtonRow([{ label: t(lang, 'manage.cancelGiveaway'), callback: pack('gw', 'cancel', id), color: 'red' }]),
+    );
+  } else {
+    blocks.push(
+      insideButtonRow([{ label: t(lang, 'manage.linkTrackers'), callback: pack('gw', 'trackers', id) }]),
+    );
+  }
+  const url = data.postUrl || (data.publishedMessageId ? `https://t.me/c/1/${data.publishedMessageId}` : null);
+  const outside = [];
+  if (url) outside.push([{ label: t(lang, 'manage.openPost'), url }]);
+  outside.push([{ label: t(lang, 'common.back'), callback: pack('gw', 'mine') }]);
+  return screenSpec('manageCard', lang, blocks, outsideRows(outside), { giveawayId: id, status });
 }
 
 const FIXTURES = SCREEN_LANGS.map((lang) => ({

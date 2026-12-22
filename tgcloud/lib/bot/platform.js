@@ -15,6 +15,7 @@ import {
   giveawayChannels,
   winners,
   channels,
+  participants,
   userChannels,
   drafts,
 } from '../../schema.js';
@@ -162,7 +163,7 @@ export async function createPlatformDeps() {
     fsm: createFsmStore(kv),
     api,
     botId: appId,
-    enqueue: (name, input) => tasks.enqueue(name, input),
+    enqueue: (name, input, opts) => tasks.enqueue(name, input, opts),
     async listUserChannels(userId) {
       const links = await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all();
       const out = [];
@@ -248,6 +249,37 @@ export async function createPlatformDeps() {
     },
     async updateGiveaway(id, patch) {
       await db.update(giveaways).set(patch).where(eq(giveaways.id, id)).run();
+    },
+    async updateGiveawayWhere(set, where) {
+      const row = await db.select().from(giveaways).where(eq(giveaways.id, where.id)).get();
+      if (!row) return { rowsAffected: 0 };
+      if (where.version != null && row.version !== where.version) return { rowsAffected: 0 };
+      if (Array.isArray(where.statusIn) && !where.statusIn.includes(row.status)) {
+        return { rowsAffected: 0 };
+      }
+      await db.update(giveaways).set(set).where(eq(giveaways.id, where.id)).run();
+      return { rowsAffected: 1 };
+    },
+    async listGiveawaysByOwner(ownerId) {
+      const rows = (await db.select().from(giveaways).where(eq(giveaways.ownerId, ownerId)).all()) ?? [];
+      const out = [];
+      for (const row of rows) {
+        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
+        out.push({ ...row, channel: ch || row.channel });
+      }
+      return out;
+    },
+    async listGiveawaysByChannel(channelId) {
+      return (await db.select().from(giveaways).where(eq(giveaways.channel, channelId)).all()) ?? [];
+    },
+    async listParticipants(giveawayId) {
+      return (await db.select().from(participants).where(eq(participants.giveawayId, giveawayId)).all()) ?? [];
+    },
+    loadUser(id) {
+      return db.select().from(users).where(eq(users.id, id)).get();
+    },
+    getChannelByTgChatId(tgChatId) {
+      return db.select().from(channels).where(eq(channels.tgChatId, tgChatId)).get();
     },
   };
 }

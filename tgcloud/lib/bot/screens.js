@@ -2,6 +2,7 @@
 
 import { renderCommands } from '../render/screens/commands.js';
 import { renderComingSoon } from '../render/screens/comingSoon.js';
+import { renderMyGiveaways, renderNotYourGiveaway } from '../render/screens/owner.js';
 import { renderGiveawaysHub } from '../render/screens/hub.js';
 import { renderLanguageSelector } from '../render/screens/language.js';
 import { renderMainMenu } from '../render/screens/mainMenu.js';
@@ -45,6 +46,14 @@ export function language(user) {
 
 export function comingSoon(user, titleKey) {
   return renderComingSoon(user, { titleKey });
+}
+
+export function myGiveaways(user, data) {
+  return renderMyGiveaways(user, data);
+}
+
+export function notYourGiveaway(user) {
+  return renderNotYourGiveaway(user);
 }
 
 export function genericError(user) {

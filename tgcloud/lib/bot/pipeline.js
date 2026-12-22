@@ -15,6 +15,7 @@ import {
   showLaunchConfirm,
   startCreateWizard,
 } from '../giveaways/wizardDispatch.js';
+import { handleOwnerCallback } from '../giveaways/ownerDispatch.js';
 
 function nowUnix(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -116,8 +117,10 @@ async function show(deps, ctx, user, name) {
       const started = await startCreateWizard(user, deps);
       return deliver(deps, ctx, started.screen);
     }
-    case 'myGiveaways':
-      return deliver(deps, ctx, screens.comingSoon(user, 'hub.myGiveaways'));
+    case 'myGiveaways': {
+      const rows = typeof deps.listGiveawaysByOwner === 'function' ? await deps.listGiveawaysByOwner(user.id) : [];
+      return deliver(deps, ctx, screens.myGiveaways(user, { items: rows, page: 1 }));
+    }
     default:
       return deliver(deps, ctx, screens.genericError(user));
   }
@@ -367,6 +370,14 @@ export async function processCallback(query, deps) {
       result = await show(deps, ctx, user, 'myGiveaways');
       await answer();
       return result;
+    }
+    if ((area === 'gw' && action !== 'create' && action !== 'launch') || (area === 'nav' && action === 'page')) {
+      const handled = await handleOwnerCallback(user, parsed, deps);
+      if (handled && handled.screen) {
+        result = await deliver(deps, ctx, handled.screen);
+        await answer();
+        return { ...result, cancelled: handled.cancelled, denied: handled.denied, audit: handled.audit };
+      }
     }
     if (area === 'wiz') {
       const handled = await handleWizardCallback(user, parsed, deps);
