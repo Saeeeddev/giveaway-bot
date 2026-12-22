@@ -11,3 +11,4 @@ import '../render/screens/language.js';
 import '../render/screens/comingSoon.js';
 import '../render/screens/wizard.js';
 import '../render/screens/owner.js';
+import '../render/screens/conditions.js';

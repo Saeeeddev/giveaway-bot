@@ -281,5 +281,30 @@ export async function createPlatformDeps() {
     getChannelByTgChatId(tgChatId) {
       return db.select().from(channels).where(eq(channels.tgChatId, tgChatId)).get();
     },
+    async getParticipant(giveawayId, userId) {
+      const rows =
+        (await db.select().from(participants).where(eq(participants.giveawayId, giveawayId)).all()) ?? [];
+      return rows.find((r) => r.userId === userId) || null;
+    },
+    async insertParticipant(row) {
+      try {
+        await db.insert(participants).values(row).run();
+        return { inserted: true };
+      } catch (error) {
+        const text = `${error && error.code} ${error && error.message}`;
+        if (/unique|UNIQUE|constraint/i.test(text)) return { inserted: false };
+        throw error;
+      }
+    },
+    async listRequiredChannels(giveawayId) {
+      const links =
+        (await db.select().from(giveawayChannels).where(eq(giveawayChannels.giveawayId, giveawayId)).all()) ?? [];
+      const out = [];
+      for (const link of links) {
+        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
+        if (ch) out.push(ch);
+      }
+      return out;
+    },
   };
 }

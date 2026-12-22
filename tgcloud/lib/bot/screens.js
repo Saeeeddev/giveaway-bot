@@ -3,6 +3,7 @@
 import { renderCommands } from '../render/screens/commands.js';
 import { renderComingSoon } from '../render/screens/comingSoon.js';
 import { renderMyGiveaways, renderNotYourGiveaway } from '../render/screens/owner.js';
+import { renderConditionsScreen } from '../render/screens/conditions.js';
 import { renderGiveawaysHub } from '../render/screens/hub.js';
 import { renderLanguageSelector } from '../render/screens/language.js';
 import { renderMainMenu } from '../render/screens/mainMenu.js';
@@ -54,6 +55,10 @@ export function myGiveaways(user, data) {
 
 export function notYourGiveaway(user) {
   return renderNotYourGiveaway(user);
+}
+
+export function conditions(user, data) {
+  return renderConditionsScreen(user, data);
 }
 
 export function genericError(user) {
