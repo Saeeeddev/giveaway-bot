@@ -35,6 +35,7 @@ const ru = {
   'errors.notEligible':
     'Вы пока не выполнили условия участия.',
   'errors.captchaLocked': 'Слишком много попыток капчи. Повторите через 10 минут.',
+  'errors.unauthorized': 'Откройте мини-приложение снова из Telegram.',
   'errors.invalidInput':
     'Некорректный ввод. Попробуйте ещё раз.',
   'errors.botLostAdmin':
@@ -515,6 +516,15 @@ const ru = {
   'results.participants.few': '{n} участника',
   'results.participants.many': '{n} участников',
   'results.participants.other': '{n} участника',
+
+  // --- Mini App (spec §12; feature §4.2) ------------------------------------
+  'ma.verify': 'Проверить',
+  'ma.scheduled': 'запланировано',
+  'ma.claim': 'Получить ежедневный токен',
+  'ma.empty': 'Пока нет активных розыгрышей.',
+  'ma.botNotAdmin': 'Бот не админ в этом канале. Попросите владельца исправить это.',
+  'ma.winners': 'Победители: {n}',
+  'ma.participants': 'Участники: {n}',
 };
 
 export const catalog = ru;

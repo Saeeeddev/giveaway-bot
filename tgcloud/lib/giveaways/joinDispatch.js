@@ -192,6 +192,7 @@ export async function handleGetGiveaway(input, ctx, deps) {
     alreadyJoined: already,
     captcha: challenge ? { prompt: challenge.prompt } : null,
     joinUrl: `/?gw=${id}`,
+    lang: user.lang || 'en',
   };
 }
 

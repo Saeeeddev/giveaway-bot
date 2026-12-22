@@ -31,6 +31,7 @@ const en = {
   'errors.friendsOnly': 'This giveaway is only for invited friends.',
   'errors.notEligible': "You don't meet the entry conditions yet.",
   'errors.captchaLocked': 'Too many captcha tries. Try again in 10 minutes.',
+  'errors.unauthorized': 'Please reopen this Mini App from Telegram.',
   'errors.invalidInput': 'That input is not valid. Please try again.',
   'errors.botLostAdmin': 'The bot lost admin in «{channel}» — re-add to continue.',
   'errors.botLostAdminCancel':
@@ -513,6 +514,15 @@ const en = {
   'results.participants.few': '{n} participants',
   'results.participants.many': '{n} participants',
   'results.participants.other': '{n} participants',
+
+  // --- Mini App (spec §12; feature §4.2) ------------------------------------
+  'ma.verify': 'Verify',
+  'ma.scheduled': 'scheduled',
+  'ma.claim': 'Claim daily token',
+  'ma.empty': 'No active giveaways yet.',
+  'ma.botNotAdmin': 'The bot is not admin in this channel. Ask the owner to fix this.',
+  'ma.winners': 'Winners: {n}',
+  'ma.participants': 'Participants: {n}',
 };
 
 export const catalog = en;

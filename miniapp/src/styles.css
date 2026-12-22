@@ -1,0 +1,111 @@
+:root {
+  --tg-bg: #ffffff;
+  --tg-text: #111111;
+  --tg-hint: #888888;
+  --tg-button: #2481cc;
+  --tg-button-text: #ffffff;
+  --tg-secondary: #f1f1f1;
+  color-scheme: light dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  padding-block-start: env(safe-area-inset-top);
+  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline-start: env(safe-area-inset-left);
+  padding-inline-end: env(safe-area-inset-right);
+  overflow-x: hidden;
+}
+
+.app {
+  max-inline-size: 720px;
+  margin-inline: auto;
+  padding: 16px;
+}
+
+h1,
+h2 {
+  font-size: 1.15rem;
+  margin-block: 0 12px;
+}
+
+.hint {
+  color: var(--tg-hint);
+}
+
+.card,
+.panel,
+.toast {
+  background: var(--tg-secondary);
+  border-radius: 12px;
+  padding: 12px;
+  margin-block-end: 10px;
+}
+
+.card {
+  cursor: pointer;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tg-button);
+  color: var(--tg-button-text);
+  font-size: 0.75rem;
+}
+
+button,
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--tg-button);
+  color: var(--tg-button-text);
+  font: inherit;
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+.checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  border-block-end: 1px solid color-mix(in srgb, var(--tg-hint) 30%, transparent);
+}
+
+.toast {
+  position: sticky;
+  inset-block-start: 0;
+}

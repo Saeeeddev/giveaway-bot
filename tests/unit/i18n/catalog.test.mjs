@@ -44,6 +44,7 @@ const REQUIRED_PREFIXES = [
   'adm.admins.',
   'adm.audit.',
   'errors.',
+  'ma.',
   'draw.',
   'tokens.',
   'results.',

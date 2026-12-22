@@ -1,4 +1,5 @@
 .tgcloud/
 node_modules/
+dist/
 miniapp/dist/
 .env*

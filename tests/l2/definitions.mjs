@@ -165,6 +165,18 @@ export default {
     payload: { giveawayId: 2908 },
     assert: [{ op: 'equals', path: 'result.ok', expected: true }],
   },
+  'E-08': {
+    title: 'listActiveGiveaways running/scheduled ending-soonest 20/page (unit-covered)',
+    module: 'endpoints/listActiveGiveaways',
+    payload: {},
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
+  'E-09': {
+    title: 'setLanguage flips users.lang and getGiveaway copy (unit-covered)',
+    module: 'endpoints/setLanguage',
+    payload: { lang: 'fa' },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
   'K-03': {
     title: 'drawGiveaway 10k k=10 replay (unit-covered)',
     module: 'tasks/drawGiveaway',

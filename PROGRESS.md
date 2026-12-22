@@ -23,6 +23,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S6 | done — draw + results; staging push blocked (no CLI token) | 2026-12-22 | drawGiveaway claim/commit-then-reveal; verifyWinners 25/run + same-seed redraw; resultsInChannel publish + paced DMs; 390 tests; see details below. |
 | S7 | done — broadcast + admin; staging push blocked (no CLI token) | 2026-12-22 | broadcastChunk 25/run start-only lock; admin 6 screens + roles + append-only audit; health sweep 03:00 UTC; 401 tests; see details below. |
 | one-mini-app spec | done — Features/technical/QA/plan: one Mini App, two pages; games later in same app | 2026-12-22 | Specs + S8 leftovers only; S1–S7 code already one origin. See details below. |
+| S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1461,3 +1462,34 @@ K-07 100 users chained + 403 blocked; K-08 429 same cursor no dupes; F-15 compos
 - folder layout `pages/join`, `pages/browse`, reserved `pages/arena`, `shared/`
 
 **Files changed:** `spec/01-features.md`, `spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`, `spec/implementation-plan-full.md` (archive header), `spec/old-bot-cleanup-guide.md`, `AGENTS.md`, this ledger.
+
+## Session S8 — One Mini App, two pages (ship) (2026-12-22)
+
+**Status:** done locally. Spec refs read: F §4.2; S §2.2, §12.1–§12.4, §20 D2/D3.
+Staging push / live W-* on Telegram still blocked (no CLI token).
+
+**Files created:**
+- `miniapp/` Vite React 18 + TypeScript (`/` Join from `?gw=`, `start_param` fallback; `/browse` inline detail)
+- `tgcloud/lib/giveaways/browse.js` — D2/D3 page, Mini App copy, list/setLanguage handlers
+- `tgcloud/lib/botSetup.js` — `setChatMenuButton` for `/browse`
+- `tgcloud/endpoints/{listActiveGiveaways,setLanguage}.js`
+- `scripts/bundle-budget.mjs`
+- `tests/unit/miniapp/s8.test.mjs`
+
+**Files changed:**
+- `tgcloud.jsonc` static block kept `source: dist` (Vite `outDir` is repo `dist/`)
+- `package.json` `deploy` = miniapp-build + bundle-budget + `tgcloud push`
+- `tgcloud/lib/bot/platform.js` `listActiveGiveaways`
+- `tgcloud/endpoints/getGiveaway.js` attaches localized `copy`
+- i18n en/fa/ru + `miniapp/src/messages.json` (`ma.*`, `errors.unauthorized`)
+- `tests/l2/definitions.mjs` — E-08/E-09 stubs
+
+**Gates:** `npm run test-unit` → **414 pass, 0 fail**; i18n parity + import-lint green; gzip JS **66349** ≤ 150 KB; no `api/` in dist.
+W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts, theme/RTL CSS, reload). Live Playwright/Telegram and `npx tgcloud run lib/botSetup` need staging.
+
+**DECISION:** Host path stays spec §2.2 `"source": "dist"`; Vite writes `../dist` instead of `miniapp/dist` so the standing 8.1 missing-folder flag is the build output, not a jsonc fork. Affected: S §2.2, task 8.1.
+
+**Blocked: staging `npm run deploy` / live W-01..W-09.** No `TGCLOUD_TOKEN`.
+
+**Flagged (for S9):** hardening SEC/i18n battery; run `botSetup` once on staging after first push.
+**Flagged (standing):** staging migrate.
