@@ -147,7 +147,7 @@ describe('H-01 /start pipeline', () => {
     assert.equal(result.ok, true);
     assert.equal(result.screen, 'mainMenu');
     assert.equal(result.replyMarkup.inline_keyboard.length, 7);
-    assert.equal(result.blocks[0].type, 'heading');
+    assert.equal(result.blocks[0].type, 'photo');
     const user = [...deps.users.values()][0];
     assert.equal(user.started, true);
     assert.equal(user.tgId, 901);

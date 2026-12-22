@@ -1,6 +1,6 @@
 // Main Menu screen (feature §3; spec §7.2). Outside-box 7-row keyboard.
 
-import { URLS, miniAppBrowseUrl } from '../../config.js';
+import { URLS, bannerMediaUrl, miniAppBrowseUrl } from '../../config.js';
 import { t } from '../../i18n/t.js';
 import { bannerBlock, headingBlock } from '../banner.js';
 import { outsideRows, pack } from '../buttons.js';
@@ -11,10 +11,9 @@ export function renderMainMenu(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
   const appId = data.appId ?? user.appId ?? null;
-  const banner = bannerBlock();
-  const blocks = banner
-    ? [banner, headingBlock(t(lang, 'menu.title'))]
-    : [headingBlock(t(lang, 'menu.title'))];
+  const media = data.bannerFileId || bannerMediaUrl(appId);
+  const banner = bannerBlock(media);
+  const blocks = banner ? [banner] : [headingBlock(t(lang, 'menu.title'))];
   const replyMarkup = outsideRows([
     [
       {
@@ -61,7 +60,7 @@ export function renderMainMenu(first, second) {
         emoji: 'LANGUAGE',
       },
     ],
-  ]);
+  ], { ownerHasPremium: data.ownerHasPremium !== false });
   return screenSpec('mainMenu', lang, blocks, replyMarkup);
 }
 

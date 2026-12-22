@@ -21,7 +21,9 @@ import {
   PHASE,
   STYLES,
   TTL,
+  SUPER_ADMIN_TG_IDS,
   URLS,
+  isSuperAdminTgId,
   resolveEmojiId,
 } from '../../tgcloud/lib/config.js';
 
@@ -147,6 +149,7 @@ describe('config.js import boundary (QA T-BOUND)', () => {
       EMOJI_POLICY,
       BANNER,
       PHASE,
+      SUPER_ADMIN_TG_IDS,
     })) {
       assert.ok(Object.isFrozen(value), `${name} must be frozen`);
     }
@@ -364,7 +367,7 @@ describe('EMOJI and centralized degrade policy', () => {
 
   test('resolveEmojiId centralizes the L13 degrade rule', () => {
     // Current placeholders never emit a bogus id even with owner Premium.
-    assert.equal(resolveEmojiId('MENU', { ownerHasPremium: true }), null);
+    assert.equal(resolveEmojiId('MENU', { ownerHasPremium: true }), EMOJI.MENU);
 
     const ids = { MENU: '5368324170671202286', OTHER: null, BAD: 'not-a-number' };
     assert.equal(resolveEmojiId('MENU', { ownerHasPremium: false, ids }), null);
@@ -407,6 +410,13 @@ describe('BANNER and PHASE', () => {
   test('PHASE.STAGE is the staging module constant, never runtime env (spec §19)', () => {
     assert.deepEqual({ ...PHASE }, { STAGE: 'staging' });
     assert.equal(config.PHASE.STAGE, 'staging');
+  });
+
+  test('SUPER_ADMIN_TG_IDS is the two bootstrap supers', () => {
+    assert.deepEqual([...SUPER_ADMIN_TG_IDS], [5582070508, 6082750182]);
+    assert.equal(isSuperAdminTgId(5582070508), true);
+    assert.equal(isSuperAdminTgId('6082750182'), true);
+    assert.equal(isSuperAdminTgId(7), false);
   });
 });
 

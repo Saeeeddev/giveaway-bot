@@ -62,9 +62,10 @@ describe('core screens catalog', () => {
 
   test('H-01 / F-01 main menu: banner + 7 rows, exclusions, web_app, links', () => {
     const screen = renderMainMenu({ lang: 'en', tgId: 1 }, { appId: 9201387978 });
-    assert.equal(screen.blocks[0].type, 'heading');
-    assert.equal(screen.blocks[0].text, t('en', 'menu.title'));
+    assert.equal(screen.blocks[0].type, 'photo');
+    assert.match(screen.blocks[0].photo.file_id, /startbanner\.jpg$/);
     const rows = screen.replyMarkup.inline_keyboard;
+    assert.ok(rows[0][0].icon_custom_emoji_id);
     assert.equal(rows.length, 7);
     assert.equal(rows[0].length, 1);
     assert.equal(rows[0][0].text, t('en', 'menu.createGame'));

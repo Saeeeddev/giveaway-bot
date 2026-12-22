@@ -209,7 +209,7 @@ function normalizeButton(descriptor, { inside, ownerHasPremium, ids, policy }) {
   return button;
 }
 
-function normalizeRows(rows, { inside, maxPerRow, ownerHasPremium, ids, policy }) {
+function normalizeRows(rows, { inside, maxPerRow, ownerHasPremium = true, ids, policy }) {
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new TypeError('button rows must be a non-empty array');
   }

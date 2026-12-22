@@ -202,7 +202,12 @@ export async function processMessage(message, deps) {
     referredBy: referrer ? referrer.id : null,
   });
   user = await withLang(deps, user, from);
-  if (typeof deps.listUserChannels === 'function') {
+  if (
+    typeof deps.listUserChannels === 'function' &&
+    (parsed.type === 'text' ||
+      parsed.type === 'unknown' ||
+      (parsed.payload && (parsed.payload.kind === 'addchannel' || parsed.payload.kind === 'addgroup')))
+  ) {
     user = { ...user, connected: await deps.listUserChannels(user.id) };
   }
 
@@ -307,11 +312,14 @@ export async function processCallback(query, deps) {
 
     let user = await registerFrom(deps, from, { onStart: false, referredBy: null });
     user = await withLang(deps, user, from);
-    if (typeof deps.listUserChannels === 'function') {
+    const parsed = unpack(query.data);
+    if (
+      typeof deps.listUserChannels === 'function' &&
+      parsed.ok &&
+      parsed.area === 'wiz'
+    ) {
       user = { ...user, connected: await deps.listUserChannels(user.id) };
     }
-
-    const parsed = unpack(query.data);
     if (!parsed.ok) {
       await answer();
       return { ok: true, noop: true };

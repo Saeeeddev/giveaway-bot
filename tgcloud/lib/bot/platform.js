@@ -3,7 +3,7 @@
 
 import { api, cache, kv, tasks } from 'sdk';
 import db, { eq, and, inArray } from 'sdk/db';
-import { PHASE } from '../config.js';
+import { PHASE, SUPER_ADMIN_TG_IDS } from '../config.js';
 import { createGuardsStore } from '../security/guardsStore.js';
 import { createSendLayer } from '../telegram/send.js';
 import { insertReferral, planUserUpsert } from '../users/register.js';
@@ -43,12 +43,22 @@ export async function createPlatformDeps() {
 
   let botUsername = null;
   let appId = null;
+  let bannerFileId = null;
   try {
-    const me = await api.getMe();
-    botUsername = me && me.username ? me.username : null;
-    appId = me && me.id ? me.id : null;
+    const cached = await kv.get('bot:me');
+    if (cached && cached.id) {
+      botUsername = cached.username || null;
+      appId = cached.id;
+    } else {
+      const me = await api.getMe();
+      botUsername = me && me.username ? me.username : null;
+      appId = me && me.id ? me.id : null;
+      await kv.set('bot:me', { id: appId, username: botUsername }, { ttl: 7 * 24 * 60 * 60 });
+    }
+    const storedBanner = await kv.get('banner:file_id');
+    if (typeof storedBanner === 'string' && storedBanner.length > 0) bannerFileId = storedBanner;
   } catch {
-    botUsername = null;
+    botUsername = botUsername || null;
   }
 
   return {
@@ -61,6 +71,9 @@ export async function createPlatformDeps() {
     },
     botUsername,
     appId,
+    bannerFileId,
+    ownerHasPremium: true,
+    superAdminTgIds: SUPER_ADMIN_TG_IDS,
     send,
     floodCmd: (tgId) => guards.flood('cmd', tgId),
     floodCb: (tgId) => guards.flood('cb', tgId),
@@ -306,6 +319,9 @@ export async function createPlatformDeps() {
     },
     async addAdmin(row) {
       await db.insert(admins).values(row).run();
+    },
+    async updateAdminRole(tgId, role) {
+      await db.update(admins).set({ role }).where(eq(admins.tgId, tgId)).run();
     },
     async removeAdmin(tgId) {
       await db.delete(admins).where(eq(admins.tgId, tgId)).run();

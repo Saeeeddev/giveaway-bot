@@ -1528,3 +1528,13 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **Status:** done. Live `/start` returned no bubble because `sendRichMessage` 400'd: Main Menu always attached a photo block with `photo.file_id = startbanner.jpg` (not InputMediaPhoto `{ type, media }`). The error handler then rethrew, so Telegram showed nothing. CLI token was sufficient; no extra secrets.
 
 **Fix:** omit banner until `BANNER.FILE_ID` is a real upload; map screen blocks to Bot API 10.2 at send time (`heading.size`, `table.cells`, `buttons.buttons`, photo `media`). `tgcloud run handlers/message /start` now fails only on dummy `chat_id` 1 (`chat not found`), not on block parse.
+
+## S9 follow-up — Main Menu polish, icons, /admin, speed (2026-12-22)
+
+**Status:** done and pushed to staging.
+
+- Main Menu is banner-only (`spec/startbanner.jpg` hosted at `/startbanner.jpg`; `banner:file_id` cached in kv).
+- tgiosicons custom-emoji ids filled in `config.js`; outside buttons emit `icon_custom_emoji_id` (needs bot-owner Premium, L13).
+- Chat input **Menu** button: `setChatMenuButton({ type: 'commands' })` + `setMyCommands` (en/ru/fa) via `tasks/botSetup`.
+- `/admin` bootstrap supers `5582070508` and `6082750182` (same allowlist as PR #12).
+- `/start` speed: cache `getMe` in kv; skip `listUserChannels` on start/menu.

@@ -1,7 +1,49 @@
 // Admin audit writer + health planner (session S7; spec §11.4, §17). Pure: no sdk.
 
+import { SUPER_ADMIN_TG_IDS, isSuperAdminTgId } from './config.js';
 import { WIZARD_TTL_SEC } from './fsm/wizard.js';
 import { reconciliationPredicate, sumLedger } from './wallet/ledger.js';
+
+export { SUPER_ADMIN_TG_IDS, isSuperAdminTgId };
+
+/**
+ * Effective admin role: bootstrap ids are always `super`. A DB `super` row
+ * for anyone else is treated as `operator` so only the allowlist holds
+ * super-user power. Operator/support rows still work for extra staff.
+ * @param {string|number} tgId
+ * @param {string|null|undefined} dbRole
+ * @param {readonly number[]} [ids]
+ * @returns {'super'|'operator'|'support'|null}
+ */
+export function resolveAdminRole(tgId, dbRole, ids = SUPER_ADMIN_TG_IDS) {
+  if (isSuperAdminTgId(tgId, ids)) return 'super';
+  if (dbRole === 'operator' || dbRole === 'support') return dbRole;
+  if (dbRole === 'super') return 'operator';
+  return null;
+}
+
+/**
+ * Insert missing bootstrap supers into the admins table (idempotent).
+ * @param {{ getAdmin?: Function, addAdmin?: Function, updateAdminRole?: Function }} deps
+ * @param {readonly number[]} [ids]
+ */
+export async function ensureBootstrapSupers(deps, ids = SUPER_ADMIN_TG_IDS) {
+  if (!deps || typeof deps.addAdmin !== 'function') return;
+  const list = Array.isArray(ids) ? ids : SUPER_ADMIN_TG_IDS;
+  for (const tgId of list) {
+    const existing = typeof deps.getAdmin === 'function' ? await deps.getAdmin(tgId) : null;
+    if (existing && existing.role === 'super') continue;
+    if (existing && typeof deps.updateAdminRole === 'function') {
+      await deps.updateAdminRole(tgId, 'super');
+      continue;
+    }
+    try {
+      await deps.addAdmin({ tgId, role: 'super', addedBy: 0 });
+    } catch {
+      // unique already present
+    }
+  }
+}
 
 export const STUCK_VERIFYING_SEC = 2 * 60 * 60;
 export const AUDIT_PAGE = 50;
