@@ -1557,3 +1557,7 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **Cause:** Main Menu as `sendRichMessage` + photo is a card with an empty body, so Telegram draws the time under the image like a caption. When that send 400s (photo URL), the fallback `sendMessage` used `errors.generic` and **dropped the keyboard** — that is the `/start` "Something went wrong" bubble.
 
 **Fix:** Banner is `sendPhoto` with no caption (native time-on-image). Photo is never put in a rich message. `editMessageText` on a photo menu always `fresh`-sends. Keyboard-only fallback uses ZWSP + `reply_markup`, never `errors.generic`.
+
+## Staging push — banner/lang/giveaways (2026-12-22)
+
+**Status:** done. `npx tgcloud push` to `app9201387978` (revision **6**). Webhook in sync; working tree clean vs cloud; static `https://app9201387978.tgcloud.ai/` up to date. `tasks/botSetup` cached `banner:file_id`. Never `--force`; no migrate.
