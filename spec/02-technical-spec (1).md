@@ -1,6 +1,6 @@
 # 02 — Technical Specification
 
-> **Project:** High-scale Telegram Giveaway Bot + 2 Mini Apps (Phase 1), Game Arena reserved (Phase 2)
+> **Project:** High-scale Telegram Giveaway Bot + 1 Mini App (two pages in Phase 1; games later in the same app), Game Arena reserved (Phase 2)
 > **Source docs:** `spec/01-features.md` (product), [Bot API reference](https://core.telegram.org/bots/api) (Bot API 10.5, 22 Nov 2026), [Bots platform page](https://core.telegram.org/bots#replace-entire-websites), [Mini Apps guide](https://core.telegram.org/bots/webapps), [TG-13 blog post](https://telegram.org/blog/welcome-messages-buttons-TG-13) (25 Aug 2026; buttons-in-messages announced here — Rich Messages themselves shipped in Bot API 10.1 on 11 Jun 2026, `RichBlockButtons` on 24 Aug 2026), [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (tgcloud runtime), [Bot FAQ](https://core.telegram.org/bots/faq) (rate limits)
 > **File locations:** this contract lives at `spec/02-technical-spec (1).md`. Companion files: `spec/01-features.md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md` (agents execute this). Archive: `spec/implementation-plan-full.md`.
 > **Status:** v1.0 — engineering-ready
@@ -21,7 +21,7 @@
 9. [The draw function (provably fair winner selection)](#9-the-draw-function-provably-fair-winner-selection)
 10. [Broadcast function](#10-broadcast-function)
 11. [Admin access & control plane](#11-admin-access--control-plane)
-12. [Mini Apps (2 Web Apps): frontend + endpoints](#12-mini-apps-2-web-apps-frontend--endpoints)
+12. [Mini App (one Web App, two pages): frontend + endpoints](#12-mini-app-one-web-app-two-pages-frontend--endpoints)
 13. [Internationalization (FA/EN/RU + RTL)](#13-internationalization-faenru--rtl)
 14. [Scaling & capacity plan for 100k MAU](#14-scaling--capacity-plan-for-100k-mau)
 15. [Reliability, errors, retries, idempotency](#15-reliability-errors-retries-idempotency)
@@ -42,7 +42,7 @@ Rationale, tied to the product:
 - **We are update-driven.** A giveaway bot's whole workload is reacting to Telegram updates (button taps, `/start`, channel posts, `chat_member` changes) and doing work later (scheduled draws, broadcasts, fallback sweeps). Serverless is built exactly around *handlers → reply* and *tasks → later*; the mental model maps 1:1 to our features.
 - **Zero servers to keep alive at 100k MAU.** The platform scales invocations automatically; a viral giveaway that dumps 20 updates/second on us is absorbed by isolated V8 invocations, not by a box we sized wrong.
 - **The database travels with the bot.** SQLite-backed store, Drizzle-like DSL, reviewed migrations. Our data (users, giveaways, participants, tokens) is exactly the "per-user state + counters" shape it is designed for.
-- **The two Mini Apps are hosted and called in-platform.** The build output is deployed with the code to `https://app<app_id>.tgcloud.ai/`, and `Telegram.WebApp.Serverless.call()` reaches our `endpoints/` with the user's `initData` **already verified by the platform before our code runs**. That deletes an entire authentication subsystem (and a class of security bugs) from our scope.
+- **The Mini App is hosted and called in-platform.** One static origin (`https://app<app_id>.tgcloud.ai/`) serves every page (Join, Active, later Games). `Telegram.WebApp.Serverless.call()` reaches our `endpoints/` with the user's `initData` **already verified by the platform before our code runs**. That deletes an entire authentication subsystem (and a class of security bugs) from our scope.
 - **Official support for rich bot UI.** The feature file demands "native Telegram tables", colored inside-box buttons and collapsible sections — these are Bot API **Rich Messages** (`sendRichMessage`, `RichBlockTable`, `RichBlockDetails` from Bot API 10.1 / 10.2; `RichBlockButtons` from the 24 Aug 2026 Bot API update announced with TG-13). Telegram Serverless exposes every current *and future* Bot API method through `api.<method>()` with no SDK update required.
 
 **What we deliberately do NOT build:** custom webhook endpoints, user-session JWTs for the web apps, a separate DB server, a queue service, cron servers, file storage. All of these exist inside the platform (`handlers/`, verified `initData`, `db`, `tasks` + schedules, `InputFile`/`getFileContent`).
@@ -59,7 +59,7 @@ Rationale, tied to the product:
 | Background work | `sdk/tasks` (`tasks.enqueue`) + schedules (cron in `tgcloud.jsonc`) | Draws, broadcasts, sweeps, reminder-type jobs |
 | Fast scratch state | `cache` imported from `sdk` (30-day max TTL, LRU-ish) | Flood control, rate-limit locks, membership-check memo |
 | Durable key-value | `kv` imported from `sdk` (persistent, atomic ops) | FSM dialogs, wizard drafts, distributed locks |
-| Mini App frontend | **React 18 + Vite** (one build, two routes) | SPA hosted by the platform; `spa: true` serving; zero backend of our own |
+| Mini App frontend | **React 18 + Vite** (one build, two Phase-1 routes; games later) | SPA hosted by the platform; `spa: true` serving; zero backend of our own |
 | Mini App ↔ backend | `Telegram.WebApp.Serverless.call('endpoint', input, cb)` | Init data verified by platform; no public API surface to protect |
 | External HTTP | `sdk/fetch` (streamable, 30 MB cap) | News/notifications integrations if needed |
 | Version control & deploy | Git + `npx tgcloud push` / `migrate` (two-step, atomic) | Optimistic concurrency; push never migrates data |
@@ -77,12 +77,13 @@ Node.js 18+ is required only on dev machines (CLI); at runtime there are no npm 
 - **Lint/format:** ESLint + Prettier on dev machines (not deployed); CI runs `npx tgcloud status` to catch sync drift.
 - **Testing:** see `03-testing-qa.md`; unit tests run with `node:test` locally for pure `lib/` logic; integration tests use `npx tgcloud run` against real platform resources.
 
-### 2.2 Frontend (single Vite build, two Mini Apps)
+### 2.2 Frontend (one Mini App, two Phase-1 pages)
 
-- **React 18 + TypeScript + Vite.** One build output (`dist/`), two routes served under the platform's Mini App host:
+- **React 18 + TypeScript + Vite.** One build output (`dist/`), one BotFather Mini App, routes on the platform host:
   - `/` → **Join Giveaway Page**. A `web_app` button opens the HTTPS URL in `WebAppInfo`; Telegram does **not** put `start_param` on that launch path (`start_param` is documented for `?startapp=` direct links and attachment-menu links). The Join button therefore opens `https://app<app_id>.tgcloud.ai/?gw=<id>`. The page reads `giveawayId` from that query string. If the Mini App was instead opened by a direct link, `start_param=gw_<id>` is accepted as a fallback.
   - `/browse` → **Active Giveaways Page** (opened from the Main Menu button and the bot menu button).
-- **Styling:** hand-rolled CSS with CSS custom properties bound to `Telegram.WebApp.themeParams` (follows Telegram light/dark automatically). No heavy UI framework — the bundle must stay small (see §12.4 budget).
+  - `/arena` (and later `/game/:id`) → **Phase 2 Game Arena pages**. Phase 1 ships a reserved empty folder plus a Coming-soon stub so Join/Browse CSS never lives in a games tree.
+- **Styling:** each page has its own CSS (Join and Browse look different). Shared tokens bind to `Telegram.WebApp.themeParams`. No heavy UI framework — the bundle must stay small (see §12.4 budget). Game pages lazy-load so they do not count against the giveaway 150 KB budget until Phase 2.
 - **Telegram SDK:** include `telegram-web-app.js` per the Mini Apps docs; use `Telegram.WebApp.Serverless.call` for every backend call.
 - **i18n:** messages mirrored from the backend catalogs (§13), `dir="rtl"` applied when language is `fa`.
 - **tgcloud.jsonc static block:** `{ "source": "dist", "spa": true, "immutable": ["/assets/*"] }`. No `X-Frame-Options` headers (Mini Apps render in an iframe). Do not place files under `/api/` (that namespace serves endpoints).
@@ -90,10 +91,10 @@ Node.js 18+ is required only on dev machines (CLI); at runtime there are no npm 
 ### 2.3 BotFather setup checklist (one-time)
 
 1. Create the bot; turn on **Serverless** (BotFather → bot → Serverless) → receive CLI access token (form `app<id>:<secret>`).
-2. Set the bot's **menu button** to open the Active Giveaways Mini App (`setChatMenuButton` with `menu_button` of type `web_app` — call once from `lib/botSetup.js` invoked via `npx tgcloud run`).
+2. Set the bot's **menu button** to open the Mini App Active page (`setChatMenuButton` with `menu_button` of type `web_app` URL `/browse` — call once from `lib/botSetup.js` invoked via `npx tgcloud run`).
 3. Set commands (localized, `setMyCommands` with `language_code` scopes): `/start`, `/menu`, `/giveaways`, `/profile`, `/language`, `/help` (+ admin-only `/admin` in the `chat` scope for admins).
 4. Owner must have **Telegram Premium** → enables `icon_custom_emoji_id` on buttons and `RichTextCustomEmoji` in rich texts, per the Bot API field docs. Custom emoji come from the `tgiosicons` pack (`t.me/addemoji/tgiosicons`).
-5. Configure Mini App URLs in BotFather from the address `npx tgcloud push` prints. One hosted origin serves both pages: Join = `https://app<app_id>.tgcloud.ai/?gw=<id>` (query added per button), Active = `https://app<app_id>.tgcloud.ai/browse`. The menu button uses the Active URL.
+5. Configure **one** Mini App in BotFather from the address `npx tgcloud push` prints. Do not register two Mini Apps. Join buttons add `?gw=<id>` to that origin; Active / menu button use `/browse`. Phase 2 will add `/arena` on the same origin.
 6. Keep the **bot API token** and **CLI token** out of the repo; the CLI stores credentials in `.tgcloud/` (git-ignored) or `TGCLOUD_TOKEN` in CI.
 
 ---
@@ -154,7 +155,7 @@ giveaway-bot/
 │  │  └─ config.js               # constants: limits, emoji IDs, banner file_id, timeouts
 │  └─ schema.js                  # canonical tables (same file as the top of this tree)
 ├─ miniapp/                      # the front-end project (Vite) — root is ours, only tgcloud/ deploys
-│  ├─ src/…                      # React app, routes: '/' (Join), '/browse' (Active list)
+│  ├─ src/…                      # one React app: pages/join, pages/browse, pages/arena (P2 reserved), shared/
 │  └─ dist/                      # build output, referenced by tgcloud.jsonc "static"
 ├─ tgcloud.jsonc                 # { "static": {...}, "schedules": {...} }
 ├─ package.json                  # deploy/build/test scripts only
@@ -802,16 +803,30 @@ The `admin_audit` table is append-only: no code path updates or deletes rows. Th
 
 ---
 
-## 12. Mini Apps (2 Web Apps): frontend + endpoints
+## 12. Mini App (one Web App, two pages): frontend + endpoints
 
-### 12.1 Two entry points, one bundle
+### 12.1 Two pages, one bundle, one BotFather Mini App
 
-| Mini App | Route | Entry | Primary endpoints |
+| Page | Route | Entry | Primary endpoints |
 | --- | --- | --- | --- |
-| **Join Giveaway Page** | `/?gw=<id>` | bot conditions screen `Join` button (`web_app` URL with query `gw=<id>`) | `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus`, `claimDailyToken` |
-| **Active Giveaways Page** | `/browse` | Main Menu `Active giveaways` (web_app button) + menu button | `listActiveGiveaways`, `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus` |
+| **Join Giveaway** | `/?gw=<id>` | bot conditions screen `Join` button (`web_app` URL with query `gw=<id>`) | `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus`, `claimDailyToken` |
+| **Active Giveaways** | `/browse` | Main Menu `Active giveaways` (`web_app` button) + menu button | `listActiveGiveaways`, `getGiveaway`, `verifyTask`, `joinGiveaway`, `getMyStatus` |
+| **Game Arena** (Phase 2 reserved) | `/arena`, later `/game/:id` | Main Menu `Create a game` (coming soon in Phase 1) | future `gameJoin` etc. — **do not implement in Phase 1** |
 
-The Join page reads `giveawayId` from the URL query `gw`. `start_param` is used only when the Mini App was opened by a `?startapp=gw_<id>` direct link. `chat_instance` is not used (direct-link only). Both routes share components (condition list, task checklist, join button, token panel) — the Active page embeds the **same inline detail view** as the Join page (feature file: tapping a card must NOT open another web app; detail+tasks+join render inline with a back action).
+Frontend layout (binding):
+
+```
+miniapp/src/
+  app/                 # router, Telegram.WebApp, theme, i18n loader
+  pages/join/          # Join visual shell (own CSS)
+  pages/browse/        # Active visual shell (own CSS)
+  pages/arena/         # Phase 2 reserved — Coming-soon stub only in Phase 1
+  shared/              # condition list, task checklist, join, tokens
+```
+
+Join and Browse **must not** share a page stylesheet. They **must** share `shared/` and `app/`. Giveaway pages never import `pages/arena`. Arena may import `app/` and `shared/` only where the UX is identical (i18n, theme).
+
+The Join page reads `giveawayId` from the URL query `gw`. `start_param` is used only when the Mini App was opened by a `?startapp=gw_<id>` direct link. `chat_instance` is not used (direct-link only). Active embeds the **same shared detail view** as Join (feature file: tapping a card must NOT open another Mini App; detail+tasks+join render inline with a back action).
 
 ### 12.2 Join flow in the Mini App
 
@@ -834,7 +849,7 @@ Endpoints throw `EndpointError(description, { code })` for user-facing failures 
 
 ### 12.4 Frontend performance budget (100k MAU)
 
-- Bundle ≤ 150 KB gzipped; no chart libs, no moment (hand-rolled FA/EN/RU date formatting via `Intl`); lazy-load route chunks.
+- Bundle ≤ 150 KB gzipped for Phase-1 routes (Join + Browse + shared); no chart libs, no moment (hand-rolled FA/EN/RU date formatting via `Intl`); lazy-load route chunks. Phase-2 game chunks must be dynamic imports so they are not in the Phase-1 gzip budget.
 - `spa: true` (client-side router survives reload); `immutable: ["/assets/*"]` for content-hashed assets (per Serverless hosting docs).
 - Every screen ≤ 2 endpoint calls on open; checklist updates re-render one row, not the page.
 - RTL: `document.dir = 'rtl'` when lang is `fa`; all layouts flex/grid-based; logical CSS properties (`margin-inline-start`) so LTR↔RTL is a one-line switch.
@@ -967,6 +982,7 @@ The testing doc's job (its §7.1 Idempotency & race battery) is to fire every on
 3. **Menu reservation:** `Create a game` main-menu button renders "Coming soon" (disabled state) and routes to `game:enter` callback that answers with the Phase-2 notice — the route exists from day one; the domain behind it does not.
 4. **Data isolation:** Phase-2 tables (game sessions, players, wagers) will follow the same laws (no FKs, guarded updates, append-only ledger for money movement) and get their own `lib/domains/games/schema-extension`-style PR — the giveaway tables above are not touched.
 5. **Fairness precedent:** the commit-then-reveal RNG module (`lib/security/draw.js`) is domain-neutral (seed → shuffle with cursor) and is the mandated randomness source for Phase-2 games (Poker, Russian Roulette) — same audit story, same testing battery.
+6. **One Mini App:** Phase-2 game UI is additional routes in the existing Mini App (`miniapp/src/pages/arena`, later `pages/game`). Do not add a second BotFather Mini App or a second `static` origin. Giveaway page CSS stays out of the games tree.
 
 ---
 
@@ -1000,6 +1016,7 @@ These are product decisions the feature file marks TBD; engineering has taken a 
 | D12 | Daily-token "day" semantics (feature file §4.1 TOKENS: "daily return visit grants a token") | **User-local calendar day** (not a rolling 24 h): claim key `daily:<gid>:<uid>:<YYYY-MM-DD local>` where the local date is computed from the user's `tzOffsetMin`; TTL 48 h (covers the longest timezone skew). Rationale: "daily" reads as a calendar day to users (a rolling window silently denies a user who claims at 23:00 and returns 23:30 the next day). A user can earn at most one token per giveaway per their own calendar day. | Low |
 | D13 | "One device, one entry" semantics (feature file §4.1 C / §4.2.1) | Structural guarantee: one Telegram account = one entry (`uq_participant` unique). The conditions-screen line is informational copy (always ✅); the platform/tgw_version fingerprint is advisory-only abuse signal for admin review (§8.10) — it NEVER auto-rejects (platform+version is shared by millions of devices; false-positive rate is far too high). | Low |
 | D14 | News / Support URLs (feature file §4.6) | Placeholders in `config.js` until the real channel/group links are supplied; F-14 asserts against config, not literals | Low |
+| D15 | Phase-2 game Mini App surface (feature §4.2 / §5.1) | Same Mini App; routes `/arena` and later `/game/:id`; Phase 1 = empty `pages/arena` + Coming-soon stub; no second Mini App | By design: zero refactor |
 
 **Assumption disclosures (for the record):** traffic model numbers in §14.1 are estimates (labeled); `getUserChatBoosts` requires bot-admin in the boosted channel (checked at intake, L10); paid broadcasts are not assumed (free 30 msg/s cap planned); "3-month fallback" implemented as 90 days.
 

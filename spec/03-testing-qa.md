@@ -1,6 +1,6 @@
 # 03 — Testing & QA Specification
 
-> **Project:** High-scale Telegram Giveaway Bot + 2 Mini Apps (Phase 1)
+> **Project:** High-scale Telegram Giveaway Bot + 1 Mini App (two pages in Phase 1)
 > **Companion document:** `spec/02-technical-spec (1).md` (the §-references below point there)
 > **Product source of truth:** `spec/01-features.md`
 > **Governing platform rules:** [Telegram Serverless guide](https://core.telegram.org/bots/serverless) (runtime laws L1–L18, spec §4), [Bot API 10.5](https://core.telegram.org/bots/api), [Bot FAQ](https://core.telegram.org/bots/faq) (flood limits), [TG-13 blog](https://telegram.org/blog/welcome-messages-buttons-TG-13) (Rich Messages)
@@ -19,7 +19,7 @@
 6. [Feature test suites (per feature file requirement)](#6-feature-test-suites-per-feature-file-requirement)
 7. [The critical batteries](#7-the-critical-batteries)
 8. [Load & scale testing (100k MAU proof)](#8-load--scale-testing-100k-mau-proof)
-9. [Mini App testing (2 Web Apps)](#9-mini-app-testing-2-web-apps)
+9. [Mini App testing (one Web App, two pages)](#9-mini-app-testing-one-web-app-two-pages)
 10. [i18n / RTL testing (FA/EN/RU)](#10-i18n--rtl-testing-faenru)
 11. [Security testing](#11-security-testing)
 12. [Observability verification & chaos drills](#12-observability-verification--chaos-drills)
@@ -297,12 +297,13 @@ Goal: demonstrate the design numbers in spec §14 under real platform execution,
 
 ---
 
-## 9. Mini App testing (2 Web Apps)
+## 9. Mini App testing (one Web App, two pages)
 
 ### 9.1 Static/hosting checks (per Serverless Mini App docs)
 
-- `npx tgcloud push` output URL serves the build (`https://app<app_id>.tgcloud.ai/`); `/browse` route resolves via `spa: true` on hard reload; content-hashed assets serve with the immutable pattern; **no** `X-Frame-Options`/restrictive frame-ancestors (iframe requirement); nothing of ours under `/api/` (assert build output has no `api/` dir — CI file check).
-- Bundle budget: `gzip -c dist/assets/*.js | wc -c` CI gate ≤ 150 KB (spec §12.4).
+- `npx tgcloud push` output URL serves the build (`https://app<app_id>.tgcloud.ai/`); `/browse` (and reserved `/arena`) resolve via `spa: true` on hard reload; content-hashed assets serve with the immutable pattern; **no** `X-Frame-Options`/restrictive frame-ancestors (iframe requirement); nothing of ours under `/api/` (assert build output has no `api/` dir — CI file check).
+- Bundle budget: `gzip -c dist/assets/*.js | wc -c` CI gate ≤ 150 KB for Phase-1 chunks (spec §12.4). Arena/game chunks must be code-split out of that budget.
+- **One Mini App:** Join `/?gw=` and Active `/browse` share the same origin. A second BotFather Mini App or a second `static` root is a fail.
 
 ### 9.2 Functional suite (Playwright against the served staging Mini App, with mocked `Telegram.WebApp` init data injection for the iframe environment)
 
@@ -312,7 +313,7 @@ Goal: demonstrate the design numbers in spec §14 under real platform execution,
 | W-02 | Checklist gating | `Join` disabled until every required task `done` (captcha + subs + boosts when configured); each Verify round-trips `Serverless.call` and updates one row |
 | W-03 | Join + after-join panel | balance, invite link (`ref_<code>`), daily-claim button when `dailyTokenOn`; claim once per day |
 | W-04 | Edge states | already-joined / finished / cancelled / not-eligible-with-reason screens per feature file §4.2.1 edge list |
-| W-05 | Active page | cards list (D2 order, D3 badges); tap card → inline detail (URL path unchanged — no new web app); back returns to list with scroll position |
+| W-05 | Active page | cards list (D2 order, D3 badges); tap card → inline detail on `/browse` (same Mini App origin — no new Mini App); back returns to list with scroll position |
 | W-06 | Serverless errors | endpoint `EndpointError` codes map to friendly localized toasts (NOT_ELIGIBLE etc.); platform `UNAUTHORIZED` (invalid init data) surfaces graceful re-open prompt |
 | W-07 | Theme & viewport | light/dark via injected `themeParams` — CSS variables re-bind; 360/768/1280 px viewports: no horizontal scroll (RTL included); iOS safe-area respected |
 | W-08 | Language sync | `setLanguage` endpoint flips both surfaces; FA renders `dir=rtl` with logical-property layout mirroring; RU/EN ltr |
@@ -320,7 +321,7 @@ Goal: demonstrate the design numbers in spec §14 under real platform execution,
 
 ### 9.3 Cross-client pass
 
-At least: Telegram Desktop (TDLib-based), Android, iOS, Web K — open both Mini Apps on each once per RC; record screenshots for the launch checklist. Older clients that can't render Mini Apps at all are out of scope (feature file gives no requirement); the platform's update prompt handles them.
+At least: Telegram Desktop (TDLib-based), Android, iOS, Web K — open **both pages of the one Mini App** (`/?gw=` Join and `/browse` Active) on each once per RC; record screenshots for the launch checklist. Older clients that can't render Mini Apps at all are out of scope (feature file gives no requirement); the platform's update prompt handles them.
 
 ---
 
@@ -436,7 +437,7 @@ No production push happens unless every gate below is green on the release candi
 - [ ] News channel & support group links live and correct in `config.js`
 - [ ] Monitor task (§12.4) deployed and its first daily report received in support group
 - [ ] Runbook (spec §17) linked in team wiki; on-call knows the 4 chaos drills relevant to this diff
-- [ ] BotFather prod settings verified: Serverless on, commands localized ×3, menu button → Active Giveaways Mini App, Mini App URLs from latest push output, Premium owner account checked (custom emoji render)
+- [ ] BotFather prod settings verified: Serverless on, commands localized ×3, **one** Mini App, menu button → `/browse` on that origin, Join buttons use `/?gw=<id>` on the same origin, Premium owner account checked (custom emoji render)
 
 **R4 — Launch-day shadow pass**
 - [ ] First 100 real users: watch err: counters, 429 trend, join success rate (support channel feedback)
@@ -472,7 +473,7 @@ Every runtime law (spec §4), critical invariant, and feature-file requirement m
 | Draw commit-then-reveal fairness (spec §9) | §7.2 battery, K-03, K-05, K-06, F-07/F-08 |
 | Broadcast pacing (spec §10) | §7.3, S-05, K-07, K-08 |
 | Admin roles & audit (spec §11) | §7.4, F-15, F-16, SEC-09 |
-| Mini App single-bundle two routes (spec §12) | W-01..W-09, E-01..E-10 |
+| Mini App one bundle, two Phase-1 pages (spec §12) | W-01..W-09, E-01..E-10 |
 | i18n + RTL (spec §13) | §10 suite, F-13, W-08 |
 | Phase-2 isolation (spec §18) | import-lint CI, F-01 coming-soon, wallet stubs unit |
 | Capacity model (spec §14) | S-01..S-08 thresholds |

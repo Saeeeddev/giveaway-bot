@@ -1,8 +1,9 @@
 # Giveaway Bot — Short implementation plan
 
-> **End result is unchanged:** Phase 1 bot + 2 Mini Apps as defined in
-> `spec/01-features.md`, obeying laws L1–L18 in `spec/02-technical-spec (1).md`,
-> proven by the test IDs in `spec/03-testing-qa.md`.
+> **End result is unchanged:** Phase 1 bot + **one Mini App** (Join + Active
+> pages; games later in the same app) as defined in `spec/01-features.md`,
+> obeying laws L1–L18 in `spec/02-technical-spec (1).md`, proven by the test
+> IDs in `spec/03-testing-qa.md`.
 > **This file is the plan agents execute.** The old 50+ micro-task prompts live
 > in `spec/implementation-plan-full.md` (reference only — do not read unless a
 > session is blocked).
@@ -58,9 +59,15 @@ Tomorrow = aim for **S1–S8** on staging. S9–S11 are extra days.
 
 ## Already done (do not redo)
 
-Sessions 0.1–1.6: scaffold, tests harness, `config.js`, `schema.js` (including
-`resultsInChannel`), parse/tz/truncate, render+send, i18n 394 keys, FSM,
-`draw.js` + guards. See `PROGRESS.md`.
+- 0.1–1.6: scaffold, tests harness, `config.js`, `schema.js` (including
+  `resultsInChannel`), parse/tz/truncate, render+send, i18n, FSM, `draw.js` +
+  guards.
+- **S1–S7:** domain, bot surfaces, wizard/publish, owner mgmt, join endpoints +
+  conditions screen, draw/results, broadcast + admin. See `PROGRESS.md`.
+
+S1–S7 already open Join and Browse on **one origin**
+(`miniAppJoinUrl` / `miniAppBrowseUrl`). Do not invent a second Mini App.
+Leftover wording/layout for that rule is in **S8** (do not rewind S1–S7).
 
 ---
 
@@ -69,8 +76,9 @@ Sessions 0.1–1.6: scaffold, tests harness, `config.js`, `schema.js` (including
 - Screens: pure `{ blocks, replyMarkup, meta }`; register in the catalog.
 - Strings: `t(lang, key, params)` in all of en/fa/ru; parity must stay green.
 - Side effects: unique constraint, guarded `UPDATE`, or `kv.add` / `incr`.
-- Join Mini App URL: `https://app<id>.tgcloud.ai/?gw=<id>` (not `start_param`
-  on `web_app` buttons).
+- **One Mini App:** Join `https://app<id>.tgcloud.ai/?gw=<id>` and Active
+  `…/browse` are pages of the same origin (not `start_param` on `web_app`
+  buttons). Phase 2 games = more routes (`/arena`), never a second Mini App.
 - Broadcast lock: `kv.add` **only** at cursor 0; later chunks `kv.set`.
 - Timezone: user local minus UTC; UTC 11:00 + `14:30` → `+210`.
 - Channel post `Join` is a bot deep-link `?start=gw_<id>`, not a Mini App.
@@ -201,15 +209,37 @@ append-only audit. Daily health sweep 03:00 UTC.
 
 ---
 
-## S8 — Two Mini Apps (ship)
+## S8 — One Mini App, two pages (ship)
 
-**Read:** F §4.2; S §2.2, §12.1–§12.4, §20 D2/D3.
+**Read:** F §4.2; S §2.2, §12.1–§12.4, §18 item 6, §20 D2/D3/D15.
 
-**Build:** Vite React `miniapp/`; `/` Join from `?gw=<id>` (fallback
-`start_param` only for `?startapp=`); `/browse` inline detail (no second
-Web App); `listActiveGiveaways`, `setLanguage`; RTL/theme; bundle ≤150KB gz;
-fix `tgcloud.jsonc` `static.source` vs `miniapp/dist/` (standing 8.1 flag);
-`setChatMenuButton` via `lib/botSetup.js`.
+**S1–S7 leftovers (do here, do not reopen S1–S7):**
+- Comments/docs that still say “two Mini Apps” / “Active Giveaways Mini App
+  URL” in `config.js` (`miniAppBrowseUrl` / `miniAppJoinUrl`) and screen
+  comments: rename to **pages of one Mini App**.
+- Conditions `Join` uses `web_app:` while Main Menu Active uses `webApp:` —
+  make both match whatever `lib/render/buttons.js` actually emits (one
+  Mini App origin either way).
+- BotFather / `lib/botSetup.js`: **one** Mini App; menu button → `/browse`;
+  never register a second Mini App.
+
+**Build:**
+- Vite React `miniapp/` as **one SPA**:
+  - `src/app/` — router, Telegram.WebApp, theme, i18n
+  - `src/pages/join/` — Join visual shell (**own CSS**)
+  - `src/pages/browse/` — Active visual shell (**own CSS**; inline detail,
+    no second Mini App)
+  - `src/pages/arena/` — Phase 2 reserved Coming-soon stub (empty game UI)
+  - `src/shared/` — condition list, tasks, join, tokens
+- Routes: `/` Join from `?gw=<id>` (`start_param` only for `?startapp=`);
+  `/browse`; `/arena` stub.
+- Endpoints still missing: `listActiveGiveaways`, `setLanguage`.
+- RTL/theme; Phase-1 bundle ≤150KB gz (arena chunk lazy, not in budget);
+  fix `tgcloud.jsonc` `static.source` vs `miniapp/dist/` (standing 8.1 flag).
+
+If this session is too large, split **S8a** (scaffold + leftover URL/comment
+fix + botSetup + arena stub) then **S8b** (Join + Browse pages + remaining
+endpoints). Same gates. Do not invent a second Mini App.
 
 **Gates:** W-01..W-09; E-08/E-09; `npm run deploy` path works on staging.
 
@@ -230,7 +260,8 @@ M-01..M-08; chaos D-01..D-07. No new features.
 
 **Read:** Q §6–§9, §15.
 
-Seed matrix, F-01..F-18, batteries, S-01..S-08 load, Mini App final.
+Seed matrix, F-01..F-18, batteries, S-01..S-08 load, Mini App pages final
+(one origin; Join + Browse).
 `scripts/capacity-model.mjs` for §14.1. Do **not** invent Telegram latencies.
 
 ---

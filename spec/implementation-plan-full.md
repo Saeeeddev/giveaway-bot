@@ -4,7 +4,7 @@
 > (sessions S1–S11). Use this archive only when a short session is blocked and you
 > need the original task X.Y prompt or Appendix D row.
 >
-> **What this was:** a complete set of copy-paste AI prompts that build the Telegram Giveaway Bot + 2 Mini Apps exactly as specified in `spec/01-features.md` (product), `spec/02-technical-spec (1).md` (engineering) and `spec/03-testing-qa.md` (QA).
+> **What this was:** a complete set of copy-paste AI prompts that build the Telegram Giveaway Bot + one Mini App (two pages) exactly as specified in `spec/01-features.md` (product), `spec/02-technical-spec (1).md` (engineering) and `spec/03-testing-qa.md` (QA). Product rule: **one Mini App**, not two (supersedes any “two Mini Apps” wording remaining in the archived prompts below).
 > **Design goal:** you can run the tasks in order, restart after any interruption, switch AI models between tasks, or re-run any single task (e.g. "do task 1.3") — and the codebase never gets corrupted or redone from scratch.
 > **Source of truth hierarchy:** `spec/01-features.md` (WHAT) → `spec/02-technical-spec (1).md` (HOW — laws L1–L18 are binding) → `spec/03-testing-qa.md` (DONE — test IDs are the acceptance bar). This plan never overrides them; it only sequences them.
 
@@ -102,7 +102,7 @@ If a session dies mid-task, the next session runs the same task number and compl
 
 ```
 You are executing ONE numbered task of a larger, fully specified project: a high-scale
-Telegram Giveaway Bot with two Mini Apps, running 100% on Telegram Serverless (tgcloud).
+Telegram Giveaway Bot with one Mini App (Join + Active pages), running 100% on Telegram Serverless (tgcloud).
 
 READ-FIRST LAW (the #1 rule — breaking it = failed run, even if the code works):
 You do NOT know this project from your training data, from the conversation so
@@ -2272,7 +2272,7 @@ Steps:
    record fallback behaviors (TG-13 placeholder/update-prompt on older
    clients is EXPECTED — record, don't "fix").
 4. Screenshot set for the R3 checklist: menu, hub, wizard steps, review,
-   manage card, conditions, results, both Mini Apps — per client family.
+   manage card, conditions, results, both Mini App pages — per client family.
 
 Gates: F-01..F-18 green (EN + the 4 FA/RU variants); device matrix recorded;
 commit.
@@ -2339,7 +2339,7 @@ Goal: the complete Mini App pass on the staging deployment:
    assets, no frame-blocking headers, no /api/ files).
 2. W-01..W-09 full Playwright suite green (built across 8.2–8.4; close gaps).
 3. Bundle gate: ≤150 KB gzipped (record the actual number).
-4. Cross-client (§9.3): both Mini Apps on Desktop/Android/iOS/Web K; record
+4. Cross-client (§9.3): both Mini App pages on Desktop/Android/iOS/Web K; record
    screenshots; older clients that can't render Mini Apps at all are out of
    scope (platform update prompt handles them).
 

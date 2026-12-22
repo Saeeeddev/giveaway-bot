@@ -22,6 +22,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S5 | done — join bot conditions + Mini App endpoints; staging push blocked (no CLI token) | 2026-12-22 | Conditions screen; Join `/?gw=`; check-again memo; getGiveaway/verifyTask/joinGiveaway/getMyStatus/claimDailyToken; 372 tests; see details below. |
 | S6 | done — draw + results; staging push blocked (no CLI token) | 2026-12-22 | drawGiveaway claim/commit-then-reveal; verifyWinners 25/run + same-seed redraw; resultsInChannel publish + paced DMs; 390 tests; see details below. |
 | S7 | done — broadcast + admin; staging push blocked (no CLI token) | 2026-12-22 | broadcastChunk 25/run start-only lock; admin 6 screens + roles + append-only audit; health sweep 03:00 UTC; 401 tests; see details below. |
+| one-mini-app spec | done — Features/technical/QA/plan: one Mini App, two pages; games later in same app | 2026-12-22 | Specs + S8 leftovers only; S1–S7 code already one origin. See details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1446,3 +1447,17 @@ K-07 100 users chained + 403 blocked; K-08 429 same cursor no dupes; F-15 compos
 
 **Flagged (for S8):** Mini App Join/browse ship; `static.source` vs `miniapp/dist`.
 **Flagged (standing):** `static.source: dist`; staging migrate.
+
+## One Mini App spec (2026-12-22)
+
+**Status:** done — markdown contract only. Next coding session is **S8**.
+
+**DECISION:** Features previously said two separate Mini Apps. Product is **one Mini App** (one origin, one Vite app, two Phase-1 pages with separate CSS). Phase 2 games are more routes (`/arena`, `/game/:id`) in the same app, not a second Mini App. Affected: F §1/§4.2/§5.1, S §2.2/§12/§18/D15, Q §9, implementation S8.
+
+**S1–S7 code audit:** Join `miniAppJoinUrl` and Browse `miniAppBrowseUrl` already share `https://app<id>.tgcloud.ai`. No second Mini App to unwind. Leftovers deferred to S8:
+- comment wording (“Active Giveaways Mini App URL”)
+- `web_app` vs `webApp` on Join vs Active buttons
+- `botSetup.js` + BotFather: one Mini App, menu → `/browse`
+- folder layout `pages/join`, `pages/browse`, reserved `pages/arena`, `shared/`
+
+**Files changed:** `spec/01-features.md`, `spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`, `spec/implementation-plan-full.md` (archive header), `spec/old-bot-cleanup-guide.md`, `AGENTS.md`, this ledger.
