@@ -17,6 +17,7 @@ Every task must append its status here. Never edit or delete past entries.
 | plan-shorten | done — agents execute S1–S11; full micro-plan archived | 2026-12-22 | `spec/implementation-plan.md` is the short session plan (same Phase 1 end result). Old prompts moved to `spec/implementation-plan-full.md`. AGENTS.md no longer requires reading all specs every run. |
 | S1 | done — remaining pure domain (users, channels, wallet, validate/entry) | 2026-12-22 | Injected-adapter modules + QA §3 wallet/validate/entry unit suites; 323 tests; see details below. |
 | S2 | done — core bot surfaces (handlers, screens, callbacks); staging push blocked (no CLI token) | 2026-12-22 | Main Menu + hub/profile/stars/stats/referrals/commands/language; /start ref_/gw_; /q staging harness; H-01/H-03 unit; 345 tests; see details below. |
+| S3 | done — create wizard + publish + sweeps; staging push blocked (no CLI token) | 2026-12-22 | FSM steps 1–7 + tz/filters/review/launch; publishGiveaway claim; thin sweeps + schedules; 355 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1293,3 +1294,36 @@ coming-soon.
 **Flagged (standing):** 8.1 `static.source: "dist"` blocks push until
 Mini App build or config change; staging migrate for `resultsInChannel`;
 broadcast start-only lock.
+
+## Session S3 — Create wizard + publish + sweeps (2026-12-22)
+
+**Status:** done locally. Spec refs read: F §4.1 A (incl. 7c); S §8.2, §6.3,
+§9.4. Staging push still blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/lib/giveaways/{wizardSteps,wizardDispatch,post,publish,sweeps,participantCount}.js`
+- `tgcloud/lib/render/screens/wizard.js` — step/review/confirm/posted/manage screens + catalog fixtures
+- `tgcloud/tasks/{publishGiveaway,sweepDueGiveaways,sweepStaleWizards,orphanSweep,updateParticipantCount}.js`
+- `tgcloud/tasks/drawGiveaway.js` — stub so §9.4 enqueue has a module (real draw is S6)
+- `tests/unit/giveaways/wizard-s3.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/bot/{pipeline,platform,loadScreens}.js` — `gw:create` starts the wizard; `gw:launch` / `wiz:*`; FSM/draft/giveaway adapters
+- `tgcloud.jsonc` — `sweep-due` `* * * * *`, `sweep-wizards` hourly, `orphan-sweep` 03:00 UTC
+- `tests/l2/definitions.mjs` — H-04/05/08/09/10 (live `tgr` still needs a token)
+
+**Gates:** `npm run test-unit` → **355 pass, 0 fail**; i18n 394; import-lint green.
+H-04/05/08/09/10, K-01/02/09/09b/10/12, F-02 core covered in unit.
+
+**DECISION:** Inside-box max 3 buttons/row (spec §7.1) so winners `1/3/5` + `10`
+and count `100/500/1000` + `5000` wrap; feature file listed four on one row.
+**DECISION:** `drawGiveaway.js` is a `NOT_IMPLEMENTED` stub so the due sweep
+can enqueue the name; S6 replaces it.
+
+**Blocked: staging push / live H-04.** No `TGCLOUD_TOKEN`. No migrate.
+
+**Flagged (for S4):** My Giveaways list still coming-soon; manage card exists
+for post-launch only.
+**Flagged (for S5):** `/start gw_<id>` still opens the hub.
+**Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
+**Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.

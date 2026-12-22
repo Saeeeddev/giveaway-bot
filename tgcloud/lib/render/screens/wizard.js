@@ -1,0 +1,586 @@
+// Create-giveaway wizard screens (session S3; feature §4.1 A; spec §8.2).
+
+import { t } from '../../i18n/t.js';
+import { headingBlock } from '../banner.js';
+import { details } from '../details.js';
+import { insideButtonRow, insideRows, outsideButtonRow, outsideRows, pack } from '../buttons.js';
+import { keyValueTable } from '../table.js';
+import { SCREEN_LANGS, registerScreen } from './catalog.js';
+import { paragraph, quote, screenInput, screenSpec } from './_blocks.js';
+import { postBlocks } from '../../giveaways/post.js';
+
+function errLine(lang, errorKey) {
+  return errorKey ? [paragraph(t(lang, errorKey))] : [];
+}
+
+function backMenu(lang, extra = []) {
+  return outsideRows([[{ label: t(lang, 'common.back'), callback: pack('wiz', 'back') }], ...extra]);
+}
+
+function channelLabel(ch) {
+  if (!ch) return '';
+  if (ch.username) return `@${ch.username}`;
+  return ch.title || String(ch.tgChatId ?? ch.id ?? '');
+}
+
+const FIXTURE_CHANNEL = { id: 1, tgChatId: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' };
+
+function fixtureUser(lang) {
+  return { lang, tgId: 1, tzOffsetMin: 210 };
+}
+
+function baseData(over = {}) {
+  return {
+    channel: FIXTURE_CHANNEL,
+    requiredChannels: [FIXTURE_CHANNEL],
+    post: {
+      type: 'photo',
+      file_id: 'AgAD-file',
+      file_unique_id: 'uniq',
+      text: 'Win a prize',
+      entities: [{ type: 'bold', offset: 0, length: 3 }],
+    },
+    winnerCount: 10,
+    startMode: 'now',
+    scheduledAt: null,
+    joinBtnText: 'Claim',
+    joinBtnStyle: 'green',
+    joinPhase: 'text',
+    resultsPhase: 'mode',
+    endCondition: 'by_time',
+    endAt: 1_800_086_400,
+    resultsInChannel: 'separate_post',
+    captchaOn: true,
+    dailyTokenOn: true,
+    friendsOnlyOn: false,
+    premiumOnly: false,
+    giveawayId: 1024,
+    botUsername: 'staging_giveaway_bot',
+    connected: [FIXTURE_CHANNEL],
+    ...over,
+  };
+}
+
+export function renderWizStep1(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const connected = Array.isArray(data.connected) ? data.connected : [];
+  const bot = data.botUsername || 'bot';
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step1.title')),
+    paragraph(t(lang, 'wiz.step1.prompt')),
+  ];
+  if (connected.length) {
+    blocks.push(paragraph(t(lang, 'wiz.step1.prevChannels')));
+    for (const ch of connected) {
+      blocks.push(
+        insideButtonRow([
+          { label: channelLabel(ch), callback: pack('wiz', 'pick', ch.id || ch.tgChatId) },
+        ]),
+      );
+    }
+  }
+  blocks.push(
+    insideButtonRow([
+      { label: t(lang, 'wiz.step1.cancel'), callback: pack('wiz', 'cancel'), color: 'red' },
+    ]),
+  );
+  const replyMarkup = outsideRows([
+    [{ label: t(lang, 'wiz.step1.addChannel'), url: `https://t.me/${bot}?start=addchannel` }],
+    [{ label: t(lang, 'wiz.step1.addChat'), url: `https://t.me/${bot}?startgroup` }],
+  ]);
+  return screenSpec('wizStep1', lang, blocks, replyMarkup);
+}
+
+export function renderWizStep2(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const list = Array.isArray(data.requiredChannels) ? data.requiredChannels : [];
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step2.title')),
+    paragraph(t(lang, 'wiz.step2.prompt')),
+  ];
+  for (const ch of list) {
+    blocks.push(
+      insideButtonRow([
+        {
+          label: t(lang, 'wiz.step2.remove', { name: channelLabel(ch) }),
+          callback: pack('wiz', 'remove', ch.id || ch.tgChatId),
+          color: 'red',
+        },
+      ]),
+    );
+  }
+  blocks.push(
+    insideButtonRow([
+      { label: t(lang, 'wiz.step2.next'), callback: pack('wiz', 'next'), color: 'green' },
+    ]),
+  );
+  blocks.push(
+    insideButtonRow([{ label: t(lang, 'wiz.step2.noRequired'), callback: pack('wiz', 'none') }]),
+  );
+  return screenSpec('wizStep2', lang, blocks, backMenu(lang));
+}
+
+export function renderWizStep3(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step3.title')),
+    paragraph(t(lang, 'wiz.step3.prompt')),
+  ];
+  return screenSpec('wizStep3', lang, blocks, backMenu(lang));
+}
+
+export function renderWizStep4(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step4.title')),
+    paragraph(t(lang, 'wiz.step4.prompt')),
+    insideRows([
+      [
+        { label: '1', callback: pack('wiz', 'winners', 1) },
+        { label: '3', callback: pack('wiz', 'winners', 3) },
+        { label: '5', callback: pack('wiz', 'winners', 5) },
+      ],
+    ]),
+    insideButtonRow([
+      { label: '10', callback: pack('wiz', 'winners', 10) },
+    ]),
+    insideRows([
+      [
+        { label: '20', callback: pack('wiz', 'winners', 20) },
+        { label: '30', callback: pack('wiz', 'winners', 30) },
+        { label: '50', callback: pack('wiz', 'winners', 50) },
+      ],
+    ]),
+  ];
+  return screenSpec('wizStep4', lang, blocks, backMenu(lang));
+}
+
+export function renderWizStep5(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step5.title')),
+    paragraph(data.awaitingSchedule ? t(lang, 'wiz.step5.timezoneNeeded') : t(lang, 'wiz.step5.prompt')),
+    insideButtonRow([
+      { label: t(lang, 'wiz.step5.rightAway'), callback: pack('wiz', 'start', 'now'), color: 'green' },
+    ]),
+    insideButtonRow([
+      { label: t(lang, 'wiz.step5.schedule'), callback: pack('wiz', 'start', 'sched'), color: 'blue' },
+    ]),
+  ];
+  return screenSpec('wizStep5', lang, blocks, backMenu(lang));
+}
+
+export function renderWizStep6(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const color = data.joinPhase === 'color';
+  if (color) {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      headingBlock(t(lang, 'wiz.step6b.title')),
+      paragraph(t(lang, 'wiz.step6b.prompt')),
+      insideRows([
+        [
+          { label: t(lang, 'wiz.step6.colorGreen'), callback: pack('wiz', 'color', 'green'), color: 'green' },
+          { label: t(lang, 'wiz.step6.colorBlue'), callback: pack('wiz', 'color', 'blue'), color: 'blue' },
+        ],
+      ]),
+      insideRows([
+        [
+          { label: t(lang, 'wiz.step6.colorRed'), callback: pack('wiz', 'color', 'red'), color: 'red' },
+          { label: t(lang, 'wiz.step6.colorDefault'), callback: pack('wiz', 'color', 'default') },
+        ],
+      ]),
+    ];
+    return screenSpec('wizStep6', lang, blocks, backMenu(lang), { joinPhase: 'color' });
+  }
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step6a.title')),
+    paragraph(t(lang, 'wiz.step6a.prompt')),
+    insideRows([
+      [
+        { label: t(lang, 'wiz.step6.presetJoin'), callback: pack('wiz', 'join', 'Join') },
+        { label: t(lang, 'wiz.step6.presetClaim'), callback: pack('wiz', 'join', 'Claim') },
+      ],
+    ]),
+    insideRows([
+      [
+        { label: t(lang, 'wiz.step6.presetGimme'), callback: pack('wiz', 'join', 'Gimme') },
+        { label: t(lang, 'wiz.step6.presetGetIt'), callback: pack('wiz', 'join', 'Get_it') },
+      ],
+    ]),
+    insideRows([
+      [
+        { label: t(lang, 'wiz.step6.presetClaimGift'), callback: pack('wiz', 'join', 'gift') },
+        { label: t(lang, 'wiz.step6.presetTakePart'), callback: pack('wiz', 'join', 'part') },
+      ],
+    ]),
+    insideButtonRow([
+      { label: t(lang, 'wiz.step6.customText'), callback: pack('wiz', 'join', 'custom') },
+    ]),
+  ];
+  return screenSpec('wizStep6', lang, blocks, backMenu(lang), { joinPhase: 'text' });
+}
+
+export function renderWizStep7(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const phase = data.resultsPhase || 'mode';
+  if (phase === 'count') {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      headingBlock(t(lang, 'wiz.step7a.title')),
+      paragraph(t(lang, 'wiz.step7a.prompt')),
+      quote(t(lang, 'wiz.step7a.fallback')),
+      insideRows([
+        [
+          { label: '100', callback: pack('wiz', 'count', 100) },
+          { label: '500', callback: pack('wiz', 'count', 500) },
+          { label: '1000', callback: pack('wiz', 'count', 1000) },
+        ],
+      ]),
+      insideButtonRow([{ label: '5000', callback: pack('wiz', 'count', 5000) }]),
+    ];
+    return screenSpec('wizStep7', lang, blocks, backMenu(lang), { resultsPhase: phase });
+  }
+  if (phase === 'time') {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      headingBlock(t(lang, 'wiz.step7b.title')),
+      paragraph(t(lang, 'wiz.step7b.prompt')),
+      insideRows([
+        [
+          { label: t(lang, 'wiz.step7.preset1'), callback: pack('wiz', 'in', '1') },
+          { label: t(lang, 'wiz.step7.preset3'), callback: pack('wiz', 'in', '3') },
+          { label: t(lang, 'wiz.step7.preset7'), callback: pack('wiz', 'in', '7') },
+        ],
+      ]),
+    ];
+    return screenSpec('wizStep7', lang, blocks, backMenu(lang), { resultsPhase: phase });
+  }
+  if (phase === 'channel') {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      headingBlock(t(lang, 'wiz.step7c.title')),
+      paragraph(t(lang, 'wiz.step7c.prompt')),
+      insideRows([
+        [
+          {
+            label: t(lang, 'wiz.step7c.separatePost'),
+            callback: pack('wiz', 'ric', 'separate_post'),
+            color: 'green',
+          },
+          { label: t(lang, 'wiz.step7c.replyToPost'), callback: pack('wiz', 'ric', 'reply_to_post') },
+        ],
+      ]),
+      insideButtonRow([
+        { label: t(lang, 'wiz.step7c.editOriginal'), callback: pack('wiz', 'ric', 'edit_original') },
+      ]),
+    ];
+    return screenSpec('wizStep7', lang, blocks, backMenu(lang), { resultsPhase: phase });
+  }
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.step7.title')),
+    paragraph(t(lang, 'wiz.step7.prompt')),
+    insideButtonRow([
+      { label: t(lang, 'wiz.step7.byTime'), callback: pack('wiz', 'end', 'time'), color: 'blue' },
+    ]),
+    insideButtonRow([
+      { label: t(lang, 'wiz.step7.byCount'), callback: pack('wiz', 'end', 'count'), color: 'blue' },
+    ]),
+  ];
+  return screenSpec('wizStep7', lang, blocks, backMenu(lang), { resultsPhase: phase });
+}
+
+export function renderWizTimezone(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.tz.title')),
+    paragraph(t(lang, 'wiz.tz.prompt')),
+  ];
+  return screenSpec('wizTimezone', lang, blocks, backMenu(lang));
+}
+
+export function renderWizFilters(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const on = t(lang, 'review.on');
+  const off = t(lang, 'review.offLabel');
+  const blocks = [
+    headingBlock(t(lang, 'wiz.review.entryFilters')),
+    keyValueTable(
+      [
+        [t(lang, 'review.subscription'), on],
+        [t(lang, 'review.captcha'), data.captchaOn === false ? off : on],
+        [t(lang, 'conditions.premium'), data.premiumOnly ? on : off],
+      ],
+      { header: [t(lang, 'review.settings'), t(lang, 'review.value')] },
+    ),
+    insideButtonRow([
+      {
+        label: t(lang, 'review.captcha'),
+        callback: pack('wiz', 'filt', 'captcha'),
+        color: data.captchaOn === false ? 'red' : 'green',
+      },
+    ]),
+    insideButtonRow([
+      {
+        label: t(lang, 'conditions.premium'),
+        callback: pack('wiz', 'filt', 'premium'),
+        color: data.premiumOnly ? 'green' : 'red',
+      },
+    ]),
+  ];
+  return screenSpec('wizFilters', lang, blocks, backMenu(lang));
+}
+
+function ricLabel(lang, value) {
+  if (value === 'reply_to_post') return t(lang, 'review.replyToPost');
+  if (value === 'edit_original') return t(lang, 'review.editOriginal');
+  return t(lang, 'review.separatePost');
+}
+
+export function renderWizReview(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const id = data.giveawayId ?? 0;
+  const post = data.post || {};
+  const ch = channelLabel(data.channel);
+  const textLen = typeof post.text === 'string' ? post.text.length : 0;
+  const postSummary = t(lang, `review.characters.${textLen === 1 ? 'one' : 'other'}`, { n: textLen });
+  const media =
+    post.type && post.type !== 'text' ? t(lang, post.type === 'animation' ? 'review.gif' : `review.${post.type}`, {}) : t(lang, 'review.textOnly');
+  const mediaSafe = media.includes('{') ? t(lang, 'review.withMedia') : media;
+  const start =
+    data.startMode === 'sched' && data.scheduledAt
+      ? String(data.scheduledAt)
+      : t(lang, 'wiz.step5.rightAway');
+  const trigger =
+    data.endCondition === 'by_count'
+      ? `${t(lang, 'review.byCount')} ${data.targetCount ?? ''}`
+      : t(lang, 'review.byTime');
+  const offRows = [];
+  if (!data.premiumOnly) offRows.push([t(lang, 'conditions.premium'), t(lang, 'review.offLabel')]);
+  const offN = offRows.length;
+  const blocks = [
+    headingBlock(t(lang, 'wiz.review.title', { id })),
+    keyValueTable(
+      [
+        [t(lang, 'review.channel'), ch],
+        [t(lang, 'review.post'), postSummary],
+        [t(lang, 'review.picture'), mediaSafe],
+        [t(lang, 'review.button'), `${data.joinBtnText || ''} · ${data.joinBtnStyle || 'default'}`],
+      ],
+      { header: [t(lang, 'review.post'), t(lang, 'review.value')] },
+    ),
+    keyValueTable(
+      [
+        [t(lang, 'review.winners'), String(data.winnerCount ?? '')],
+        [t(lang, 'review.start'), start],
+        [t(lang, 'review.resultsTrigger'), trigger],
+        [t(lang, 'review.resultsInChannel'), ricLabel(lang, data.resultsInChannel)],
+      ],
+      { header: [t(lang, 'review.results'), t(lang, 'review.value')] },
+    ),
+    keyValueTable(
+      [
+        [t(lang, 'review.subscription'), t(lang, 'review.on')],
+        [t(lang, 'review.captcha'), data.captchaOn === false ? t(lang, 'review.offLabel') : t(lang, 'review.on')],
+      ],
+      { header: [t(lang, 'review.entryFilters'), t(lang, 'review.value')] },
+    ),
+    details(
+      t(lang, 'wiz.review.off', { n: offN }),
+      offN ? [keyValueTable(offRows)] : [paragraph(t(lang, 'review.offLabel'))],
+    ),
+    keyValueTable(
+      [
+        [
+          t(lang, 'review.perFriend'),
+          `${t(lang, 'review.tokenPerFriend')}, ${t(lang, 'review.tokenFriend5')}, ${t(lang, 'review.tokenFriend10')}`,
+        ],
+        [t(lang, 'review.dailyToken'), data.dailyTokenOn === false ? t(lang, 'review.offLabel') : t(lang, 'review.on')],
+        [t(lang, 'review.friendsOnly'), data.friendsOnlyOn ? t(lang, 'review.on') : t(lang, 'review.offLabel')],
+      ],
+      { header: [t(lang, 'review.tokens'), t(lang, 'review.value')] },
+    ),
+    insideButtonRow([{ label: t(lang, 'wiz.review.seePost'), callback: pack('wiz', 'preview') }]),
+    insideButtonRow([
+      {
+        label: t(lang, 'wiz.review.launch'),
+        callback: pack('gw', 'launch', id),
+        color: 'green',
+      },
+    ]),
+    insideRows([
+      [
+        { label: t(lang, 'wiz.review.postAndButton'), callback: pack('wiz', 'edit', 'post') },
+        { label: t(lang, 'wiz.review.entryFilters'), callback: pack('wiz', 'filters') },
+      ],
+    ]),
+    insideRows([
+      [
+        { label: t(lang, 'wiz.review.time'), callback: pack('wiz', 'edit', 'time') },
+        { label: t(lang, 'wiz.review.results'), callback: pack('wiz', 'edit', 'results') },
+      ],
+    ]),
+    insideButtonRow([
+      {
+        label: data.dailyTokenOn === false ? t(lang, 'wiz.review.dailyTokenOff') : t(lang, 'wiz.review.dailyTokenOn'),
+        callback: pack('wiz', 'toggle', 'daily'),
+        color: data.dailyTokenOn === false ? 'red' : 'green',
+      },
+    ]),
+    insideButtonRow([
+      {
+        label: data.friendsOnlyOn ? t(lang, 'wiz.review.friendsOnlyOn') : t(lang, 'wiz.review.friendsOnlyOff'),
+        callback: pack('wiz', 'toggle', 'friends'),
+        color: data.friendsOnlyOn ? 'green' : 'red',
+      },
+    ]),
+  ];
+  const replyMarkup = outsideRows([
+    [
+      { label: t(lang, 'wiz.review.deleteDraft'), callback: pack('wiz', 'delete'), color: 'red' },
+      { label: t(lang, 'common.menu'), callback: pack('menu', 'main') },
+    ],
+  ]);
+  return screenSpec('wizReview', lang, blocks, replyMarkup, { giveawayId: id });
+}
+
+export function renderWizLaunchConfirm(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const id = data.giveawayId ?? 0;
+  const ch = channelLabel(data.channel);
+  const scheduled = data.startMode === 'sched' && data.scheduledAt;
+  const text = scheduled
+    ? t(lang, 'launch.confirmScheduled', { id, channel: ch, time: String(data.scheduledAt) })
+    : t(lang, 'launch.confirm', { id, channel: ch });
+  const blocks = [
+    paragraph(text),
+    insideRows([
+      [
+        { label: t(lang, 'launch.yes'), callback: pack('wiz', 'confirmLaunch'), color: 'green' },
+        { label: t(lang, 'launch.no'), callback: pack('wiz', 'cancelLaunch') },
+      ],
+    ]),
+  ];
+  return screenSpec('wizLaunchConfirm', lang, blocks, null, { giveawayId: id, status: 'draft' });
+}
+
+export function renderWizPreview(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const blocks = [headingBlock(t(lang, 'wiz.review.previewText')), ...postBlocks(data.post || {})];
+  return screenSpec('wizPreview', lang, blocks, backMenu(lang));
+}
+
+export function renderWizPosted(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const id = data.giveawayId ?? 0;
+  const url = data.postUrl || `https://t.me/c/1/${data.publishedMessageId || 1}`;
+  const blocks = [paragraph(t(lang, 'launch.posted', { id, channel: channelLabel(data.channel) }))];
+  const replyMarkup = outsideButtonRow([{ label: t(lang, 'common.openPost'), url }]);
+  return screenSpec('wizPosted', lang, blocks, replyMarkup, { giveawayId: id });
+}
+
+export function renderManageCard(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const id = data.giveawayId ?? 0;
+  const status = data.status || 'running';
+  const statusKey =
+    status === 'scheduled'
+      ? 'manage.statusScheduled'
+      : status === 'draft'
+        ? 'manage.statusDraft'
+        : 'manage.statusRunning';
+  const blocks = [
+    headingBlock(t(lang, 'manage.title', { id })),
+    keyValueTable(
+      [
+        [t(lang, 'manage.status'), t(lang, statusKey)],
+        [t(lang, 'manage.channel'), channelLabel(data.channel)],
+        [
+          t(lang, 'manage.participants'),
+          t(lang, 'manage.participantsSummary', {
+            n: data.participantsCount ?? 0,
+            tokens: data.tokensCount ?? 0,
+          }),
+        ],
+        [t(lang, 'manage.winners'), String(data.winnerCount ?? '')],
+        [t(lang, 'manage.results'), data.endCondition === 'by_count' ? String(data.targetCount ?? '') : String(data.endAt ?? '')],
+      ],
+      { header: [t(lang, 'review.settings'), t(lang, 'review.value')] },
+    ),
+  ];
+  const url = data.postUrl || 'https://t.me/c/1/1';
+  const replyMarkup = outsideRows([
+    [{ label: t(lang, 'manage.openPost'), url }],
+    [{ label: t(lang, 'common.back'), callback: pack('menu', 'giveaways') }],
+  ]);
+  return screenSpec('manageCard', lang, blocks, replyMarkup, { giveawayId: id, status });
+}
+
+const FIXTURES = SCREEN_LANGS.map((lang) => ({
+  name: `default-${lang}`,
+  lang,
+  user: fixtureUser(lang),
+  data: baseData(),
+}));
+
+function reg(id, render, dataOver) {
+  registerScreen({
+    id,
+    render,
+    fixtures: SCREEN_LANGS.map((lang) => ({
+      name: `default-${lang}`,
+      lang,
+      user: fixtureUser(lang),
+      data: baseData(dataOver),
+    })),
+  });
+}
+
+reg('wizStep1', renderWizStep1);
+reg('wizStep2', renderWizStep2);
+reg('wizStep3', renderWizStep3);
+reg('wizStep4', renderWizStep4);
+reg('wizStep5', renderWizStep5);
+reg('wizStep6', renderWizStep6);
+registerScreen({
+  id: 'wizStep6b',
+  render: (fixture) => renderWizStep6(fixture.user, { ...baseData({ joinPhase: 'color' }), ...(fixture.data ?? {}) }),
+  fixtures: SCREEN_LANGS.map((lang) => ({
+    name: `color-${lang}`,
+    lang,
+    user: fixtureUser(lang),
+    data: baseData({ joinPhase: 'color' }),
+  })),
+});
+reg('wizStep7', renderWizStep7);
+reg('wizTimezone', renderWizTimezone);
+reg('wizFilters', renderWizFilters);
+reg('wizReview', renderWizReview);
+reg('wizLaunchConfirm', renderWizLaunchConfirm);
+reg('wizPreview', renderWizPreview);
+reg('wizPosted', renderWizPosted);
+reg('manageCard', renderManageCard);
+
+void FIXTURES;

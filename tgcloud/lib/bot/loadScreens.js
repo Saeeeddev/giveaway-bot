@@ -9,3 +9,4 @@ import '../render/screens/referrals.js';
 import '../render/screens/commands.js';
 import '../render/screens/language.js';
 import '../render/screens/comingSoon.js';
+import '../render/screens/wizard.js';

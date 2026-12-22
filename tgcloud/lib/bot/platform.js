@@ -1,13 +1,24 @@
 // Platform adapter: sdk clients → pipeline deps (session S2). Not unit-tested
 // in L1 (imports sdk).
 
-import { api, cache, kv } from 'sdk';
+import { api, cache, kv, tasks } from 'sdk';
 import db, { eq } from 'sdk/db';
 import { PHASE } from '../config.js';
 import { createGuardsStore } from '../security/guardsStore.js';
 import { createSendLayer } from '../telegram/send.js';
 import { insertReferral, planUserUpsert } from '../users/register.js';
-import { users, referrals, tokenLedger, giveaways, winners, channels, userChannels } from '../../schema.js';
+import {
+  users,
+  referrals,
+  tokenLedger,
+  giveaways,
+  giveawayChannels,
+  winners,
+  channels,
+  userChannels,
+  drafts,
+} from '../../schema.js';
+import { createFsmStore } from '../fsm/fsmStore.js';
 import { planChannelStore } from '../channels/resolve.js';
 import { invalidateMembershipMemo } from '../channels/membership.js';
 
@@ -147,6 +158,96 @@ export async function createPlatformDeps() {
     },
     invalidateSubs(userId, chatId) {
       return invalidateMembershipMemo(cache, userId, chatId);
+    },
+    fsm: createFsmStore(kv),
+    api,
+    botId: appId,
+    enqueue: (name, input) => tasks.enqueue(name, input),
+    async listUserChannels(userId) {
+      const links = await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all();
+      const out = [];
+      for (const link of links ?? []) {
+        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
+        if (ch) out.push(ch);
+      }
+      return out;
+    },
+    getChannel(id) {
+      const n = Number(id);
+      return db.select().from(channels).where(eq(channels.id, n)).get();
+    },
+    async storeChannel(store, chat) {
+      await db
+        .insert(channels)
+        .values(store.channels.insert)
+        .onConflictDoUpdate({ target: channels.tgChatId, set: store.channels.update })
+        .run();
+      const row = await db.select().from(channels).where(eq(channels.tgChatId, chat.id)).get();
+      if (row && store.userChannels.insert.userId) {
+        await db
+          .insert(userChannels)
+          .values({ ...store.userChannels.insert, channelId: row.id })
+          .onConflictDoUpdate({
+            target: [userChannels.userId, userChannels.channelId],
+            set: { role: store.userChannels.insert.role },
+          })
+          .run();
+      }
+      return row;
+    },
+    async saveDraft(userId, state) {
+      const row = {
+        userId,
+        giveawayId: state.data && state.data.giveawayId ? state.data.giveawayId : null,
+        step: state.step,
+        data: state.data,
+        updatedAt: state.updatedAt,
+      };
+      await db
+        .insert(drafts)
+        .values(row)
+        .onConflictDoUpdate({
+          target: drafts.userId,
+          set: { step: row.step, data: row.data, giveawayId: row.giveawayId, updatedAt: row.updatedAt },
+        })
+        .run();
+    },
+    async loadDraft(userId) {
+      return db.select().from(drafts).where(eq(drafts.userId, userId)).get();
+    },
+    async deleteDraft(userId) {
+      const row = await db.select().from(drafts).where(eq(drafts.userId, userId)).get();
+      if (!row) return false;
+      await db.delete(drafts).where(eq(drafts.userId, userId)).run();
+      return true;
+    },
+    async saveGiveaway(payload, required) {
+      const { nowUnix: _now, requiredChannels: _rc, ...row } = payload;
+      void _now;
+      void _rc;
+      await db.insert(giveaways).values(row).run();
+      const row = await db
+        .select()
+        .from(giveaways)
+        .where(eq(giveaways.ownerId, payload.ownerId))
+        .all();
+      const created = row && row.length ? row[row.length - 1] : null;
+      if (created && Array.isArray(required)) {
+        for (const ch of required) {
+          if (!ch || !ch.id) continue;
+          await db
+            .insert(giveawayChannels)
+            .values({ giveawayId: created.id, channelId: ch.id })
+            .run();
+        }
+      }
+      return created;
+    },
+    loadGiveaway(id) {
+      return db.select().from(giveaways).where(eq(giveaways.id, id)).get();
+    },
+    async updateGiveaway(id, patch) {
+      await db.update(giveaways).set(patch).where(eq(giveaways.id, id)).run();
     },
   };
 }
