@@ -31,6 +31,14 @@ const en = {
   'errors.friendsOnly': 'This giveaway is only for invited friends.',
   'errors.notEligible': "You don't meet the entry conditions yet.",
   'errors.invalidInput': 'That input is not valid. Please try again.',
+  'errors.botLostAdmin': 'The bot lost admin in «{channel}» — re-add to continue.',
+  'errors.botLostAdminCancel':
+    'Giveaway #{id} was cancelled because the bot was not re-added to «{channel}».',
+  'post.cancelled': 'This giveaway was cancelled.',
+  'trackers.empty': 'Nobody has joined via a referral yet.',
+  'trackers.total': 'Referred participants: {n}',
+  'trackers.referrers': 'Distinct referrers: {n}',
+  'trackers.row': '{name} · {n} invited participants',
 
   // --- main menu (§3) -------------------------------------------------------
   'menu.title': 'Main Menu',

@@ -3,6 +3,7 @@
 import { api } from 'sdk';
 import { planBotMembership } from '../lib/bot/chatMembers.js';
 import { createPlatformDeps } from '../lib/bot/platform.js';
+import { applyBotMembershipPlan } from '../lib/giveaways/ownerDispatch.js';
 
 export default async function myChatMemberHandler(update) {
   const me = await api.getMe();
@@ -16,5 +17,6 @@ export default async function myChatMemberHandler(update) {
       )
     : null;
   await deps.upsertChannelFromBotMembership(plan, inviter);
-  return { ok: true, isBotAdmin: plan.isBotAdmin };
+  const ladder = await applyBotMembershipPlan(plan, deps);
+  return { ok: true, isBotAdmin: plan.isBotAdmin, ...ladder };
 }

@@ -88,6 +88,17 @@ export default {
     },
     assert: [{ op: 'equals', path: 'result.ok', expected: true }],
   },
+  'H-06': {
+    title: 'non-owner gw:cancel:1024 shows not your giveaway (unit-covered)',
+    module: 'handlers/callback_query',
+    payload: {
+      id: 'cb-h06',
+      from: { id: 902, is_bot: false, first_name: 'P', language_code: 'en' },
+      message: { message_id: 12, chat: { id: 902, type: 'private' } },
+      data: 'gw:cancel:1024',
+    },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
   'H-03': {
     title: '/start ref_<code> attributes once (see unit H-03; live needs seeded referrer)',
     module: 'handlers/message',
