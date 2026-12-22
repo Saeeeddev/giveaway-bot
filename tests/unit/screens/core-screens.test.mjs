@@ -62,7 +62,8 @@ describe('core screens catalog', () => {
 
   test('H-01 / F-01 main menu: banner + 7 rows, exclusions, web_app, links', () => {
     const screen = renderMainMenu({ lang: 'en', tgId: 1 }, { appId: 9201387978 });
-    assert.equal(screen.blocks[0].type, 'photo');
+    assert.equal(screen.blocks[0].type, 'heading');
+    assert.equal(screen.blocks[0].text, t('en', 'menu.title'));
     const rows = screen.replyMarkup.inline_keyboard;
     assert.equal(rows.length, 7);
     assert.equal(rows[0].length, 1);

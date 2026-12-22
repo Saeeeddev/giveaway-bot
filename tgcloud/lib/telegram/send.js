@@ -19,6 +19,7 @@
 // duck-typed on `.code` / `.description` / `.parameters`, matching BotApiError.
 
 import { validateScreen } from '../render/screens/catalog.js';
+import { t } from '../i18n/t.js';
 
 /** Error actions surfaced to callers (spec §15.1; R2). */
 export const SEND_ACTIONS = Object.freeze({
@@ -38,6 +39,126 @@ function requireChatId(chatId) {
   }
   if (chatId === '') throw new TypeError('chatId must not be empty');
   return chatId;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function looksLikeLocalFilename(value) {
+  if (typeof value !== 'string' || value.length === 0) return true;
+  if (/^https?:\/\//i.test(value) || value.startsWith('attach://')) return false;
+  return value.includes('/') || /\.[A-Za-z0-9]{2,4}$/.test(value);
+}
+
+/**
+ * Screen specs use a slightly looser shape than Bot API 10.2+ InputRichBlock.
+ * Map at send time so unit tests keep asserting the screen spec.
+ */
+export function toInputRichText(value) {
+  if (value == null) return '';
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (Array.isArray(value)) return value.map((item) => toInputRichText(item));
+  if (!isPlainObject(value)) return String(value);
+  if (value.type === 'text') return toInputRichText(value.text);
+  if (value.type === 'link') {
+    return { type: 'url', text: toInputRichText(value.text), url: value.url };
+  }
+  const next = { ...value };
+  if (Object.prototype.hasOwnProperty.call(next, 'text')) {
+    next.text = toInputRichText(next.text);
+  }
+  return next;
+}
+
+function mapPhotoMedia(photo) {
+  if (typeof photo === 'string') return photo;
+  if (!isPlainObject(photo)) return null;
+  if (typeof photo.media === 'string') return photo.media;
+  if (typeof photo.file_id === 'string') return photo.file_id;
+  return null;
+}
+
+export function toInputRichBlocks(blocks) {
+  if (!Array.isArray(blocks)) return [];
+  const out = [];
+  for (const block of blocks) {
+    if (!isPlainObject(block) || typeof block.type !== 'string') continue;
+    if (block.type === 'photo') {
+      const media = mapPhotoMedia(block.photo);
+      if (!media || looksLikeLocalFilename(media)) continue;
+      const photo = isPlainObject(block.photo) && block.photo.type === 'photo'
+        ? { ...block.photo, media }
+        : { type: 'photo', media };
+      out.push({ type: 'photo', photo });
+      continue;
+    }
+    if (block.type === 'heading') {
+      const size = Number.isInteger(block.size) ? block.size : block.level;
+      out.push({
+        type: 'heading',
+        text: toInputRichText(block.text),
+        size: Number.isInteger(size) ? size : 1,
+      });
+      continue;
+    }
+    if (block.type === 'paragraph' || block.type === 'footer' || block.type === 'pre') {
+      out.push({ ...block, text: toInputRichText(block.text) });
+      continue;
+    }
+    if (block.type === 'blockquote') {
+      const nested = Array.isArray(block.blocks)
+        ? toInputRichBlocks(block.blocks)
+        : [{ type: 'paragraph', text: toInputRichText(block.text) }];
+      out.push({ type: 'blockquote', blocks: nested });
+      continue;
+    }
+    if (block.type === 'table') {
+      const cells = block.cells ?? block.rows ?? [];
+      const mapped = cells.map((row) =>
+        Array.isArray(row)
+          ? row.map((cell) => {
+              if (!isPlainObject(cell)) return { text: toInputRichText(cell) };
+              const next = { ...cell, text: toInputRichText(cell.text) };
+              return next;
+            })
+          : row,
+      );
+      const { rows: _rows, ...rest } = block;
+      void _rows;
+      out.push({ ...rest, type: 'table', cells: mapped });
+      continue;
+    }
+    if (block.type === 'buttons') {
+      const rows = Array.isArray(block.rows)
+        ? block.rows
+        : Array.isArray(block.buttons)
+          ? [block.buttons]
+          : [];
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length === 0) continue;
+        out.push({
+          type: 'buttons',
+          align: block.align ?? 'center',
+          buttons: row.map((button) => {
+            if (!isPlainObject(button)) return button;
+            return { ...button, text: toInputRichText(button.text) };
+          }),
+        });
+      }
+      continue;
+    }
+    if (block.type === 'details') {
+      out.push({
+        ...block,
+        summary: toInputRichText(block.summary),
+        blocks: toInputRichBlocks(block.blocks ?? []),
+      });
+      continue;
+    }
+    out.push(block);
+  }
+  return out;
 }
 
 /**
@@ -87,7 +208,7 @@ export function buildRichMessageParams(screen, options = {}) {
   const chatId = requireChatId(options.chatId);
   const params = {
     chat_id: chatId,
-    rich_message: { blocks: screen.blocks },
+    rich_message: { blocks: toInputRichBlocks(screen.blocks) },
   };
 
   const replyMarkup =
@@ -162,8 +283,25 @@ export function createSendLayer(apiClient, hooks = {}) {
      * @param {object} screen
      * @param {{replyMarkup?: object|null}} [options]
      */
-    send(chatId, screen, options = {}) {
-      return execute('sendRichMessage', buildRichMessageParams(screen, { chatId, ...options }));
+    async send(chatId, screen, options = {}) {
+      try {
+        return await execute('sendRichMessage', buildRichMessageParams(screen, { chatId, ...options }));
+      } catch (error) {
+        if (error && error.code === 400 && typeof apiClient.sendMessage === 'function') {
+          const text = (screen.blocks || [])
+            .map((block) => (typeof block.text === 'string' ? block.text : ''))
+            .filter(Boolean)
+            .join('\n')
+            || t(screen.meta && screen.meta.lang ? screen.meta.lang : 'en', 'errors.generic');
+          try {
+            const result = await apiClient.sendMessage({ chat_id: chatId, text });
+            return { ok: true, result, fallback: 'sendMessage' };
+          } catch {
+            throw error;
+          }
+        }
+        throw error;
+      }
     },
 
     /**

@@ -8,6 +8,7 @@ import {
   SEND_ACTIONS,
   classifyApiError,
   buildRichMessageParams,
+  toInputRichBlocks,
   createSendLayer,
   send,
   edit,
@@ -64,7 +65,9 @@ test('buildRichMessageParams turns a screen into sendRichMessage params', () => 
   const s = screen();
   const params = buildRichMessageParams(s, { chatId: 42 });
   assert.equal(params.chat_id, 42);
-  assert.deepEqual(params.rich_message, { blocks: s.blocks });
+  assert.deepEqual(params.rich_message, { blocks: toInputRichBlocks(s.blocks) });
+  assert.equal(params.rich_message.blocks[0].cells !== undefined, true);
+  assert.equal(params.rich_message.blocks[1].buttons !== undefined, true);
   assert.deepEqual(params.reply_markup, s.replyMarkup);
   assert.equal('message_id' in params, false);
 
@@ -198,4 +201,24 @@ test('one-shot send/edit helpers bind a layer', async () => {
   assert.deepEqual(await send(api, 7, screen()), { ok: true, result: 1 });
   assert.deepEqual(await edit(api, 7, 3, screen()), { ok: true, result: 2 });
   assert.deepEqual(calls, [['send', 7], ['edit', 3]]);
+});
+
+test('toInputRichBlocks maps screen spec to Bot API 10.2 InputRichBlock', () => {
+  const mapped = toInputRichBlocks([
+    { type: 'photo', photo: { file_id: 'startbanner.jpg' } },
+    { type: 'heading', text: 'Menu', level: 1 },
+    { type: 'blockquote', text: 'Hello' },
+    { type: 'table', rows: [[{ text: 'A' }]] },
+    { type: 'buttons', align: 'center', rows: [[{ text: { type: 'text', text: 'Go' }, callback_data: 'menu:main' }]] },
+  ]);
+  assert.equal(mapped.some((block) => block.type === 'photo'), false);
+  assert.deepEqual(mapped[0], { type: 'heading', text: 'Menu', size: 1 });
+  assert.deepEqual(mapped[1], { type: 'blockquote', blocks: [{ type: 'paragraph', text: 'Hello' }] });
+  assert.deepEqual(mapped[2].cells, [[{ text: 'A' }]]);
+  assert.equal(mapped[3].type, 'buttons');
+  assert.deepEqual(mapped[3].buttons[0].text, 'Go');
+  assert.deepEqual(
+    toInputRichBlocks([{ type: 'photo', photo: { file_id: 'AgACAgQAAxUAAW' } }]),
+    [{ type: 'photo', photo: { type: 'photo', media: 'AgACAgQAAxUAAW' } }],
+  );
 });

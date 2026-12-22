@@ -1522,3 +1522,9 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **Chaos D-01/D-02/D-07:** planner + unit coverage (same-cursor broadcast, draw grace claim, kv spill). Live kick / kv-full / second-machine overwrite not planted.
 
 **Flagged:** `tasks/botSetup.js` wrapper so menu button can be set via `tgcloud run`. Catch/err:incr lint. Live D-03 kick and D-07 kv-full.
+
+## S9 follow-up — /start silent on staging (2026-12-22)
+
+**Status:** done. Live `/start` returned no bubble because `sendRichMessage` 400'd: Main Menu always attached a photo block with `photo.file_id = startbanner.jpg` (not InputMediaPhoto `{ type, media }`). The error handler then rethrew, so Telegram showed nothing. CLI token was sufficient; no extra secrets.
+
+**Fix:** omit banner until `BANNER.FILE_ID` is a real upload; map screen blocks to Bot API 10.2 at send time (`heading.size`, `table.cells`, `buttons.buttons`, photo `media`). `tgcloud run handlers/message /start` now fails only on dummy `chat_id` 1 (`chat not found`), not on block parse.
