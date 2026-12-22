@@ -1,25 +1,26 @@
 #!/usr/bin/env node
-// Import linter / domain-isolation gate scaffold (QA §2.2, spec §18).
+// Import linter / structural gates (QA §2.2, spec §16/§18, S9 full lint).
 //
-// Rules active now (zero tolerance):
-//   1. tgcloud/lib/giveaways/** must never import tgcloud/lib/domains/games/**.
-//   2. tgcloud/lib/domains/games/** may import only:
-//        - files inside lib/domains/games/** itself,
-//        - the shared-lib allowlist: i18n, render, fsm, telegram, security,
-//          time, text, config.
-//      (bare platform imports such as `sdk` are not domain imports.)
-//
-// Task 9.1 extends this script with the remaining structural lint families.
-// On the empty tree it passes trivially because no module files exist yet.
+// Families:
+//   1. Domain isolation (giveaways ↛ games; games only shared lib).
+//   2. L12: no parse_mode in tgcloud/.
+//   3. SEC-02: endpoints never read identity from input.user / input.from.
+//   4. L1: no setTimeout/setInterval in tgcloud/.
+//   5. L7: no npm packages in tgcloud/ except sdk / sdk/*.
+//   6. SEC-01: no CLI/bot token literals in tracked files.
+//   7. node --check syntax over tgcloud/**/*.js.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/harness.mjs';
 
 export const TGC_DIR = path.join(REPO_ROOT, 'tgcloud');
 export const LIB_DIR = path.join(TGC_DIR, 'lib');
 export const GIVEAWAYS_DIR = path.join(LIB_DIR, 'giveaways');
 export const GAMES_DIR = path.join(LIB_DIR, 'domains', 'games');
+export const ENDPOINTS_DIR = path.join(TGC_DIR, 'endpoints');
 
 export const GAMES_ALLOWED_LIB_PREFIXES = [
   'i18n/',
@@ -32,6 +33,16 @@ export const GAMES_ALLOWED_LIB_PREFIXES = [
 ];
 export const GAMES_ALLOWED_LIB_FILES = new Set(['config.js']);
 
+export const SECRET_PATTERNS = [
+  /app\d+:[A-Za-z0-9_-]{20,}/,
+  /\b\d{8,12}:[A-Za-z0-9_-]{35,}\b/,
+];
+
+const SKIP_SECRET_REL = new Set([
+  'scripts/import-lint.mjs',
+  'tests/unit/hardening/s9.test.mjs',
+]);
+
 function toPosix(p) {
   return p.split(path.sep).join('/');
 }
@@ -41,7 +52,7 @@ function isInside(parent, child) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-function walkJsFiles(dir) {
+export function walkJsFiles(dir) {
   if (!fs.existsSync(dir)) return [];
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -52,17 +63,12 @@ function walkJsFiles(dir) {
   return files.sort();
 }
 
-/** Extract module specifiers from import/export/require forms (line-oriented, static). */
 export function extractImportSpecifiers(source) {
   const specifiers = new Set();
   const patterns = [
-    // import ... from 'x'  |  export ... from 'x'  (possibly multiline bindings)
     /\b(?:import|export)\s+(?:type\s+)?[^'";]*?\bfrom\s*['"]([^'"]+)['"]/g,
-    // side-effect import 'x'
     /(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]/g,
-    // dynamic import('x')
     /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-    // require('x')
     /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
   ];
   for (const pattern of patterns) {
@@ -84,55 +90,176 @@ function isAllowedGamesLibImport(absPath) {
   );
 }
 
-function checkDomainIsolation(files) {
+export function checkDomainIsolation(files) {
   const violations = [];
-  let checked = 0;
-
   for (const file of files) {
     const inGiveaways = isInside(GIVEAWAYS_DIR, file);
     const inGames = isInside(GAMES_DIR, file);
     if (!inGiveaways && !inGames) continue;
-    checked++;
     const relFile = toPosix(path.relative(REPO_ROOT, file));
     const source = fs.readFileSync(file, 'utf8');
     for (const specifier of extractImportSpecifiers(source)) {
-      if (!isRelativeSpecifier(specifier)) continue; // bare sdk/platform imports are not domain imports
+      if (!isRelativeSpecifier(specifier)) continue;
       const abs = path.resolve(path.dirname(file), specifier);
       if (inGiveaways && isInside(GAMES_DIR, abs)) {
-        violations.push(
-          `${relFile}: lib/giveaways/** must not import lib/domains/games/** (${specifier})`,
-        );
+        violations.push(`${relFile}: giveaways must not import games (${specifier})`);
       }
       if (inGames && !isInside(GAMES_DIR, abs)) {
         if (!isInside(LIB_DIR, abs) || !isAllowedGamesLibImport(abs)) {
-          const relTarget = toPosix(path.relative(TGC_DIR, abs));
-          violations.push(
-            `${relFile}: lib/domains/games/** may import only the shared-lib allowlist ` +
-              `(i18n, render, fsm, telegram, security, time, text, config); got ${relTarget} (${specifier})`,
-          );
+          violations.push(`${relFile}: games imported disallowed ${specifier}`);
         }
       }
     }
   }
+  return violations;
+}
 
-  return { checked, violations };
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+export function checkParseMode(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    if (rel.endsWith('lib/render/screens/catalog.js')) continue;
+    const source = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\bparse_mode\b/.test(source)) {
+      violations.push(`${rel}: parse_mode is forbidden (L12 / SEC-07)`);
+    }
+  }
+  return violations;
+}
+
+export function checkEndpointIdentity(files) {
+  const violations = [];
+  for (const file of files) {
+    if (!isInside(ENDPOINTS_DIR, file)) continue;
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const source = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\binput\s*\.\s*user\b/.test(source) || /\binput\s*\.\s*from\b/.test(source)) {
+      violations.push(`${rel}: endpoints must not read identity from input.user/from (SEC-02)`);
+    }
+  }
+  return violations;
+}
+
+export function checkTimers(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const source = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\bsetTimeout\b|\bsetInterval\b/.test(source)) {
+      violations.push(`${rel}: timers are forbidden (L1)`);
+    }
+  }
+  return violations;
+}
+
+export function checkNpmImports(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const source = fs.readFileSync(file, 'utf8');
+    for (const specifier of extractImportSpecifiers(source)) {
+      if (isRelativeSpecifier(specifier)) continue;
+      if (specifier === 'sdk' || specifier.startsWith('sdk/')) continue;
+      violations.push(`${rel}: npm/bare import "${specifier}" is forbidden at runtime (L7)`);
+    }
+  }
+  return violations;
+}
+
+export function trackedFiles() {
+  const proc = spawnSync('git', ['ls-files'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  if (proc.status !== 0) return [];
+  return proc.stdout.split(/\r?\n/).filter(Boolean);
+}
+
+export function checkSecrets(files = trackedFiles()) {
+  const violations = [];
+  for (const rel of files) {
+    if (SKIP_SECRET_REL.has(rel)) continue;
+    if (rel.startsWith('spec/')) continue;
+    const full = path.join(REPO_ROOT, rel);
+    if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) continue;
+    const source = fs.readFileSync(full, 'utf8');
+    for (const pattern of SECRET_PATTERNS) {
+      if (pattern.test(source)) {
+        violations.push(`${rel}: possible token literal (SEC-01)`);
+        break;
+      }
+    }
+  }
+  return violations;
+}
+
+export function checkSyntax(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const proc = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+    if (proc.status !== 0) {
+      violations.push(`${rel}: syntax ${String(proc.stderr || proc.stdout).trim()}`);
+    }
+  }
+  return violations;
+}
+
+export function checkAuditAppendOnly(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const source = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\bdb\.update\(\s*adminAudit\b/.test(source)) {
+      violations.push(`${rel}: adminAudit is append-only (no db.update) (SEC-09)`);
+    }
+    if (/\bdb\.delete\(\s*adminAudit\b/.test(source)) {
+      violations.push(`${rel}: adminAudit is append-only (no db.delete) (SEC-09)`);
+    }
+  }
+  return violations;
+}
+
+export function checkNoForeignKeys(files) {
+  const violations = [];
+  for (const file of files) {
+    const rel = toPosix(path.relative(REPO_ROOT, file));
+    const source = stripComments(fs.readFileSync(file, 'utf8'));
+    if (/\.references\s*\(/.test(source)) {
+      violations.push(`${rel}: foreign keys are forbidden (L5)`);
+    }
+  }
+  return violations;
+}
+
+export function runAllLints() {
+  const tgcFiles = walkJsFiles(TGC_DIR);
+  const violations = [
+    ...checkDomainIsolation(tgcFiles),
+    ...checkParseMode(tgcFiles),
+    ...checkEndpointIdentity(tgcFiles),
+    ...checkTimers(tgcFiles),
+    ...checkNpmImports(tgcFiles),
+    ...checkSecrets(),
+    ...checkSyntax(tgcFiles),
+    ...checkAuditAppendOnly(tgcFiles),
+    ...checkNoForeignKeys(tgcFiles),
+  ];
+  return { files: tgcFiles.length, violations };
 }
 
 function main() {
-  const giveawaysFiles = walkJsFiles(GIVEAWAYS_DIR);
-  const gamesFiles = walkJsFiles(GAMES_DIR);
-  const { violations } = checkDomainIsolation([...giveawaysFiles, ...gamesFiles]);
-
+  const { files, violations } = runAllLints();
   if (violations.length) {
     console.error(`[import-lint] FAILED (${violations.length} violation(s)):`);
     for (const violation of violations) console.error(`  - ${violation}`);
     process.exitCode = 1;
     return;
   }
-
-  console.log(
-    `[import-lint] OK: ${giveawaysFiles.length} giveaways file(s), ${gamesFiles.length} games file(s) checked`,
-  );
+  console.log(`[import-lint] OK: ${files} tgcloud module(s), full S9 families green`);
 }
 
-main();
+const invoked =
+  process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (invoked) main();

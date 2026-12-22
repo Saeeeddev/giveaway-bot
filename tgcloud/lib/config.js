@@ -307,6 +307,32 @@ export const URLS = Object.freeze({
 });
 
 /**
+ * Hardcoded super-admin Telegram user ids (spec §11.1 bootstrap). Only these
+ * accounts are `super` (admin console + super-user actions). Changing the
+ * list requires a code change — the Admins UI cannot add another super.
+ */
+export const SUPER_ADMIN_TG_IDS = Object.freeze([
+  5582070508, // super-admin Telegram user id
+  6082750182, // super-admin Telegram user id
+]);
+
+/**
+ * True when `tgId` is a bootstrap super-admin (spec §11.1).
+ * @param {string|number|null|undefined} tgId
+ * @param {readonly number[]} [ids]
+ * @returns {boolean}
+ */
+export function isSuperAdminTgId(tgId, ids = SUPER_ADMIN_TG_IDS) {
+  const n = Number(tgId);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  const list = Array.isArray(ids) ? ids : SUPER_ADMIN_TG_IDS;
+  for (const id of list) {
+    if (Number(id) === n) return true;
+  }
+  return false;
+}
+
+/**
  * Mini App origin `https://app<id>.tgcloud.ai` (session S2 / S8). Browse is
  * `/browse`; Join uses `/?gw=<id>` (not web_app start_param).
  * @param {string|number|null|undefined} appId
@@ -339,51 +365,60 @@ export function miniAppJoinUrl(appId, giveawayId) {
 }
 
 /**
+ * Banner photo media: cached file_id, else the Mini App static JPEG.
+ * @param {string|number|null|undefined} appId
+ * @returns {string|null}
+ */
+export function bannerMediaUrl(appId) {
+  if (typeof BANNER.FILE_ID === 'string' && BANNER.FILE_ID.length > 0) return BANNER.FILE_ID;
+  if (appId === undefined || appId === null || appId === '') return null;
+  return `${miniAppOrigin(appId)}/${BANNER.PATH}`;
+}
+
+/**
  * tgiosicons custom-emoji IDs, one named slot per UI icon (spec §16; L13).
  * Single object: if the pack changes, edit this file only (spec §16).
- * PLACEHOLDERS: all ids are null until task 11.1 verifies the live pack
- * (t.me/addemoji/tgiosicons) with the owner's Premium account; the centralized
- * resolver below degrades to plain text while any id is null.
+ * IDs from sticker set `tgiosicons` (first custom_emoji_id per unicode).
  */
 export const EMOJI = Object.freeze({
-  MENU: null, // menu/navigation icon (placeholder — verify task 11.1)
-  CREATE_GAME: null, // Create a game main-menu row (placeholder — verify task 11.1)
-  GIVEAWAYS: null, // Giveaways hub entry (placeholder — verify task 11.1)
-  ACTIVE_GIVEAWAYS: null, // Active giveaway / Web App icon (placeholder — verify task 11.1)
-  PROFILE: null, // Profile main-menu row (placeholder — verify task 11.1)
-  REFERRALS: null, // Referrals main-menu row (placeholder — verify task 11.1)
-  COMMANDS: null, // Commands screen (placeholder — verify task 11.1)
-  NEWS: null, // News external link (placeholder — verify task 11.1)
-  SUPPORT: null, // Support external link (placeholder — verify task 11.1)
-  LANGUAGE: null, // Language selector (placeholder — verify task 11.1)
-  BACK: null, // Back navigation button (placeholder — verify task 11.1)
-  CREATE: null, // Create giveaway action (placeholder — verify task 11.1)
-  MY_GIVEAWAYS: null, // My giveaways action (placeholder — verify task 11.1)
-  EDIT: null, // Edit giveaway action (placeholder — verify task 11.1)
-  LINK_TRACKERS: null, // Link trackers action (placeholder — verify task 11.1)
-  DRAW: null, // Draw results action (placeholder — verify task 11.1)
-  CANCEL: null, // Cancel/delete action (placeholder — verify task 11.1)
-  OPEN_POST: null, // Open channel post link (placeholder — verify task 11.1)
-  JOIN: null, // Participant Join action (placeholder — verify task 11.1)
-  CHECK: null, // Check again / verify action (placeholder — verify task 11.1)
-  SUBSCRIBE: null, // Subscribe/required channel action (placeholder — verify task 11.1)
-  CAPTCHA: null, // Captcha task (placeholder — verify task 11.1)
-  PREMIUM: null, // Telegram Premium filter (placeholder — verify task 11.1)
-  ACCOUNT_LEVEL: null, // Account-level filter (placeholder — verify task 11.1)
-  BOOSTS: null, // Channel boosts filter (placeholder — verify task 11.1)
-  COUNTRIES: null, // Countries filter (placeholder — verify task 11.1)
-  TOKENS: null, // Token balance/ledger display (placeholder — verify task 11.1)
-  DAILY_TOKEN: null, // Daily token indicator (placeholder — verify task 11.1)
-  FRIENDS: null, // Friends-only / referral indicator (placeholder — verify task 11.1)
-  WINNERS: null, // Winners count/result (placeholder — verify task 11.1)
-  TIME: null, // Start/results time (placeholder — verify task 11.1)
-  RESULTS: null, // Results action/section (placeholder — verify task 11.1)
-  DELETE: null, // Delete draft action (placeholder — verify task 11.1)
-  LAUNCH: null, // Launch giveaway action (placeholder — verify task 11.1)
-  SCHEDULE: null, // Schedule option (placeholder — verify task 11.1)
-  RIGHT_AWAY: null, // Right-away publish option (placeholder — verify task 11.1)
-  PREVIEW: null, // See the post preview (placeholder — verify task 11.1)
-  FILTERS: null, // Entry filters action (placeholder — verify task 11.1)
+  MENU: '6039404727542747508', // ⌨
+  CREATE_GAME: '5938413566624272793', // 🎮
+  GIVEAWAYS: '5773677501825945508', // 🎁
+  ACTIVE_GIVEAWAYS: '6039391078136681499', // 📺
+  PROFILE: '6032994772321309200', // 👤
+  REFERRALS: '6032609071373226027', // 👥
+  COMMANDS: '6035162669948867129', // 🔣
+  NEWS: '5895519358871932592', // 📰
+  SUPPORT: '6030784887093464891', // 💬
+  LANGUAGE: '5776233299424843260', // 🌐
+  BACK: '5960671702059848143', // ⬅️
+  CREATE: '6032924188828767321', // ➕
+  MY_GIVEAWAYS: '6037475557082403885', // 📁
+  EDIT: '6039779802741739617', // ✏️
+  LINK_TRACKERS: '6028171274939797252', // 🔗
+  DRAW: '6032949275732742941', // 🎯
+  CANCEL: '6030757850274336631', // ❌
+  OPEN_POST: '6037397706505195857', // 👁
+  JOIN: '5773626993010546707', // ▶️
+  CHECK: '5774022692642492953', // ✅
+  SUBSCRIBE: '6021418126061605425', // 📢
+  CAPTCHA: '6030848053177486888', // ❓
+  PREMIUM: '6028338546736107668', // ⭐️
+  ACCOUNT_LEVEL: '5938195768832692153', // 🎓
+  BOOSTS: '5938437708635443119', // ⏫
+  COUNTRIES: '5904650558127478452', // 🗺
+  TOKENS: '5778613750688911681', // 🪙
+  DAILY_TOKEN: '6035231690073314447', // 5️⃣
+  FRIENDS: '6041921818896372382', // 👋
+  WINNERS: '6037428784888549034', // 🥇
+  TIME: '5850317551090800862', // ⏰
+  RESULTS: '5936143551854285132', // 📊
+  DELETE: '6039522349517115015', // 🗑
+  LAUNCH: '5778226250149532337', // ✨
+  SCHEDULE: '5890937706803894250', // 📅
+  RIGHT_AWAY: '5920515922505765329', // ⚡️
+  PREVIEW: '6030466823290360017', // 🖼
+  FILTERS: '6032850693348399258', // 🔎
 });
 
 /**
@@ -401,7 +436,7 @@ export const EMOJI_POLICY = Object.freeze({
  * owner lacks Premium, the name is unknown, or the id is still a placeholder.
  * Spec §16; L13; §7.1 R4.
  */
-export function resolveEmojiId(name, { ownerHasPremium = false, ids = EMOJI, policy = EMOJI_POLICY } = {}) {
+export function resolveEmojiId(name, { ownerHasPremium = true, ids = EMOJI, policy = EMOJI_POLICY } = {}) {
   if (policy.REQUIRE_OWNER_PREMIUM && !ownerHasPremium) return null;
   if (!name || !Object.prototype.hasOwnProperty.call(ids, name)) return null;
   const id = ids[name];
@@ -413,8 +448,8 @@ export function resolveEmojiId(name, { ownerHasPremium = false, ids = EMOJI, pol
  * uploaded in Phase 8/11 and its Telegram file_id is recorded here.
  */
 export const BANNER = Object.freeze({
-  FILE_ID: null, // PLACEHOLDER: Telegram file_id for startbanner (task 11.1)
-  PATH: 'startbanner.jpg', // reference asset name shown in feature §3
+  FILE_ID: null, // PLACEHOLDER until kv banner:file_id is set; else Mini App static URL
+  PATH: 'startbanner.jpg', // served from dist/startbanner.jpg
 });
 
 /**

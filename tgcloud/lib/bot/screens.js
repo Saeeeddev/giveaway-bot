@@ -14,7 +14,11 @@ import { renderStats } from '../render/screens/stats.js';
 import { t } from '../i18n/t.js';
 
 export function mainMenu(user, deps) {
-  return renderMainMenu(user, { appId: deps.appId });
+  return renderMainMenu(user, {
+    appId: deps.appId,
+    bannerFileId: deps.bannerFileId,
+    ownerHasPremium: deps.ownerHasPremium !== false,
+  });
 }
 
 export function giveawaysHub(user) {

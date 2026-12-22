@@ -3,8 +3,8 @@
 import { api, kv } from 'sdk';
 import db, { eq } from 'sdk/db';
 import { adminAudit, admins, drafts, giveaways, tokenLedger, users } from '../schema.js';
-import { KEYS } from '../lib/config.js';
-import { planHealth } from '../lib/admin.js';
+import { KEYS, SUPER_ADMIN_TG_IDS } from '../lib/config.js';
+import { ensureBootstrapSupers, planHealth } from '../lib/admin.js';
 import { createSendLayer } from '../lib/telegram/send.js';
 
 export default async function healthSweep() {
@@ -29,9 +29,25 @@ export default async function healthSweep() {
   await kv.set('health:last', { at: nowUnix, ...plan });
   if (!plan.alert) return { ok: true, alert: false, ...plan };
 
-  const supers = ((await db.select().from(admins).where(eq(admins.role, 'super')).all()) ?? []).filter(
+  await ensureBootstrapSupers({
+    async getAdmin(tgId) {
+      return db.select().from(admins).where(eq(admins.tgId, tgId)).get();
+    },
+    async addAdmin(row) {
+      await db.insert(admins).values(row).run();
+    },
+    async updateAdminRole(tgId, role) {
+      await db.update(admins).set({ role }).where(eq(admins.tgId, tgId)).run();
+    },
+  });
+  const fromDb = ((await db.select().from(admins).where(eq(admins.role, 'super')).all()) ?? []).filter(
     (row) => row && row.tgId,
   );
+  const seen = new Set(fromDb.map((row) => Number(row.tgId)));
+  const supers = fromDb.slice();
+  for (const tgId of SUPER_ADMIN_TG_IDS) {
+    if (!seen.has(Number(tgId))) supers.push({ tgId });
+  }
   const send = createSendLayer(api);
   const text = `Health: drift ${plan.drifts.length}, stuck verifying ${plan.stuckVerifying.length}, stale drafts ${plan.staleDrafts.length}`;
   for (const admin of supers) {

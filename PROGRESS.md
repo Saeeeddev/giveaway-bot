@@ -24,6 +24,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S7 | done — broadcast + admin; staging push blocked (no CLI token) | 2026-12-22 | broadcastChunk 25/run start-only lock; admin 6 screens + roles + append-only audit; health sweep 03:00 UTC; 401 tests; see details below. |
 | one-mini-app spec | done — Features/technical/QA/plan: one Mini App, two pages; games later in same app | 2026-12-22 | Specs + S8 leftovers only; S1–S7 code already one origin. See details below. |
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
+| S9 | done — hardening after ship; staging first full push + one safe migrate | 2026-12-22 | import-lint families + SEC-01..09 + 3-lang battery + M/D rehearsals; 427 tests; staging app9201387978 revision 3; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1493,3 +1494,47 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 
 **Flagged (for S9):** hardening SEC/i18n battery; run `botSetup` once on staging after first push.
 **Flagged (standing):** staging migrate.
+
+## Session S9 — Hardening (after ship) (2026-12-22)
+
+**Status:** done. Spec refs read: S §16, §18, §19; Q §11–§13.
+
+**Files created:**
+- `tests/unit/hardening/s9.test.mjs` — SEC-01..09, 3-lang catalog battery, M-01..M-08 classifiers/deploy path, D-01..D-07 planners.
+
+**Files changed:**
+- `scripts/import-lint.mjs` — full S9 families (domain isolation, parse_mode/L12, endpoint identity/SEC-02, no timers/L1, no npm except sdk/L7, secret literals/SEC-01, `node --check`, adminAudit append-only/SEC-09, no `.references()`/L5); `runAllLints` export; main only when invoked.
+- `scripts/migrate-dryrun.mjs` — `main()` guarded so importing `classifyMigrateOutput` does not hit live migrate.
+- `tgcloud/lib/bot/platform.js` — `saveGiveaway` duplicate `row` binding (isolate SyntaxError; Node `--check` did not flag rest+`const`).
+
+**Gates:** `npm run test-unit` → **427 pass, 0 fail**; i18n `en=fa=ru=410`; import-lint `102` modules green. Mini App gzip JS **66349** ≤ 150 KB.
+
+**Live staging (M-01 / D-05 / D-04 / D-06):**
+- Linked `app9201387978` via `TGCLOUD_TOKEN` env (gitignored `.env`; never committed).
+- First `push` rejected (no snapshot / optimistic concurrency) — `fetch` then `push` (no `--force`).
+- Deployed 107 modules + 4 schedules + `dist/` static (`https://app9201387978.tgcloud.ai/`). Local revision **3**. Webhook in sync; pending updates 0; never `--drop-pending`.
+- `migrate --dry-run` classified one **safe** additive column `giveaways.results_in_channel`. `migrate --safe` applied it (never `--yes`). Second dry-run: no pending.
+
+**DECISION:** Platform `run` only accepts `handlers/`, `endpoints/`, `tasks/`. `npx tgcloud run lib/botSetup` is not executable. Menu-button wiring still needs a thin `tasks/` wrapper (S10+). Affected: S §2.2 / S8 leftover.
+
+**DECISION:** Catch-must-rethrow-or-`err:`incr (Q §12.1) is **not** activated as a lint family — it would rewrite many S2–S8 modules outside this session. Flagged for a dedicated pass.
+
+**Chaos D-01/D-02/D-07:** planner + unit coverage (same-cursor broadcast, draw grace claim, kv spill). Live kick / kv-full / second-machine overwrite not planted.
+
+**Flagged:** `tasks/botSetup.js` wrapper so menu button can be set via `tgcloud run`. Catch/err:incr lint. Live D-03 kick and D-07 kv-full.
+
+## S9 follow-up — /start silent on staging (2026-12-22)
+
+**Status:** done. Live `/start` returned no bubble because `sendRichMessage` 400'd: Main Menu always attached a photo block with `photo.file_id = startbanner.jpg` (not InputMediaPhoto `{ type, media }`). The error handler then rethrew, so Telegram showed nothing. CLI token was sufficient; no extra secrets.
+
+**Fix:** omit banner until `BANNER.FILE_ID` is a real upload; map screen blocks to Bot API 10.2 at send time (`heading.size`, `table.cells`, `buttons.buttons`, photo `media`). `tgcloud run handlers/message /start` now fails only on dummy `chat_id` 1 (`chat not found`), not on block parse.
+
+## S9 follow-up — Main Menu polish, icons, /admin, speed (2026-12-22)
+
+**Status:** done and pushed to staging.
+
+- Main Menu is banner-only (`spec/startbanner.jpg` hosted at `/startbanner.jpg`; `banner:file_id` cached in kv).
+- tgiosicons custom-emoji ids filled in `config.js`; outside buttons emit `icon_custom_emoji_id` (needs bot-owner Premium, L13).
+- Chat input **Menu** button: `setChatMenuButton({ type: 'commands' })` + `setMyCommands` (en/ru/fa) via `tasks/botSetup`.
+- `/admin` bootstrap supers `5582070508` and `6082750182` (same allowlist as PR #12).
+- `/start` speed: cache `getMe` in kv; skip `listUserChannels` on start/menu.
