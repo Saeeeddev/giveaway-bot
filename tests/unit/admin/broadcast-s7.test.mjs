@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { processCallback, processMessage } from '../../../tgcloud/lib/bot/pipeline.js';
 import { adminGate } from '../../../tgcloud/lib/security/guards.js';
-import { KEYS } from '../../../tgcloud/lib/config.js';
+import { KEYS, SUPER_ADMIN_TG_IDS } from '../../../tgcloud/lib/config.js';
 import {
   eligibleBroadcastUsers,
   isStartCursor,
@@ -15,8 +15,14 @@ import {
   planRetrySameCursor,
 } from '../../../tgcloud/lib/broadcast.js';
 import { runBroadcastChunk } from '../../../tgcloud/lib/giveaways/broadcastDispatch.js';
-import { AUDIT_ACTIONS, lastAuditPage, overviewCounters, planHealth } from '../../../tgcloud/lib/admin.js';
-import { handleAdminCallback, openAdminConsole } from '../../../tgcloud/lib/adminDispatch.js';
+import {
+  AUDIT_ACTIONS,
+  lastAuditPage,
+  overviewCounters,
+  planHealth,
+  resolveAdminRole,
+} from '../../../tgcloud/lib/admin.js';
+import { handleAdminCallback, handleAdminText, openAdminConsole } from '../../../tgcloud/lib/adminDispatch.js';
 import { unpack, pack } from '../../../tgcloud/lib/callbacks/grammar.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
 import { renderAdminHome } from '../../../tgcloud/lib/render/screens/admin.js';
@@ -282,6 +288,35 @@ describe('F-15 / F-16 admin console', () => {
 
     const replay = await handleAdminCallback({ lang: 'en', tgId: 9 }, unpack(pack('adm', 'send', 'go')), none);
     assert.equal(replay.ok, false);
+  });
+
+  test('bootstrap Telegram ids are always super even with empty admins table', async () => {
+    assert.equal(resolveAdminRole(SUPER_ADMIN_TG_IDS[0], null), 'super');
+    assert.equal(resolveAdminRole(7, 'super'), 'operator');
+    const none = adminDeps(null);
+    const opened = await openAdminConsole({ lang: 'en', tgId: SUPER_ADMIN_TG_IDS[1] }, none);
+    assert.equal(opened.ok, true);
+    assert.equal(opened.role, 'super');
+  });
+
+  test('bootstrap supers cannot be removed; extra super add is operator', async () => {
+    const deps = adminDeps('super');
+    deps.superAdminTgIds = [7];
+    const removed = [];
+    deps.removeAdmin = async (tgId) => {
+      removed.push(tgId);
+    };
+    const added = [];
+    deps.addAdmin = async (row) => {
+      added.push(row);
+    };
+    const user = { lang: 'en', tgId: 7, id: 1 };
+    await handleAdminCallback(user, unpack(pack('adm', 'rmadm', 7)), deps);
+    assert.deepEqual(removed, []);
+    await deps.kv.set(KEYS.sentKey('admSearch', 7), 'adms');
+    await handleAdminText(user, { text: '99 super' }, deps);
+    assert.equal(added[0].role, 'operator');
+    assert.equal(added[0].tgId, 99);
   });
 
   test('support cannot start broadcast; operator cannot manage admins', async () => {

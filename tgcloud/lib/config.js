@@ -307,6 +307,32 @@ export const URLS = Object.freeze({
 });
 
 /**
+ * Hardcoded super-admin Telegram user ids (spec §11.1 bootstrap). Only these
+ * accounts are `super` (admin console + super-user actions). Changing the
+ * list requires a code change — the Admins UI cannot add another super.
+ */
+export const SUPER_ADMIN_TG_IDS = Object.freeze([
+  5582070508, // super-admin Telegram user id
+  6082750182, // super-admin Telegram user id
+]);
+
+/**
+ * True when `tgId` is a bootstrap super-admin (spec §11.1).
+ * @param {string|number|null|undefined} tgId
+ * @param {readonly number[]} [ids]
+ * @returns {boolean}
+ */
+export function isSuperAdminTgId(tgId, ids = SUPER_ADMIN_TG_IDS) {
+  const n = Number(tgId);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  const list = Array.isArray(ids) ? ids : SUPER_ADMIN_TG_IDS;
+  for (const id of list) {
+    if (Number(id) === n) return true;
+  }
+  return false;
+}
+
+/**
  * Mini App origin `https://app<id>.tgcloud.ai` (session S2 / S8). Browse is
  * `/browse`; Join uses `/?gw=<id>` (not web_app start_param).
  * @param {string|number|null|undefined} appId

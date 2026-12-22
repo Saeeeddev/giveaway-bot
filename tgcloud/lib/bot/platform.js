@@ -307,6 +307,9 @@ export async function createPlatformDeps() {
     async addAdmin(row) {
       await db.insert(admins).values(row).run();
     },
+    async updateAdminRole(tgId, role) {
+      await db.update(admins).set({ role }).where(eq(admins.tgId, tgId)).run();
+    },
     async removeAdmin(tgId) {
       await db.delete(admins).where(eq(admins.tgId, tgId)).run();
     },
