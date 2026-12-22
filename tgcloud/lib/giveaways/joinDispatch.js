@@ -300,6 +300,13 @@ export async function handleJoinGiveaway(input, ctx, deps) {
   }
   if (typeof deps.enqueue === 'function') {
     await deps.enqueue('updateParticipantCount', { giveawayId });
+    if (
+      giveaway.endCondition === 'by_count' &&
+      Number.isInteger(giveaway.targetCount) &&
+      count >= giveaway.targetCount
+    ) {
+      await deps.enqueue('drawGiveaway', { giveawayId });
+    }
   }
   if (deps.cache && typeof deps.cache.delete === 'function') {
     await deps.cache.delete(lockKey);

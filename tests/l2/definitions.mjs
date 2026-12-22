@@ -165,6 +165,30 @@ export default {
     payload: { giveawayId: 2908 },
     assert: [{ op: 'equals', path: 'result.ok', expected: true }],
   },
+  'K-03': {
+    title: 'drawGiveaway 10k k=10 replay (unit-covered)',
+    module: 'tasks/drawGiveaway',
+    payload: { giveawayId: 6003 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
+  'K-04': {
+    title: 'drawGiveaway double-trigger (unit-covered)',
+    module: 'tasks/drawGiveaway',
+    payload: { giveawayId: 6004 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
+  'K-05': {
+    title: 'drawGiveaway n<k fewer participants (unit-covered)',
+    module: 'tasks/drawGiveaway',
+    payload: { giveawayId: 6005 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
+  'K-06': {
+    title: 'verifyWinners 1000 batch 25 (unit-covered)',
+    module: 'tasks/verifyWinners',
+    payload: { giveawayId: 6006, cursor: 0 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
   'DEMO-01': {
     demo: true,
     title: 'trivially true assertion',

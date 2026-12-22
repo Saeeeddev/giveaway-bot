@@ -20,6 +20,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S3 | done — create wizard + publish + sweeps; staging push blocked (no CLI token) | 2026-12-22 | FSM steps 1–7 + tz/filters/review/launch; publishGiveaway claim; thin sweeps + schedules; 355 tests; see details below. |
 | S4 | done — owner management (list/manage/edit/cancel/lost-admin); staging push blocked (no CLI token) | 2026-12-22 | My Giveaways 5/page; manage card; link trackers; optimistic edit; guarded cancel; bot-kicked ladder; 362 tests; see details below. |
 | S5 | done — join bot conditions + Mini App endpoints; staging push blocked (no CLI token) | 2026-12-22 | Conditions screen; Join `/?gw=`; check-again memo; getGiveaway/verifyTask/joinGiveaway/getMyStatus/claimDailyToken; 372 tests; see details below. |
+| S6 | done — draw + results; staging push blocked (no CLI token) | 2026-12-22 | drawGiveaway claim/commit-then-reveal; verifyWinners 25/run + same-seed redraw; resultsInChannel publish + paced DMs; 390 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1388,4 +1389,32 @@ H-02, E-01..E-07, F-04 bot-side, concurrent join = one row (uq).
 **Blocked: staging push / live H-02.** No `TGCLOUD_TOKEN`. No migrate.
 
 **Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
+**Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.
+
+## Session S6 — Draw + results (2026-12-22)
+
+**Status:** done locally. Spec refs read: S §9.1 (WHERE verbatim), §9.2, §9.5, §9.7; Q §7.2.
+Staging push still blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/lib/giveaways/{draw,verify,results,drawDispatch}.js`
+- `tgcloud/lib/bot/drawPlatform.js`
+- `tgcloud/tasks/{drawGiveaway,verifyWinners,publishResults,notifyWinners}.js` (stub replaced)
+- `tests/unit/giveaways/draw-s6.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/giveaways/{joinDispatch,sweeps}.js` — by_count join enqueues `drawGiveaway`; K-11 orphan participants + tokenLedger
+- `tgcloud/tasks/orphanSweep.js` — deletes those orphans; `kv.set('orphan:report', …)`
+- `tgcloud/lib/bot/loadScreens.js` — register results screens
+- `tgcloud/lib/telegram/send.js` — `reply_to_message_id` for `reply_to_post`
+- `tests/l2/definitions.mjs` — K-03..K-06 stubs
+
+**Gates:** `npm run test-unit` → **390 pass, 0 fail**; i18n parity + import-lint green.
+K-03 replay 10k/k=10; K-04 double-trigger one set; K-04b grace re-claim; K-05 n<k fewer-participants copy; K-06 40×25 + 2 same-seed redraws; K-09b/F-03/F-08/F-09 sweep planners; K-11 orphans; F-07 by_count enqueue + fingerprint/DMs.
+
+**DECISION:** `drawGiveaway` applies the guarded claim UPDATE **before** `DELETE winners WHERE verified=0`. Spec §9.1 lists step 0 first; doing delete first lets a losing double-trigger wipe an in-flight unverified set (K-04). Crash-retry still deletes leftover `verified=0` rows after the grace-clause UPDATE wins. Affected: S §9.1 order, Q K-04 / 7.2.
+
+**Blocked: staging push / live F-07/F-08.** No `TGCLOUD_TOKEN`. No migrate.
+
+**Flagged (for S7):** broadcastChunk + admin console.
 **Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.
