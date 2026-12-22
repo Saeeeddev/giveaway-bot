@@ -1464,7 +1464,6 @@ K-07 100 users chained + 403 blocked; K-08 429 same cursor no dupes; F-15 compos
 
 **Files changed:** `spec/01-features.md`, `spec/02-technical-spec (1).md`, `spec/03-testing-qa.md`, `spec/implementation-plan.md`, `spec/implementation-plan-full.md` (archive header), `spec/old-bot-cleanup-guide.md`, `AGENTS.md`, this ledger.
 
-<<<<<<< HEAD
 ## Session S8 — One Mini App, two pages (ship) (2026-12-22)
 
 **Status:** done locally. Spec refs read: F §4.2; S §2.2, §12.1–§12.4, §20 D2/D3.
