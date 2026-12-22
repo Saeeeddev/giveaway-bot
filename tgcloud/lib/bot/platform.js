@@ -2,7 +2,7 @@
 // in L1 (imports sdk).
 
 import { api, cache, kv, tasks } from 'sdk';
-import db, { eq } from 'sdk/db';
+import db, { eq, and, inArray } from 'sdk/db';
 import { PHASE } from '../config.js';
 import { createGuardsStore } from '../security/guardsStore.js';
 import { createSendLayer } from '../telegram/send.js';
@@ -18,6 +18,8 @@ import {
   participants,
   userChannels,
   drafts,
+  admins,
+  adminAudit,
 } from '../../schema.js';
 import { createFsmStore } from '../fsm/fsmStore.js';
 import { planChannelStore } from '../channels/resolve.js';
@@ -295,6 +297,56 @@ export async function createPlatformDeps() {
         if (/unique|UNIQUE|constraint/i.test(text)) return { inserted: false };
         throw error;
       }
+    },
+    async getAdmin(tgId) {
+      return db.select().from(admins).where(eq(admins.tgId, tgId)).get();
+    },
+    async listAdmins() {
+      return (await db.select().from(admins).all()) ?? [];
+    },
+    async addAdmin(row) {
+      await db.insert(admins).values(row).run();
+    },
+    async removeAdmin(tgId) {
+      await db.delete(admins).where(eq(admins.tgId, tgId)).run();
+    },
+    async insertAudit(row) {
+      await db.insert(adminAudit).values(row).run();
+    },
+    async listAudit() {
+      return (await db.select().from(adminAudit).all()) ?? [];
+    },
+    async listUsers() {
+      return (await db.select().from(users).all()) ?? [];
+    },
+    async listAllGiveaways() {
+      return (await db.select().from(giveaways).all()) ?? [];
+    },
+    async findUserByTgId(tgId) {
+      return db.select().from(users).where(eq(users.tgId, tgId)).get();
+    },
+    async setUserBlocked(id, blocked) {
+      await db.update(users).set({ blocked: Boolean(blocked) }).where(eq(users.id, id)).run();
+    },
+    async forceCancelGiveaway(id) {
+      await db
+        .update(giveaways)
+        .set({ status: 'cancelled' })
+        .where(and(eq(giveaways.id, id), inArray(giveaways.status, ['scheduled', 'running', 'verifying'])))
+        .run();
+    },
+    async newJobId() {
+      const n = await kv.incr('broadcast:seq', 1);
+      return String(n);
+    },
+    async listBroadcastJobs() {
+      const max = Number(await kv.get('broadcast:seq')) || 0;
+      const jobs = [];
+      for (let i = Math.max(1, max - 20); i <= max; i += 1) {
+        const job = await kv.get(`broadcast:${i}`);
+        if (job && !job.done) jobs.push({ id: String(i), ...job });
+      }
+      return jobs;
     },
     async listRequiredChannels(giveawayId) {
       const links =

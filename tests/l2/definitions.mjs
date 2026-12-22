@@ -189,6 +189,18 @@ export default {
     payload: { giveawayId: 6006, cursor: 0 },
     assert: [{ op: 'equals', path: 'result.ok', expected: true }],
   },
+  'K-07': {
+    title: 'broadcastChunk 100 users chained (unit-covered)',
+    module: 'tasks/broadcastChunk',
+    payload: { jobId: 'job100', text: 'hello', cursor: 0 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
+  'K-08': {
+    title: 'broadcastChunk 429 same cursor (unit-covered)',
+    module: 'tasks/broadcastChunk',
+    payload: { jobId: 'job429', text: 'x', cursor: 0 },
+    assert: [{ op: 'equals', path: 'result.ok', expected: true }],
+  },
   'DEMO-01': {
     demo: true,
     title: 'trivially true assertion',

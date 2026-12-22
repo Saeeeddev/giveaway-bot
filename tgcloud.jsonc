@@ -8,6 +8,7 @@
   "schedules": {
     "sweep-due": { "task": "sweepDueGiveaways", "cron": "* * * * *" },
     "sweep-wizards": { "task": "sweepStaleWizards", "cron": "0 * * * *" },
-    "orphan-sweep": { "task": "orphanSweep", "cron": "0 3 * * *" }
+    "orphan-sweep": { "task": "orphanSweep", "cron": "0 3 * * *" },
+    "health-sweep": { "task": "healthSweep", "cron": "0 3 * * *" }
   }
 }
