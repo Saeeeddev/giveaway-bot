@@ -216,9 +216,32 @@ describe('callbacks always answered', () => {
     const lang = await processCallback({ ...cb, id: 'cb2', data: 'lang:set:ru' }, deps);
     assert.equal(lang.screen, 'language');
     assert.equal(lang.meta.lang, 'ru');
-    const menuLabel = lang.replyMarkup.inline_keyboard[2][0].text;
+    const menuLabel = lang.replyMarkup.inline_keyboard[1][0].text;
     assert.equal(menuLabel, t('ru', 'lang.mainMenu'));
     assert.match(JSON.stringify(lang.blocks), /Язык/);
+  });
+
+  test('Giveaways still opens when the menu photo cannot be edited in place', async () => {
+    const deps = memoryDeps();
+    deps.send.edit = async () => ({
+      ok: false,
+      action: 'fresh',
+      error: { code: 400, description: 'Bad Request: there is no text in the message to edit' },
+    });
+    await processMessage(msg(), deps);
+    const before = deps.sent.length;
+    const hub = await processCallback(
+      {
+        id: 'cb-gw',
+        from: { id: 901, first_name: 'A', language_code: 'en' },
+        message: { chat: { id: 901 }, message_id: 9 },
+        data: 'menu:giveaways',
+      },
+      deps,
+    );
+    assert.equal(hub.screen, 'giveawaysHub');
+    assert.equal(hub.screen !== 'error', true);
+    assert.equal(deps.sent.slice(before).some((row) => row.op === 'send'), true);
   });
 
   test('unknown callback is a no-op but still answered', async () => {

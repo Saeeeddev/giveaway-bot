@@ -10,7 +10,7 @@
 //   429                          → return { action: 'retry', retryAfter }
 //   403                          → return { action: 'blocked' } (+ onBlocked hook)
 //   400 "message is not modified" → swallow: { ok: true, ignored: true }
-//   400 "message to edit not found" → { action: 'fresh' } (fresh-render signal)
+//   400 "message to edit not found" / photo-message edit → { action: 'fresh' }
 //   anything else                → rethrow
 //
 // This module deliberately imports NOTHING from `sdk`: the api client is
@@ -32,6 +32,9 @@ export const SEND_ACTIONS = Object.freeze({
 
 const NOT_MODIFIED_RE = /message is not modified/i;
 const NOT_FOUND_RE = /message to edit not found/i;
+/** Photo/media messages cannot be editMessageText'd — send a fresh bubble. */
+const CANNOT_EDIT_RE =
+  /there is no text in the message to edit|message can't be edited|message is not a (?:text|rich) message|can't edit (?:this )?message/i;
 
 function requireChatId(chatId) {
   if (typeof chatId !== 'string' && typeof chatId !== 'number') {
@@ -77,6 +80,41 @@ function mapPhotoMedia(photo) {
   if (typeof photo.media === 'string') return photo.media;
   if (typeof photo.file_id === 'string') return photo.file_id;
   return null;
+}
+
+/**
+ * True when the screen is a banner photo plus an optional outside keyboard
+ * (Main Menu). Those must go out as sendPhoto so Telegram overlays the
+ * message time on the image, matching a normal photo post.
+ *
+ * @param {object} screen
+ * @returns {string|null} file_id or https URL
+ */
+export function photoOnlyMedia(screen) {
+  if (!screen || !Array.isArray(screen.blocks) || screen.blocks.length === 0) return null;
+  let media = null;
+  for (const block of screen.blocks) {
+    if (!isPlainObject(block) || typeof block.type !== 'string') return null;
+    if (block.type !== 'photo') return null;
+    const next = mapPhotoMedia(block.photo);
+    if (!next || looksLikeLocalFilename(next)) return null;
+    if (media) return null;
+    media = next;
+  }
+  return media;
+}
+
+/**
+ * Largest photo size file_id from a Bot API Message (after sendPhoto).
+ * @param {object} message
+ * @returns {string|null}
+ */
+export function extractPhotoFileId(message) {
+  if (!isPlainObject(message)) return null;
+  const photos = message.photo;
+  if (!Array.isArray(photos) || photos.length === 0) return null;
+  const last = photos[photos.length - 1];
+  return last && typeof last.file_id === 'string' && last.file_id.length > 0 ? last.file_id : null;
 }
 
 export function toInputRichBlocks(blocks) {
@@ -189,7 +227,7 @@ export function classifyApiError(error) {
   if (code === 400 && NOT_MODIFIED_RE.test(description)) {
     return { action: SEND_ACTIONS.IGNORE, error };
   }
-  if (code === 400 && NOT_FOUND_RE.test(description)) {
+  if (code === 400 && (NOT_FOUND_RE.test(description) || CANNOT_EDIT_RE.test(description))) {
     return { action: SEND_ACTIONS.FRESH, error };
   }
   return { action: SEND_ACTIONS.RETHROW, error };
@@ -237,7 +275,7 @@ export function buildRichMessageParams(screen, options = {}) {
  *
  * @param {object} apiClient object exposing sendRichMessage / editMessageText /
  *   editMessageReplyMarkup
- * @param {{onBlocked?: (error: object) => void|Promise<void>}} [hooks]
+ * @param {{onBlocked?: (error: object) => void|Promise<void>, onSentPhoto?: (fileId: string) => void|Promise<void>}} [hooks]
  */
 export function createSendLayer(apiClient, hooks = {}) {
   if (!apiClient || typeof apiClient !== 'object') {
@@ -284,6 +322,24 @@ export function createSendLayer(apiClient, hooks = {}) {
      * @param {{replyMarkup?: object|null}} [options]
      */
     async send(chatId, screen, options = {}) {
+      const photo = photoOnlyMedia(screen);
+      if (photo && typeof apiClient.sendPhoto === 'function') {
+        const params = { chat_id: requireChatId(chatId), photo };
+        const replyMarkup =
+          options.replyMarkup === undefined ? screen.replyMarkup : options.replyMarkup;
+        if (replyMarkup !== null && replyMarkup !== undefined) {
+          params.reply_markup = replyMarkup;
+        }
+        if (options.replyToMessageId !== undefined && options.replyToMessageId !== null) {
+          params.reply_to_message_id = options.replyToMessageId;
+        }
+        const sent = await execute('sendPhoto', params);
+        if (sent.ok && typeof hooks.onSentPhoto === 'function') {
+          const fileId = extractPhotoFileId(sent.result);
+          if (fileId) await hooks.onSentPhoto(fileId);
+        }
+        return sent.ok ? { ...sent, via: 'sendPhoto' } : sent;
+      }
       try {
         return await execute('sendRichMessage', buildRichMessageParams(screen, { chatId, ...options }));
       } catch (error) {

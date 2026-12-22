@@ -7,8 +7,12 @@ import { SCREEN_LANGS, registerScreen } from './catalog.js';
 import { paragraph, screenInput, screenSpec } from './_blocks.js';
 
 function langLabel(lang, code) {
-  const base = t(lang, `lang.${code}`);
-  return code === lang ? t(lang, 'lang.itemActive', { label: base }) : base;
+  const flag = t(lang, `lang.${code}`);
+  return code === lang ? t(lang, 'lang.itemActive', { label: flag }) : flag;
+}
+
+function langButton(lang, code) {
+  return { label: langLabel(lang, code), callback: pack('lang', 'set', code) };
 }
 
 export function renderLanguageSelector(first, second) {
@@ -19,11 +23,7 @@ export function renderLanguageSelector(first, second) {
     paragraph(t(lang, 'lang.explanation')),
   ];
   const replyMarkup = outsideRows([
-    [
-      { label: langLabel(lang, 'ru'), callback: pack('lang', 'set', 'ru'), emoji: 'LANGUAGE' },
-      { label: langLabel(lang, 'en'), callback: pack('lang', 'set', 'en'), emoji: 'LANGUAGE' },
-    ],
-    [{ label: langLabel(lang, 'fa'), callback: pack('lang', 'set', 'fa'), emoji: 'LANGUAGE' }],
+    [langButton(lang, 'en'), langButton(lang, 'fa'), langButton(lang, 'ru')],
     [
       {
         label: t(lang, 'lang.mainMenu'),

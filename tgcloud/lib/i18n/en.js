@@ -389,9 +389,9 @@ const en = {
   'lang.header': 'Language · زبان · Язык',
   'lang.explanation':
     'Choose your language below; all messages update immediately.',
-  'lang.en': '🇬🇧 English',
-  'lang.ru': '🇷🇺 Русский',
-  'lang.fa': '🇮🇷 فارسی',
+  'lang.en': '🇬🇧',
+  'lang.ru': '🇷🇺',
+  'lang.fa': '🇮🇷',
   'lang.item': '{label}',
   'lang.itemActive': '{label} ✅',
   'lang.mainMenu': 'Main menu',

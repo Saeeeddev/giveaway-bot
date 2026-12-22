@@ -39,6 +39,13 @@ export async function createPlatformDeps() {
     async onBlocked() {
       // blocked flag is set by callers that have the user id
     },
+    async onSentPhoto(fileId) {
+      try {
+        await kv.set('banner:file_id', fileId);
+      } catch {
+        // cache miss is fine; next send still uses the Mini App URL
+      }
+    },
   });
 
   let botUsername = null;

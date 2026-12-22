@@ -1538,3 +1538,14 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Chat input **Menu** button: `setChatMenuButton({ type: 'commands' })` + `setMyCommands` (en/ru/fa) via `tasks/botSetup`.
 - `/admin` bootstrap supers `5582070508` and `6082750182` (same allowlist as PR #12).
 - `/start` speed: cache `getMe` in kv; skip `listUserChannels` on start/menu.
+
+## Banner timestamp, flag-only language, Giveaways edit error (2026-12-22)
+
+**Status:** done.
+
+**Done:**
+- Main Menu photo-only screens now send via `api.sendPhoto` so Telegram overlays the post time on the banner (same as a normal photo message). Cached `banner:file_id` is stored from the largest photo size.
+- Language picker buttons are flag-only (`🇬🇧` `🇮🇷` `🇷🇺`) with no tgiosicons globe; active language still gets `✅`.
+- Tapping Giveaways after a photo menu no longer shows `errors.generic`: `editMessageText` 400s like "there is no text in the message to edit" are treated as `fresh` and a new hub message is sent.
+
+**DECISION:** Feature file §4.7 shows `🇷🇺 Русский` / `🇬🇧 English` / `🇮🇷 فارسی` plus a globe icon. Operator asked for flags only and no per-button icons. Catalogs `lang.en|fa|ru` are now the flags; names are not shown on the buttons. Affected: F §4.7, S §8.12.
