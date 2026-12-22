@@ -30,6 +30,7 @@ const en = {
   'errors.finished': 'This giveaway has ended.',
   'errors.friendsOnly': 'This giveaway is only for invited friends.',
   'errors.notEligible': "You don't meet the entry conditions yet.",
+  'errors.captchaLocked': 'Too many captcha tries. Try again in 10 minutes.',
   'errors.invalidInput': 'That input is not valid. Please try again.',
   'errors.botLostAdmin': 'The bot lost admin in «{channel}» — re-add to continue.',
   'errors.botLostAdminCancel':

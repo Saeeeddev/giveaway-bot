@@ -19,6 +19,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S2 | done — core bot surfaces (handlers, screens, callbacks); staging push blocked (no CLI token) | 2026-12-22 | Main Menu + hub/profile/stars/stats/referrals/commands/language; /start ref_/gw_; /q staging harness; H-01/H-03 unit; 345 tests; see details below. |
 | S3 | done — create wizard + publish + sweeps; staging push blocked (no CLI token) | 2026-12-22 | FSM steps 1–7 + tz/filters/review/launch; publishGiveaway claim; thin sweeps + schedules; 355 tests; see details below. |
 | S4 | done — owner management (list/manage/edit/cancel/lost-admin); staging push blocked (no CLI token) | 2026-12-22 | My Giveaways 5/page; manage card; link trackers; optimistic edit; guarded cancel; bot-kicked ladder; 362 tests; see details below. |
+| S5 | done — join bot conditions + Mini App endpoints; staging push blocked (no CLI token) | 2026-12-22 | Conditions screen; Join `/?gw=`; check-again memo; getGiveaway/verifyTask/joinGiveaway/getMyStatus/claimDailyToken; 372 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1359,5 +1360,32 @@ app code) because prior sessions only used `eq()` on `sdk/db`.
 **Blocked: staging push / live F-05.** No `TGCLOUD_TOKEN`. No migrate.
 
 **Flagged (for S5):** `/start gw_<id>` still opens the hub.
+**Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
+**Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.
+
+## Session S5 — Join (bot + endpoints) (2026-12-22)
+
+**Status:** done locally. Spec refs read: F §4.1 C; S §8.6, §8.8, §12.2–§12.3.
+Staging push still blocked (no CLI token).
+
+**Files created:**
+- `tgcloud/lib/giveaways/{join,joinDispatch}.js`
+- `tgcloud/lib/render/screens/conditions.js`
+- `tgcloud/endpoints/{getGiveaway,verifyTask,joinGiveaway,getMyStatus,claimDailyToken}.js`
+- `tests/unit/giveaways/join-s5.test.mjs`
+
+**Files changed:**
+- `tgcloud/lib/bot/{pipeline,platform,loadScreens,screens}.js` — `/start gw_<id>` → conditions; `gw:check` invalidates `subs:`
+- `tgcloud/lib/i18n/{en,fa,ru}.js` + `miniapp/src/messages.json` — `errors.captchaLocked`
+- `tests/l2/definitions.mjs` — H-02, E-01..E-07
+
+**Gates:** `npm run test-unit` → **372 pass, 0 fail**; i18n parity + import-lint green.
+H-02, E-01..E-07, F-04 bot-side, concurrent join = one row (uq).
+
+**DECISION:** Captcha attempt/lock/done keys reuse `sent:<job>:<id>` builders (no new KEYS family).
+**DECISION:** Fingerprint `dev:` is recorded on join and never blocks (D13).
+
+**Blocked: staging push / live H-02.** No `TGCLOUD_TOKEN`. No migrate.
+
 **Flagged (for S6):** replace `drawGiveaway` stub; verifyWinners.
 **Flagged (standing):** `static.source: dist`; staging migrate; broadcast lock.

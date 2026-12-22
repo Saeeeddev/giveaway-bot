@@ -16,6 +16,7 @@ import {
   startCreateWizard,
 } from '../giveaways/wizardDispatch.js';
 import { handleOwnerCallback } from '../giveaways/ownerDispatch.js';
+import { handleJoinCallback, showConditions } from '../giveaways/joinDispatch.js';
 
 function nowUnix(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -214,7 +215,8 @@ export async function processMessage(message, deps) {
     if (parsed.type === 'start') {
       const kind = parsed.payload.kind;
       if (kind === 'gw') {
-        return show(deps, ctx, user, 'giveawaysHub');
+        const shown = await showConditions(user, parsed.payload.giveawayId, deps);
+        return deliver(deps, ctx, shown.screen);
       }
       if (kind === 'addchannel' || kind === 'addgroup') {
         const resumed = await rerenderWizard(user, deps);
@@ -372,6 +374,12 @@ export async function processCallback(query, deps) {
       return result;
     }
     if ((area === 'gw' && action !== 'create' && action !== 'launch') || (area === 'nav' && action === 'page')) {
+      const join = await handleJoinCallback(user, parsed, deps);
+      if (join && join.screen) {
+        result = await deliver(deps, ctx, join.screen);
+        await answer();
+        return result;
+      }
       const handled = await handleOwnerCallback(user, parsed, deps);
       if (handled && handled.screen) {
         result = await deliver(deps, ctx, handled.screen);
