@@ -11,8 +11,10 @@ import { renderConditionsScreen } from '../../../tgcloud/lib/render/screens/cond
 import { CONDITION_KEYS } from '../../../tgcloud/lib/giveaways/entry.js';
 import {
   JOIN_CODES,
+  captchaStoreKeys,
   evaluateCaptcha,
   joinEligibility,
+  newCaptchaChallenge,
   publicGiveaway,
   taskChecklist,
 } from '../../../tgcloud/lib/giveaways/join.js';
@@ -386,6 +388,55 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
 });
 
 describe('E-05 captcha lock', () => {
+  test('missing/expired challenge fails closed (answer 0 cannot bypass)', () => {
+    for (const expected of [null, undefined, '', 0]) {
+      const result = evaluateCaptcha({ expected, answer: 0, attempts: 0, nowUnix: NOW });
+      assert.equal(result.ok, false);
+      assert.equal(result.met, false);
+      assert.equal(result.attempts, 1);
+    }
+    assert.equal(
+      evaluateCaptcha({ expected: 5, answer: '5', attempts: 0, nowUnix: NOW }).ok,
+      true,
+    );
+    assert.equal(
+      evaluateCaptcha({ expected: 5, answer: '', attempts: 0, nowUnix: NOW }).ok,
+      false,
+    );
+  });
+
+  test('challenge uses the injected fresh seed, not public ids', async () => {
+    const gw = runningGw({ captchaOn: true, requiredChannels: [] });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const seeds = [
+      '00000000000000000000000000000001',
+      '00000000000000000000000000000002',
+    ];
+    deps.secureSeed = () => seeds.shift();
+    const first = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const expectedFirst = newCaptchaChallenge('00000000000000000000000000000001');
+    assert.equal(first.captcha.prompt, expectedFirst.prompt);
+    const keys = captchaStoreKeys(2908, 1);
+    assert.equal(await deps.kv.get(keys.question), expectedFirst.expected);
+    const second = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const expectedSecond = newCaptchaChallenge('00000000000000000000000000000002');
+    assert.equal(second.captcha.prompt, expectedSecond.prompt);
+    assert.notEqual(first.captcha.prompt, second.captcha.prompt);
+    assert.notEqual(first.captcha.prompt, newCaptchaChallenge(2908 + 1).prompt);
+  });
+
+  test('verifyTask with a missing stored challenge does not pass on answer 0', async () => {
+    const gw = runningGw({ captchaOn: true, requiredChannels: [] });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const result = await handleVerifyTask(
+      { giveawayId: 2908, taskKey: 'captcha', answer: 0 },
+      ctx(),
+      deps,
+    );
+    assert.equal(result.met, false);
+    assert.equal(result.attempts, 1);
+  });
+
   test('sixth attempt is CAPTCHA_LOCKED', async () => {
     let attempts = 0;
     let last;

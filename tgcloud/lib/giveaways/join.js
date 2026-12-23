@@ -2,6 +2,7 @@
 // Pure: no sdk.
 
 import { KEYS, LIMITS } from '../config.js';
+import { createRng, secureSeed } from '../security/draw.js';
 import { allConditionsMet } from './entry.js';
 
 export const JOIN_CODES = Object.freeze({
@@ -77,15 +78,46 @@ export function captchaStoreKeys(giveawayId, userId) {
   };
 }
 
-export function newCaptchaChallenge(seed) {
-  const n = Number.isInteger(seed) ? Math.abs(seed) : 1;
-  const a = (n % 8) + 1;
-  const b = (Math.floor(n / 9) % 8) + 1;
+/**
+ * Fresh arithmetic challenge derived from a cryptographic seed (secureSeed()
+ * by default). Deterministic for a given seed, but never derived from public
+ * giveaway/user identifiers.
+ */
+export function newCaptchaChallenge(seed = secureSeed()) {
+  let material = seed;
+  if (typeof material === 'number') {
+    if (!Number.isFinite(material)) throw new TypeError('captcha seed must be finite');
+    material = String(material);
+  }
+  if (
+    !(typeof material === 'string' && material.length > 0) &&
+    !(material instanceof Uint8Array && material.length > 0)
+  ) {
+    throw new TypeError('newCaptchaChallenge expects a non-empty seed');
+  }
+  const rng = createRng(material);
+  const a = rng.randBelow(8) + 1;
+  const b = rng.randBelow(8) + 1;
   return { a, b, expected: a + b, prompt: `${a}+${b}` };
+}
+
+function captchaInteger(value) {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^[+-]?\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) ? n : null;
+  }
+  return null;
 }
 
 /**
  * Captcha attempt. The 6th try (attempts already at max) is locked (E-05).
+ * Fails closed when the stored challenge is missing/expired or the answer is
+ * not a valid integer.
  */
 export function evaluateCaptcha({ expected, answer, attempts = 0, nowUnix }) {
   const max = LIMITS.CAPTCHA_MAX_ATTEMPTS;
@@ -98,7 +130,9 @@ export function evaluateCaptcha({ expected, answer, attempts = 0, nowUnix }) {
       lockedUntil: nowUnix + LIMITS.CAPTCHA_COOLDOWN_SEC,
     };
   }
-  if (Number(answer) === Number(expected)) {
+  const wanted = captchaInteger(expected);
+  const given = captchaInteger(answer);
+  if (wanted !== null && wanted > 0 && given !== null && given === wanted) {
     return { ok: true, met: true, attempts: 0 };
   }
   return { ok: false, met: false, attempts: n + 1 };

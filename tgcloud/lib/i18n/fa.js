@@ -307,14 +307,18 @@ const fa = {
   'conditions.blockquote':
     'شرایط زیر را برآورده کنید و «عضویت» را بزنید. ربات همه موارد را بررسی می‌کند و به شما توکن می‌دهد.',
   'conditions.subscription': 'اشتراک در «{channel}»',
+  'conditions.subscriptionUnverifiable': 'اشتراک در «{channel}» (قابل تأیید نیست)',
   'conditions.captcha': 'کپچا',
   'conditions.premium': 'نیاز به تلگرام پرمیوم',
   'conditions.accountLevel':
     'سطح حساب حداقل {level}: سطح شما {current} است',
   'conditions.channelBoosts':
     'کانال «{channel}» را {count} بار تقویت کنید',
+  'conditions.channelBoostsDetail': 'تقویت {required} بار (تقویت‌های شما: {have})',
   'conditions.countries': 'کشورها',
   'conditions.countriesAllowed': 'فقط از این کشورها: {countries}',
+  'conditions.countriesUnknown':
+    'کشور قابل تشخیص نبود؛ فقط از این کشورها: {countries}',
   'conditions.oneDevice': 'یک دستگاه، یک ورود',
   'conditions.oneDeviceNote':
     'هر حساب تلگرام فقط یک بار می‌تواند شرکت کند.',

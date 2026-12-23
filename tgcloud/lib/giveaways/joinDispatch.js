@@ -2,6 +2,7 @@
 
 import { KEYS, LIMITS, TTL } from '../config.js';
 import { t } from '../i18n/t.js';
+import { secureSeed } from '../security/draw.js';
 import { checkConditions, advisoryFingerprint } from './entry.js';
 import { membershipMemoKey, membershipStatus, invalidateMembershipMemo } from '../channels/membership.js';
 import { applyGrant, grantDailyToken, grantJoinToken } from '../wallet/tokens.js';
@@ -50,7 +51,12 @@ async function captchaMet(giveaway, user, deps) {
   const keys = captchaStoreKeys(giveaway.id, user.id);
   if (!deps.kv || typeof deps.kv.get !== 'function') return { met: false };
   const done = await deps.kv.get(keys.done);
-  return { met: done === true || done === 1 || done === 'done', detail: 'Captcha' };
+  return { met: done === true || done === 1 || done === 'done' };
+}
+
+function freshCaptchaSeed(deps) {
+  if (typeof deps.secureSeed === 'function') return deps.secureSeed();
+  return secureSeed(deps.crypto);
 }
 
 async function membershipLive(channel, user, deps) {
@@ -80,7 +86,10 @@ async function membershipLive(channel, user, deps) {
 }
 
 async function conditionsFor(giveaway, user, deps) {
-  const rows = await checkConditions(giveaway, user, {
+  const required = await requiredChannels(giveaway, deps);
+  const resolved = { ...giveaway, requiredChannels: required };
+  const rows = await checkConditions(resolved, user, {
+    requiredChannels: required,
     membership: (channel, u) => membershipLive(channel, u, deps),
     captcha: (g, u) => captchaMet(g, u, deps),
     boosts: async () => ({ count: user.boosts ?? 0 }),
@@ -88,7 +97,7 @@ async function conditionsFor(giveaway, user, deps) {
   });
   return rows.map((row) => {
     if (row.key !== 'subscription') return row;
-    const ch = (giveaway.requiredChannels || []).find(
+    const ch = (resolved.requiredChannels || []).find(
       (c) => String(c.id ?? c.tgChatId) === String(row.channelId),
     );
     return { ...row, channel: ch || { id: row.channelId, title: row.detail } };
@@ -184,7 +193,7 @@ export async function handleGetGiveaway(input, ctx, deps) {
   const keys = captchaStoreKeys(id, user.id);
   let challenge = null;
   if (giveaway.captchaOn && deps.kv) {
-    challenge = newCaptchaChallenge(id + user.id);
+    challenge = newCaptchaChallenge(freshCaptchaSeed(deps));
     await deps.kv.set(keys.question, challenge.expected, { ttl: TTL.sentKey });
   }
   return {

@@ -301,13 +301,17 @@ const en = {
   'conditions.blockquote':
     'Meet the conditions below and tap «Join». The bot checks everything and gives you a token.',
   'conditions.subscription': 'Subscription to «{channel}»',
+  'conditions.subscriptionUnverifiable': 'Subscription to «{channel}» (unverifiable)',
   'conditions.captcha': 'Captcha',
   'conditions.premium': 'Telegram Premium required',
   'conditions.accountLevel':
     'Account level at least {level}: yours is {current}',
   'conditions.channelBoosts': 'Boost «{channel}» {count} times',
+  'conditions.channelBoostsDetail': 'Boost {required} times (yours is {have})',
   'conditions.countries': 'Countries',
   'conditions.countriesAllowed': 'Available only from: {countries}',
+  'conditions.countriesUnknown':
+    'Country could not be determined; available only from: {countries}',
   'conditions.oneDevice': 'One device, one entry',
   'conditions.oneDeviceNote':
     'One Telegram account can enter once.',
