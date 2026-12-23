@@ -1,12 +1,13 @@
 // Wizard session controller (session S3). Applies reducer actions to injected
 // stores. Channel resolve and post intake run here (async), then reduce.
 
-import { KEYS } from '../config.js';
+import { KEYS, LIMITS } from '../config.js';
 import { kvBudget, WIZARD_EVENT_TYPES } from '../fsm/wizard.js';
 import { resolveChannel } from '../channels/resolve.js';
 import { t } from '../i18n/t.js';
 import { launchEnqueuePlan, publishedPatch } from './publish.js';
 import { extractPost } from './post.js';
+import { authorizeOwner } from './owner.js';
 import { fallbackAtFrom, validateCreate } from './validate.js';
 import {
   DEFAULT_WIZARD_DATA,
@@ -16,6 +17,7 @@ import {
   renderWizLaunchConfirm,
 } from './wizardSteps.js';
 import { renderWizPosted, renderWizReview } from '../render/screens/wizard.js';
+import { renderNotYourGiveaway, renderOwnerNotice } from '../render/screens/owner.js';
 
 const reduce = createGiveawayReducer();
 
@@ -168,11 +170,32 @@ export async function handleWizardText(user, message, deps) {
   if (step === 'step1' || step === 'step2') {
     const resolved = await resolveInto(user, message, deps);
     if (!resolved.ok) {
+      const fallback = step === 'step2' ? 'wiz.step2.errRef' : 'wiz.step1.errRef';
+      const errorKey =
+        resolved.errorKey === 'wiz.step1.errRef' && step === 'step2' ? fallback : resolved.errorKey || fallback;
       const result = reduce(state, {
         type: WIZARD_EVENT_TYPES.CALLBACK,
         user,
         now: nowOf(deps),
-        arg: { op: 'fail' },
+        arg: { op: 'fail', errorKey },
+      });
+      const applied = await persistActions(user.tgId, result, deps);
+      return { ok: true, screen: renderFrom(applied), state: applied.state };
+    }
+    const preview = {
+      id: resolved.chat.id,
+      tgChatId: resolved.chat.id,
+      title: resolved.chat.title,
+      username: resolved.chat.username || null,
+      type: resolved.store.channels.insert.type,
+    };
+    const rejected = rejectChannelPick(state, preview);
+    if (rejected) {
+      const result = reduce(state, {
+        type: WIZARD_EVENT_TYPES.CALLBACK,
+        user,
+        now: nowOf(deps),
+        arg: { op: 'fail', errorKey: rejected },
       });
       const applied = await persistActions(user.tgId, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
@@ -182,11 +205,8 @@ export async function handleWizardText(user, message, deps) {
       resolved.channelRow = saved;
     }
     const channel = {
+      ...preview,
       id: (resolved.channelRow && resolved.channelRow.id) || resolved.chat.id,
-      tgChatId: resolved.chat.id,
-      title: resolved.chat.title,
-      username: resolved.chat.username || null,
-      type: resolved.store.channels.insert.type,
     };
     const result = reduce(state, {
       type: WIZARD_EVENT_TYPES.CALLBACK,
@@ -202,10 +222,10 @@ export async function handleWizardText(user, message, deps) {
     const extracted = extractPost(message);
     if (!extracted.ok) {
       const result = reduce(state, {
-        type: WIZARD_EVENT_TYPES.TEXT,
+        type: WIZARD_EVENT_TYPES.CALLBACK,
         user,
-        text: '',
         now: nowOf(deps),
+        arg: { op: 'fail', errorKey: extracted.errorKey || 'wiz.step3.errEmpty' },
       });
       const applied = await persistActions(user.tgId, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
@@ -236,12 +256,13 @@ export async function handleWizardCallback(user, parsed, deps) {
   if (action === 'keep') return confirmReplaceWizard(user, deps, false);
 
   const existing = await loadState(deps, user.tgId);
-  if (!existing && action !== 'confirmLaunch') return null;
-  const state = existing ? withClock(existing, user, deps) : null;
+  if (!existing) return null;
+  const state = withClock(existing, user, deps);
 
   if (action === 'back') {
     const result = reduce(state, { type: WIZARD_EVENT_TYPES.BACK, user, now: nowOf(deps) });
-    const applied = await persistActions(user.tgId, result, deps);
+    let applied = await persistActions(user.tgId, result, deps);
+    applied = await maybePersistReview(user, applied, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
   if (action === 'cancel') {
@@ -299,17 +320,44 @@ export async function handleWizardCallback(user, parsed, deps) {
     arg: payload,
   });
   let applied = await persistActions(user.tgId, result, deps);
-  if (applied.state && applied.state.data && applied.state.data.readyReview && applied.state.step === 'review') {
-    applied = await ensureDraftRow(user, applied, deps);
-  }
+  applied = await maybePersistReview(user, applied, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };
 }
 
+function rejectChannelPick(state, channel) {
+  if (!state || state.step !== 'step2' || !channel) return null;
+  const list = Array.isArray(state.data.requiredChannels) ? state.data.requiredChannels : [];
+  if (list.some((ch) => ch.tgChatId === channel.tgChatId)) return 'wiz.step2.duplicate';
+  if (list.length >= LIMITS.MAX_REQUIRED_CHANNELS) return 'wiz.step2.maxReached';
+  return null;
+}
+
+async function maybePersistReview(user, applied, deps) {
+  if (applied.state && applied.state.step === 'review') {
+    return ensureDraftRow(user, applied, deps);
+  }
+  return applied;
+}
+
+function draftSchedule(data) {
+  let createdAt = Number.isInteger(data.createdAt) ? data.createdAt : null;
+  if (
+    createdAt == null &&
+    data.endCondition === 'by_count' &&
+    Number.isInteger(data.fallbackAt)
+  ) {
+    createdAt = data.fallbackAt - LIMITS.FALLBACK_DRAW_DAYS * 86400;
+  }
+  if (createdAt == null) createdAt = data.nowUnix;
+  const fallbackAt = data.endCondition === 'by_count' ? fallbackAtFrom(createdAt) : null;
+  return { createdAt, fallbackAt };
+}
+
 async function ensureDraftRow(user, applied, deps) {
-  if (!deps.saveGiveaway) return applied;
+  if (!deps.saveGiveaway || !applied || !applied.state) return applied;
   const data = applied.state.data;
   const nowUnix = nowOf(deps);
-  const createdAt = data.createdAt || nowUnix;
+  const { createdAt, fallbackAt } = draftSchedule({ ...data, nowUnix });
   const payload = {
     ownerId: user.id,
     channel: data.channel && data.channel.id,
@@ -329,7 +377,7 @@ async function ensureDraftRow(user, applied, deps) {
     endCondition: data.endCondition,
     endAt: data.endAt ?? null,
     targetCount: data.targetCount ?? null,
-    fallbackAt: data.endCondition === 'by_count' ? fallbackAtFrom(createdAt) : null,
+    fallbackAt,
     resultsInChannel: data.resultsInChannel || 'separate_post',
     captchaOn: data.captchaOn !== false,
     premiumOnly: Boolean(data.premiumOnly),
@@ -339,13 +387,40 @@ async function ensureDraftRow(user, applied, deps) {
     createdAt,
     nowUnix,
   };
-  const check = validateCreate(payload);
-  if (!check.ok) return applied;
+  if (data.giveawayId) payload.id = data.giveawayId;
+  const check = validateCreate({ ...payload, requiredChannels: data.requiredChannels || [] });
+  if (!check.ok) {
+    const errorKey = (check.errors[0] && check.errors[0].errorKey) || 'errors.generic';
+    const nextState = {
+      ...applied.state,
+      data: { ...data, createdAt, fallbackAt, errorKey, readyReview: true },
+    };
+    if (deps.fsm) await deps.fsm.saveState(user.tgId, nextState);
+    return {
+      ...applied,
+      state: nextState,
+      screen: renderWizReview(user, nextState.data),
+      invalid: true,
+    };
+  }
   const row = await deps.saveGiveaway(payload, data.requiredChannels || []);
   const giveawayId = row && row.id;
+  if (!giveawayId) {
+    const nextState = {
+      ...applied.state,
+      data: { ...data, createdAt, fallbackAt, errorKey: 'errors.generic', readyReview: true },
+    };
+    if (deps.fsm) await deps.fsm.saveState(user.tgId, nextState);
+    return {
+      ...applied,
+      state: nextState,
+      screen: renderWizReview(user, nextState.data),
+      invalid: true,
+    };
+  }
   const nextState = {
     ...applied.state,
-    data: { ...data, giveawayId, createdAt, readyReview: false },
+    data: { ...data, giveawayId, createdAt, fallbackAt, errorKey: null, readyReview: false },
   };
   if (deps.fsm) await deps.fsm.saveState(user.tgId, nextState);
   return {
@@ -357,8 +432,39 @@ async function ensureDraftRow(user, applied, deps) {
 
 export async function showLaunchConfirm(user, giveawayId, deps) {
   const existing = await loadState(deps, user.tgId);
-  const data = existing ? withClock(existing, user, deps).data : {};
-  if (giveawayId) data.giveawayId = Number(giveawayId);
+  const nowUnix = nowOf(deps);
+  let data = existing ? withClock(existing, user, deps).data : { ...DEFAULT_WIZARD_DATA };
+  const idNum = Number(giveawayId);
+  if (Number.isInteger(idNum) && idNum > 0 && typeof deps.loadGiveaway === 'function') {
+    const row = await deps.loadGiveaway(idNum);
+    if (!row) {
+      return {
+        ok: false,
+        screen: renderOwnerNotice(user, { text: t(user.lang, 'errors.notFound') }),
+      };
+    }
+    if (!authorizeOwner(row, user.id).ok) {
+      return { ok: true, denied: true, screen: renderNotYourGiveaway(user) };
+    }
+    data = {
+      ...data,
+      giveawayId: idNum,
+      scheduledAt: row.scheduledAt ?? data.scheduledAt ?? null,
+      startMode: Number.isInteger(row.scheduledAt) ? 'sched' : data.startMode || 'now',
+    };
+    if (typeof deps.getChannel === 'function' && row.channel) {
+      const channel = await deps.getChannel(row.channel);
+      if (channel) data.channel = channel;
+    }
+  } else if (existing && existing.data && existing.data.giveawayId) {
+    data.giveawayId = existing.data.giveawayId;
+  }
+  if (deps.fsm) {
+    const next = existing
+      ? { ...existing, data: { ...existing.data, ...data }, updatedAt: nowUnix }
+      : { step: 'review', data, history: [], updatedAt: nowUnix };
+    await deps.fsm.saveState(user.tgId, next);
+  }
   return {
     ok: true,
     screen: renderWizLaunchConfirm(user, data),
@@ -367,23 +473,74 @@ export async function showLaunchConfirm(user, giveawayId, deps) {
 }
 
 async function launchFromState(user, state, deps) {
-  const data = state ? state.data : {};
   const nowUnix = nowOf(deps);
-  let giveaway = data.giveawayId && deps.loadGiveaway ? await deps.loadGiveaway(data.giveawayId) : null;
-  if (!giveaway && deps.saveGiveaway) {
+  let data = state ? state.data : {};
+  let giveawayId = data.giveawayId;
+  let giveaway =
+    giveawayId && typeof deps.loadGiveaway === 'function' ? await deps.loadGiveaway(giveawayId) : null;
+
+  if (!giveaway && state && deps.saveGiveaway) {
     const ensured = await ensureDraftRow(user, { state, screen: null, actions: [] }, deps);
-    giveaway = { id: ensured.state.data.giveawayId, ...ensured.state.data };
+    data = ensured.state && ensured.state.data ? ensured.state.data : data;
+    giveawayId = data.giveawayId;
+    if (!giveawayId) {
+      return {
+        ok: false,
+        reason: 'invalid_draft',
+        screen: ensured.screen || renderWizReview(user, data),
+        state: ensured.state,
+      };
+    }
+    giveaway =
+      typeof deps.loadGiveaway === 'function' ? await deps.loadGiveaway(giveawayId) : { id: giveawayId, ...data };
   }
-  if (!giveaway) return { ok: false, reason: 'no_draft' };
-  const plan = launchEnqueuePlan(
-    {
-      scheduledAt: data.startMode === 'sched' ? data.scheduledAt : null,
-    },
-    nowUnix,
-  );
-  if (typeof deps.updateGiveaway === 'function') {
-    await deps.updateGiveaway(giveaway.id, { status: plan.status, updatedAt: nowUnix, version: 1 });
+
+  if (!giveaway || giveaway.id == null) {
+    return {
+      ok: false,
+      reason: 'no_draft',
+      screen: state ? renderWizReview(user, { ...data, errorKey: 'errors.generic' }) : null,
+      state,
+    };
   }
+  if (!authorizeOwner(giveaway, user.id).ok) {
+    return { ok: true, denied: true, screen: renderNotYourGiveaway(user) };
+  }
+  if (giveaway.status !== 'draft') {
+    return {
+      ok: false,
+      reason: 'not_draft',
+      screen: renderManageCard(user, {
+        ...data,
+        giveawayId: giveaway.id,
+        status: giveaway.status,
+        participantsCount: giveaway.participantsCount || 0,
+        tokensCount: giveaway.tokensCount || 0,
+      }),
+    };
+  }
+
+  const plan = launchEnqueuePlan({ scheduledAt: giveaway.scheduledAt }, nowUnix);
+  const version = Number.isInteger(giveaway.version) ? giveaway.version : 0;
+  const patch = { status: plan.status, updatedAt: nowUnix, version: version + 1 };
+  if (typeof deps.updateGiveawayWhere === 'function') {
+    const result = await deps.updateGiveawayWhere(patch, {
+      id: giveaway.id,
+      version,
+      statusIn: ['draft'],
+    });
+    if (!result || !(Number(result.rowsAffected) > 0)) {
+      return {
+        ok: false,
+        reason: 'conflict',
+        screen: renderWizReview(user, { ...data, errorKey: 'validate.version' }),
+        state,
+      };
+    }
+  } else if (typeof deps.updateGiveaway === 'function') {
+    await deps.updateGiveaway(giveaway.id, patch);
+  }
+
   if (plan.enqueuePublish && typeof deps.enqueue === 'function') {
     await deps.enqueue('publishGiveaway', { giveawayId: giveaway.id });
     if (deps.kv && typeof deps.kv.incr === 'function') {

@@ -25,6 +25,7 @@ Every task must append its status here. Never edit or delete past entries.
 | one-mini-app spec | done — Features/technical/QA/plan: one Mini App, two pages; games later in same app | 2026-12-22 | Specs + S8 leftovers only; S1–S7 code already one origin. See details below. |
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
 | S9 | done — hardening after ship; staging first full push + one safe migrate | 2026-12-22 | import-lint families + SEC-01..09 + 3-lang battery + M/D rehearsals; 427 tests; staging app9201387978 revision 3; see details below. |
+| wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1561,3 +1562,19 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 ## Staging push — banner/lang/giveaways (2026-12-22)
 
 **Status:** done. `npx tgcloud push` to `app9201387978` (revision **6**). Webhook in sync; working tree clean vs cloud; static `https://app9201387978.tgcloud.ai/` up to date. `tasks/botSetup` cached `banner:file_id`. Never `--force`; no migrate.
+
+## Wizard launch, draft reuse, and validation errors (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- Invalid review drafts no longer launch: `ensureDraftRow` surfaces `validateCreate` errors, keeps FSM state, and `launchFromState` refuses to fabricate `id: undefined` or delete the wizard.
+- Returning to review updates the existing draft row (`saveGiveaway` upsert by id) instead of inserting orphan `giveaways` / `giveaway_channels` rows.
+- Launch uses a guarded `draft` + version update, bumps version, checks ownership, and derives immediate vs scheduled from the loaded row's `scheduledAt`.
+- `showLaunchConfirm` persists `giveawayId` and rejects missing/foreign drafts; `confirmLaunch` requires FSM state.
+- Step-2 channel picks validate duplicate/max before `storeChannel`.
+- Resolve / post-intake / `adminErrorKey` keep the real error keys (`errNotAdmin`, `errCannotPost`, `errCannotSend`, `errUnverifiable`, `wiz.step3.errMedia`).
+- `validate.*` keys exist in en/fa/ru; review screen renders `errorKey`.
+- by_count `fallbackAt` stays anchored to the step-7 timestamp / stored `createdAt`.
+
+**Gates:** `npm run test-unit` 444 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.

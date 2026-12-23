@@ -245,9 +245,29 @@ export async function createPlatformDeps() {
       return true;
     },
     async saveGiveaway(payload, required) {
-      const { nowUnix: _now, requiredChannels: _rc, ...row } = payload;
+      const { id: existingId, nowUnix: _now, requiredChannels: _rc, ...row } = payload;
       void _now;
       void _rc;
+      const writeLinks = async (giveawayId) => {
+        await db.delete(giveawayChannels).where(eq(giveawayChannels.giveawayId, giveawayId)).run();
+        if (!Array.isArray(required)) return;
+        for (const ch of required) {
+          if (!ch || !ch.id) continue;
+          await db
+            .insert(giveawayChannels)
+            .values({ giveawayId, channelId: ch.id })
+            .run();
+        }
+      };
+      if (existingId) {
+        const current = await db.select().from(giveaways).where(eq(giveaways.id, existingId)).get();
+        if (!current || current.ownerId !== payload.ownerId || current.status !== 'draft') {
+          return current;
+        }
+        await db.update(giveaways).set(row).where(eq(giveaways.id, existingId)).run();
+        await writeLinks(existingId);
+        return { ...current, ...row, id: existingId };
+      }
       await db.insert(giveaways).values(row).run();
       const createdRows = await db
         .select()
@@ -255,15 +275,7 @@ export async function createPlatformDeps() {
         .where(eq(giveaways.ownerId, payload.ownerId))
         .all();
       const created = createdRows && createdRows.length ? createdRows[createdRows.length - 1] : null;
-      if (created && Array.isArray(required)) {
-        for (const ch of required) {
-          if (!ch || !ch.id) continue;
-          await db
-            .insert(giveawayChannels)
-            .values({ giveawayId: created.id, channelId: ch.id })
-            .run();
-        }
-      }
+      if (created) await writeLinks(created.id);
       return created;
     },
     loadGiveaway(id) {

@@ -202,7 +202,13 @@ export async function resolveChannel(input, api, ctx) {
   try {
     member = await client.getChatMember(chat.id, ctx.botId);
   } catch {
-    return { ok: false, errorKey: 'wiz.step1.errRef', plan, parsed, reason: ADMIN_REASONS.UNVERIFIABLE };
+    return {
+      ok: false,
+      errorKey: adminErrorKey({ ok: false, reason: ADMIN_REASONS.UNVERIFIABLE }),
+      plan,
+      parsed,
+      reason: ADMIN_REASONS.UNVERIFIABLE,
+    };
   }
 
   const admin = adminCheck(member, chat.type);
