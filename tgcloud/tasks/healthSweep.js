@@ -4,7 +4,7 @@ import { api, kv } from 'sdk';
 import db, { eq } from 'sdk/db';
 import { adminAudit, admins, drafts, giveaways, tokenLedger, users } from '../schema.js';
 import { KEYS, SUPER_ADMIN_TG_IDS } from '../lib/config.js';
-import { ensureBootstrapSupers, planHealth } from '../lib/admin.js';
+import { ensureBootstrapSupers, healthAlertText, planHealth } from '../lib/admin.js';
 import { createSendLayer } from '../lib/telegram/send.js';
 
 export default async function healthSweep() {
@@ -49,12 +49,13 @@ export default async function healthSweep() {
     if (!seen.has(Number(tgId))) supers.push({ tgId });
   }
   const send = createSendLayer(api);
-  const text = `Health: drift ${plan.drifts.length}, stuck verifying ${plan.stuckVerifying.length}, stale drafts ${plan.staleDrafts.length}`;
+  const langByTgId = new Map(userRows.map((row) => [Number(row.tgId), row.lang || 'en']));
   for (const admin of supers) {
+    const lang = langByTgId.get(Number(admin.tgId)) || 'en';
     await send.send(admin.tgId, {
-      blocks: [{ type: 'paragraph', text }],
+      blocks: [{ type: 'paragraph', text: healthAlertText(lang, plan) }],
       replyMarkup: null,
-      meta: { screen: 'healthAlert', lang: 'en' },
+      meta: { screen: 'healthAlert', lang },
     });
   }
   try {

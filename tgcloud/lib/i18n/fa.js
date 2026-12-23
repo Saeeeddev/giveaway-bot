@@ -542,6 +542,7 @@ const fa = {
   'validate.notEditable': 'این قرعه‌کشی دیگر قابل ویرایش نیست.',
   'validate.friendsOnlyLocked': 'گزینه فقط دوستان هنگام اجرای قرعه‌کشی قابل تغییر نیست.',
   'validate.scheduledAtLocked': 'زمان شروع زمان‌بندی‌شده فقط قبل از شروع قرعه‌کشی قابل تغییر است.',
+  'admin.healthAlert': 'سلامت: انحراف {drift}، تأیید گیرکرده {stuck}، پیش‌نویس کهنه {drafts}',
 
   'results.more': '+{n} بیشتر',
   'results.participants.one': '{n} شرکت‌کننده',

@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { processCallback, processMessage } from '../../../tgcloud/lib/bot/pipeline.js';
+import { isUniqueConstraintError, processCallback, processMessage } from '../../../tgcloud/lib/bot/pipeline.js';
 import { t } from '../../../tgcloud/lib/i18n/t.js';
 import { KEYS } from '../../../tgcloud/lib/config.js';
 
@@ -304,5 +304,61 @@ describe('flood + /q harness', () => {
       deps,
     );
     assert.equal(result.reason, 'harness_disabled');
+  });
+});
+
+describe('pipeline diagnostics and chat routing', () => {
+  test('unexpected edit errors are not treated as a fresh send', async () => {
+    const deps = memoryDeps();
+    deps.send.edit = async () => {
+      throw { code: 500, description: 'Internal Server Error' };
+    };
+    await processMessage(msg(), deps);
+    const before = deps.sent.length;
+    const result = await processCallback(
+      {
+        id: 'cb-500',
+        from: { id: 901, first_name: 'A', language_code: 'en' },
+        message: { chat: { id: 901 }, message_id: 9 },
+        data: 'menu:giveaways',
+      },
+      deps,
+    );
+    assert.equal(result.screen, 'error');
+    assert.equal(deps.kvStore.get(KEYS.errKey('pipeline')), 1);
+    assert.equal(deps.sent.slice(before).some((row) => row.op === 'send'), true);
+  });
+
+  test('SQLite unique errors retry referral code assignment', async () => {
+    assert.equal(isUniqueConstraintError({ message: 'UNIQUE constraint failed: users.referral_code' }), true);
+    assert.equal(isUniqueConstraintError({ code: 'SQLITE_CONSTRAINT' }), true);
+    assert.equal(isUniqueConstraintError({ code: 500, message: 'disk I/O error' }), false);
+    const deps = memoryDeps();
+    let attempts = 0;
+    deps.saveReferralCode = async (userId, code) => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw { message: 'UNIQUE constraint failed: users.referral_code' };
+      }
+      const user = [...deps.users.values()].find((row) => row.id === userId);
+      if (user) user.referralCode = code;
+    };
+    await processMessage(msg(), deps);
+    assert.equal(attempts, 2);
+    const user = [...deps.users.values()][0];
+    assert.equal(typeof user.referralCode, 'string');
+  });
+
+  test('group chats stay out of the private command pipeline', async () => {
+    const deps = memoryDeps();
+    const result = await processMessage(
+      msg({
+        chat: { id: -1001, type: 'supergroup' },
+        text: '/admin',
+      }),
+      deps,
+    );
+    assert.equal(result.ignored, true);
+    assert.equal(deps.users.size, 0);
   });
 });

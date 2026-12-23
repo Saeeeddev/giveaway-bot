@@ -2,6 +2,7 @@
 
 import { SUPER_ADMIN_TG_IDS, isSuperAdminTgId } from './config.js';
 import { WIZARD_TTL_SEC } from './fsm/wizard.js';
+import { t } from './i18n/t.js';
 import { reconciliationPredicate, sumLedger } from './wallet/ledger.js';
 
 export { SUPER_ADMIN_TG_IDS, isSuperAdminTgId };
@@ -164,4 +165,16 @@ export function planHealth({
     staleDrafts: staleDrafts.map((row) => row.id ?? row.userId),
     alert: drifts.length > 0 || stuck.length > 0,
   };
+}
+
+/**
+ * Localized daily health alert for super-admins.
+ */
+export function healthAlertText(lang, plan) {
+  const safe = plan && typeof plan === 'object' ? plan : {};
+  return t(lang || 'en', 'admin.healthAlert', {
+    drift: Array.isArray(safe.drifts) ? safe.drifts.length : 0,
+    stuck: Array.isArray(safe.stuckVerifying) ? safe.stuckVerifying.length : 0,
+    drafts: Array.isArray(safe.staleDrafts) ? safe.staleDrafts.length : 0,
+  });
 }
