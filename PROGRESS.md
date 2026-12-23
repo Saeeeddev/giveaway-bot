@@ -30,6 +30,7 @@ Every task must append its status here. Never edit or delete past entries.
 | captcha-i18n-conditions-fix | done — captcha fails closed on missing/expired challenge, uses fresh secure seeds, and condition details are localized with raw-row channel resolution | 2026-12-23 | evaluateCaptcha validates expected/answer integers; handleGetGiveaway uses secureSeed; entry.js uses t() + checks.requiredChannels; 454 tests; see details below. |
 | platform-publish-fix | done — giveaway insert identity, atomic optimistic updates, publish claims, and due sweeps | 2026-12-23 | `returning()` insert; guarded `updateGiveawayWhere`; 403 marks `users.blocked`; due-then-cap sweep; publish/cancel claim release; 457 tests; see details below. |
 | pipeline-handlers-fix | done — pipeline errors are counted, group commands stay private, referral unique retries, health alerts localized | 2026-12-23 | deliver only fresh-sends on `action:'fresh'`; `err:pipeline` on handler failures; SQLite unique detection; ignore non-private messages; `admin.healthAlert` en/fa/ru; 461 tests; see details below. |
+| staging-push-latest | done — staging bot now runs the latest pipeline-handlers tree | 2026-12-23 | `npx tgcloud push` to `app9201387978` revision **8**; Mini App rebuilt; schema dry-run clean; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1642,3 +1643,9 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **Audit re-check (2026-12-23):** wizard launch/draft/locking/confirm/channel-persist/error keys/validate i18n/fallbackAt; channel resolve object params + L10 + join lock; captcha fail-closed + secure seed + localized conditions; platform returning/atomic update/onBlocked/premium/N+1; publish claim/status, due sweep, count debounce, cancel retry — all present on this branch. Remaining listed pipeline items fixed above.
 
 **Gates:** `npm run test-unit` 461 pass / 0 fail; `npm run i18n-parity` en=433 fa=433 ru=433; `npm run import-lint` green. No staging push in this fix.
+
+## Staging push — latest audit fixes (2026-12-23)
+
+**Status:** done. `npx tgcloud push` to `app9201387978` (revision **8**). Webhook in sync; working tree clean vs cloud; static `https://app9201387978.tgcloud.ai/` serves `assets/index-Cm056V1A.js`. Deployed from `cursor/fix-pipeline-handlers-c93c` (`acc1083`), which includes `main` channel/captcha fixes plus the platform/publish and pipeline/handler fixes. Never `--force`; no migrate. `npm run migrate-dryrun` reported no pending schema changes.
+
+**Gates:** `npm run test-unit` 461 pass / 0 fail; `npm run i18n-parity` en=433 fa=433 ru=433; `npm run import-lint` green; `npm run miniapp-build` + `npm run bundle-budget` ok.
