@@ -33,11 +33,13 @@ export async function createDrawTaskDeps(extra = {}) {
     now: unixNow,
     conditionChecks: {
       async membership(channel, user) {
+        const botIsAdmin = Boolean(channel && channel.isBotAdmin === true);
+        if (!botIsAdmin) return { met: false, unverifiable: true };
         const chatId = channel.tgChatId ?? channel.id;
         const tgId = user.tgId ?? user.id;
         try {
           const member = await api.getChatMember({ chat_id: chatId, user_id: tgId });
-          return membershipStatus(member, { botIsAdmin: true });
+          return membershipStatus(member, { botIsAdmin });
         } catch {
           return { met: false, unverifiable: true };
         }

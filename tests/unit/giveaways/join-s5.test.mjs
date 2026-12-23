@@ -26,8 +26,8 @@ import { localCalendarDate } from '../../../tgcloud/lib/users/timezone.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const NOW = 1_800_000_000;
-const CH_A = { id: 11, tgChatId: -10011, title: 'Alpha', username: 'alpha' };
-const CH_B = { id: 22, tgChatId: -10022, title: 'Beta', username: 'beta' };
+const CH_A = { id: 11, tgChatId: -10011, title: 'Alpha', username: 'alpha', isBotAdmin: true };
+const CH_B = { id: 22, tgChatId: -10022, title: 'Beta', username: 'beta', isBotAdmin: true };
 
 function collect(value, out = []) {
   if (typeof value === 'string') out.push(value);
@@ -316,6 +316,7 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     assert.equal(deps.participants.length, 1);
     assert.equal(deps.ledger[0].reason, 'join');
     assert.equal(deps.ledger[0].amount, 1);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, 1)), false);
     let code = null;
     try {
       await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
@@ -325,6 +326,35 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     assert.equal(code, JOIN_CODES.ALREADY_JOINED);
     assert.equal(deps.participants.length, 1);
     assert.equal(deps.ledger.length, 1);
+  });
+
+  test('in-flight lock rejects a concurrent duplicate join', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const userRow = await deps.upsertUser({ id: 501, first_name: 'P' });
+    deps.cacheStore.set(KEYS.lockJoinKey(2908, userRow.id), 1);
+    let err = null;
+    try {
+      await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    } catch (error) {
+      err = error;
+    }
+    assert.equal(err && err.code, JOIN_CODES.ALREADY_JOINED);
+    assert.equal(deps.participants.length, 0);
+    assert.equal(deps.ledger.length, 0);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, userRow.id)), true);
+  });
+
+  test('join lock is released when the join fails after claiming', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    deps.insertParticipant = async () => {
+      throw new Error('insert failed');
+    };
+    await assert.rejects(() => handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps), /insert failed/);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, 1)), false);
+    assert.equal(deps.participants.length, 0);
+    assert.equal(deps.ledger.length, 0);
   });
 
   test('verifying status is GIVEAWAY_ENDED', async () => {
@@ -400,6 +430,20 @@ describe('E-06 verifyTask subscription', () => {
     const second = await handleVerifyTask({ giveawayId: 2908, taskKey: 'sub_11' }, ctx(), deps);
     assert.equal(second.met, true);
     assert.equal(second.idempotent, true);
+  });
+
+  test('bot not admin is unverifiable and skips getChatMember', async () => {
+    const channel = { ...CH_A, isBotAdmin: false };
+    const gw = runningGw({ captchaOn: false, requiredChannels: [channel] });
+    const deps = memoryJoinDeps({
+      giveaways: [gw],
+      chatMembers: { '501:-10011': { status: 'member' } },
+    });
+    const out = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const sub = out.conditions.find((row) => row.key === CONDITION_KEYS.SUBSCRIPTION);
+    assert.equal(sub.met, false);
+    assert.equal(sub.unverifiable, true);
+    assert.equal(deps.getChatMemberCalls.length, 0);
   });
 });
 

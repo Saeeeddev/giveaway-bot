@@ -55,13 +55,15 @@ function memoryWizardDeps(extra = {}) {
       },
     },
     api: {
-      async getChat(ref) {
+      async getChat(params) {
+        const ref = params && params.chat_id;
         if (ref === '@memezone' || ref === -1001) {
           return { id: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' };
         }
         throw new Error('not found');
       },
-      async getChatMember() {
+      async getChatMember(params) {
+        assert.deepEqual(params, { chat_id: -1001, user_id: 99 });
         return { status: 'administrator', can_post_messages: true, user: { id: 99, is_bot: true } };
       },
     },

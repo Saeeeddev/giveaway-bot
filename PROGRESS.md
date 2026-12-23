@@ -26,6 +26,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
 | S9 | done — hardening after ship; staging first full push + one safe migrate | 2026-12-22 | import-lint families + SEC-01..09 + 3-lang battery + M/D rehearsals; 427 tests; staging app9201387978 revision 3; see details below. |
 | wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
+| channel-api-join-lock-fix | done — channel resolve uses Bot API object params, keeps API error details, honors L10 bot-admin state, and enforces the join lock | 2026-12-23 | resolve getChat/getChatMember params + apiError; membershipLive/drawPlatform use channel.isBotAdmin; cache.add join lock gates and releases; 449 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1578,3 +1579,14 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - by_count `fallbackAt` stays anchored to the step-7 timestamp / stored `createdAt`.
 
 **Gates:** `npm run test-unit` 444 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.
+
+## Channel resolve API params, L10 membership, join lock (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- `resolveChannel` calls `getChat({ chat_id })` and `getChatMember({ chat_id, user_id })`; failed calls keep `apiError` details (`code`, `description`, `method`) instead of swallowing them.
+- `membershipLive` and draw-time `conditionChecks.membership` use `channel.isBotAdmin` (L10) instead of a hardcoded `botIsAdmin: true`; non-admin channels are unverifiable and skip `getChatMember`.
+- `handleJoinGiveaway` enforces the `cache.add` join lock: a failed claim throws `ALREADY_JOINED`, and the claim is released in `finally` on every exit.
+
+**Gates:** `npm run test-unit` 449 pass / 0 fail; `npm run import-lint` green (103 modules); no staging push in this fix.

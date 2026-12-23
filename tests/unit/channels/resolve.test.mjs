@@ -150,13 +150,12 @@ describe('resolve decision table', () => {
 
   test('resolveChannel succeeds when bot can post; stores channels + user_channels', async () => {
     const api = {
-      getChat: async (ref) => {
-        assert.equal(ref, '@NewsChan');
+      getChat: async (params) => {
+        assert.deepEqual(params, { chat_id: '@NewsChan' });
         return { id: -1001, title: 'News', username: 'NewsChan', type: 'channel' };
       },
-      getChatMember: async (chatId, botId) => {
-        assert.equal(chatId, -1001);
-        assert.equal(botId, 99);
+      getChatMember: async (params) => {
+        assert.deepEqual(params, { chat_id: -1001, user_id: 99 });
         return { status: 'administrator', can_post_messages: true };
       },
     };
@@ -196,5 +195,49 @@ describe('resolve decision table', () => {
     const result = await resolveChannel(-10050, api, { botId: 1, userId: 2, nowUnix: 10 });
     assert.equal(result.ok, false);
     assert.equal(result.reason, ADMIN_REASONS.CANNOT_SEND);
+  });
+
+  test('getChat failure preserves API error details', async () => {
+    const api = {
+      getChat: async () => {
+        const error = new Error('Bad Request: chat not found');
+        error.code = 400;
+        error.description = 'Bad Request: chat not found';
+        error.method = 'getChat';
+        throw error;
+      },
+      getChatMember: async () => ({ status: 'administrator', can_post_messages: true }),
+    };
+    const result = await resolveChannel('@Missing', api, { botId: 99, userId: 7, nowUnix: 10 });
+    assert.equal(result.ok, false);
+    assert.equal(result.errorKey, 'wiz.step1.errRef');
+    assert.equal(result.reason, 'api_get_chat_failed');
+    assert.deepEqual(result.apiError, {
+      code: 400,
+      description: 'Bad Request: chat not found',
+      method: 'getChat',
+    });
+  });
+
+  test('getChatMember failure preserves API error details as unverifiable', async () => {
+    const api = {
+      getChat: async () => ({ id: -1001, title: 'News', type: 'channel' }),
+      getChatMember: async () => {
+        const error = new Error('Forbidden: bot is not a member of the channel chat');
+        error.code = 403;
+        error.description = 'Forbidden: bot is not a member of the channel chat';
+        error.method = 'getChatMember';
+        throw error;
+      },
+    };
+    const result = await resolveChannel('@NewsChan', api, { botId: 99, userId: 7, nowUnix: 10 });
+    assert.equal(result.ok, false);
+    assert.equal(result.errorKey, 'wiz.step1.errUnverifiable');
+    assert.equal(result.reason, ADMIN_REASONS.UNVERIFIABLE);
+    assert.deepEqual(result.apiError, {
+      code: 403,
+      description: 'Forbidden: bot is not a member of the channel chat',
+      method: 'getChatMember',
+    });
   });
 });

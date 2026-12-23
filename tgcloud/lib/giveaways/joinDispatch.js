@@ -54,6 +54,8 @@ async function captchaMet(giveaway, user, deps) {
 }
 
 async function membershipLive(channel, user, deps) {
+  const botIsAdmin = Boolean(channel && channel.isBotAdmin === true);
+  if (!botIsAdmin) return { unverifiable: true, met: false };
   const chatId = channel.tgChatId ?? channel.id;
   const uid = user.tgId ?? user.id;
   const key = membershipMemoKey(uid, chatId);
@@ -66,7 +68,7 @@ async function membershipLive(channel, user, deps) {
   }
   try {
     const member = await deps.api.getChatMember({ chat_id: chatId, user_id: uid });
-    const decided = membershipStatus(member, { botIsAdmin: true });
+    const decided = membershipStatus(member, { botIsAdmin });
     const live = { met: decided.met, status: decided.status };
     if (deps.cache && typeof deps.cache.set === 'function') {
       await deps.cache.set(key, live, { ttl: TTL.subsKey });
@@ -257,62 +259,67 @@ export async function handleJoinGiveaway(input, ctx, deps) {
   throwJoin(eligibility, user.lang);
 
   const lockKey = KEYS.lockJoinKey(giveawayId, user.id);
+  let lockHeld = false;
   if (deps.cache && typeof deps.cache.add === 'function') {
-    await deps.cache.add(lockKey, 1, { ttl: TTL.lockJoinKey });
+    const claimed = await deps.cache.add(lockKey, 1, { ttl: TTL.lockJoinKey });
+    if (!claimed) throw joinError(JOIN_CODES.ALREADY_JOINED);
+    lockHeld = true;
   }
 
-  const fp = advisoryFingerprint({
-    platform: input.platform,
-    tgwVersion: input.tgw_version || input.version,
-    userId: user.id,
-  });
-  if (deps.kv && typeof deps.kv.add === 'function') {
-    await deps.kv.add(fp.key, 1, { ttl: TTL.devKey });
-  }
+  try {
+    const fp = advisoryFingerprint({
+      platform: input.platform,
+      tgwVersion: input.tgw_version || input.version,
+      userId: user.id,
+    });
+    if (deps.kv && typeof deps.kv.add === 'function') {
+      await deps.kv.add(fp.key, 1, { ttl: TTL.devKey });
+    }
 
-  const insert = deps.insertParticipant
-    ? await deps.insertParticipant({
-        giveawayId,
-        userId: user.id,
-        deviceFp: fp.fp,
-        tasks: { captcha: giveaway.captchaOn ? 'done' : undefined },
-      })
-    : { inserted: true };
+    const insert = deps.insertParticipant
+      ? await deps.insertParticipant({
+          giveawayId,
+          userId: user.id,
+          deviceFp: fp.fp,
+          tasks: { captcha: giveaway.captchaOn ? 'done' : undefined },
+        })
+      : { inserted: true };
 
-  if (insert && insert.inserted === false) {
-    if (deps.cache && typeof deps.cache.delete === 'function') await deps.cache.delete(lockKey);
-    throw joinError(JOIN_CODES.ALREADY_JOINED);
-  }
+    if (insert && insert.inserted === false) {
+      throw joinError(JOIN_CODES.ALREADY_JOINED);
+    }
 
-  const grant = grantJoinToken({ userId: user.id, giveawayId });
-  if (deps.kv && deps.tokenLedger) {
-    await applyGrant(
-      { kv: deps.kv, tokenLedger: deps.tokenLedger },
-      { ledger: grant, userId: user.id },
-    );
-  }
+    const grant = grantJoinToken({ userId: user.id, giveawayId });
+    if (deps.kv && deps.tokenLedger) {
+      await applyGrant(
+        { kv: deps.kv, tokenLedger: deps.tokenLedger },
+        { ledger: grant, userId: user.id },
+      );
+    }
 
-  let count = (giveaway.participantsCount || 0) + 1;
-  if (deps.kv && typeof deps.kv.incr === 'function') {
-    count = await deps.kv.incr(countKey(giveawayId), 1);
-  }
-  if (typeof deps.updateGiveaway === 'function') {
-    await deps.updateGiveaway(giveawayId, { participantsCount: count });
-  }
-  if (typeof deps.enqueue === 'function') {
-    await deps.enqueue('updateParticipantCount', { giveawayId });
-    if (
-      giveaway.endCondition === 'by_count' &&
-      Number.isInteger(giveaway.targetCount) &&
-      count >= giveaway.targetCount
-    ) {
-      await deps.enqueue('drawGiveaway', { giveawayId });
+    let count = (giveaway.participantsCount || 0) + 1;
+    if (deps.kv && typeof deps.kv.incr === 'function') {
+      count = await deps.kv.incr(countKey(giveawayId), 1);
+    }
+    if (typeof deps.updateGiveaway === 'function') {
+      await deps.updateGiveaway(giveawayId, { participantsCount: count });
+    }
+    if (typeof deps.enqueue === 'function') {
+      await deps.enqueue('updateParticipantCount', { giveawayId });
+      if (
+        giveaway.endCondition === 'by_count' &&
+        Number.isInteger(giveaway.targetCount) &&
+        count >= giveaway.targetCount
+      ) {
+        await deps.enqueue('drawGiveaway', { giveawayId });
+      }
+    }
+    return { joined: true, participantsCount: count, token: 1 };
+  } finally {
+    if (lockHeld && deps.cache && typeof deps.cache.delete === 'function') {
+      await deps.cache.delete(lockKey);
     }
   }
-  if (deps.cache && typeof deps.cache.delete === 'function') {
-    await deps.cache.delete(lockKey);
-  }
-  return { joined: true, participantsCount: count, token: 1 };
 }
 
 export async function handleGetMyStatus(input, ctx, deps) {
