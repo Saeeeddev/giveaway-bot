@@ -538,6 +538,7 @@ const ru = {
   'validate.notEditable': 'Этот розыгрыш больше нельзя редактировать.',
   'validate.friendsOnlyLocked': 'Режим «только друзья» нельзя менять, пока розыгрыш идёт.',
   'validate.scheduledAtLocked': 'Запланированное время старта можно менять только до начала розыгрыша.',
+  'admin.healthAlert': 'Состояние: расхождение {drift}, зависшая проверка {stuck}, устаревшие черновики {drafts}',
 
   'results.more': '+{n} ещё',
   'results.participants.one': '{n} участник',

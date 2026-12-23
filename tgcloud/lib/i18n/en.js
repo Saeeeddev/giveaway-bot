@@ -536,6 +536,7 @@ const en = {
   'validate.notEditable': 'This giveaway can no longer be edited.',
   'validate.friendsOnlyLocked': 'Friends only cannot be changed while the giveaway is running.',
   'validate.scheduledAtLocked': 'The scheduled start time can only be changed before the giveaway starts.',
+  'admin.healthAlert': 'Health: drift {drift}, stuck verifying {stuck}, stale drafts {drafts}',
 
   'results.more': '+{n} more',
   'results.participants.one': '{n} participant',

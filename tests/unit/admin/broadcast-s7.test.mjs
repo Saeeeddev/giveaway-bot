@@ -19,6 +19,7 @@ import {
   AUDIT_ACTIONS,
   lastAuditPage,
   overviewCounters,
+  healthAlertText,
   planHealth,
   resolveAdminRole,
 } from '../../../tgcloud/lib/admin.js';
@@ -342,6 +343,13 @@ describe('health sweep planner', () => {
     assert.equal(plan.drifts[0].drift, 3);
     assert.deepEqual(plan.stuckVerifying, [9]);
     assert.equal(plan.alert, true);
+  });
+
+  test('health alert text is localized', () => {
+    const plan = { drifts: [1], stuckVerifying: [9], staleDrafts: [3] };
+    assert.match(healthAlertText('en', plan), /drift 1/);
+    assert.match(healthAlertText('fa', plan), /انحراف 1/);
+    assert.match(healthAlertText('ru', plan), /расхождение 1/);
   });
 });
 

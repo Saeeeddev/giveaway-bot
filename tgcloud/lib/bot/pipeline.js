@@ -40,6 +40,27 @@ async function withLang(deps, user, from) {
   return { ...user, lang };
 }
 
+export function isUniqueConstraintError(error) {
+  if (!error) return false;
+  const parts = [error.code, error.type, error.message, error.description, error.constraint];
+  if (error.cause && typeof error.cause === 'object') {
+    parts.push(error.cause.code, error.cause.type, error.cause.message, error.cause.description);
+  }
+  const text = parts.filter((part) => part != null && part !== '').join(' ');
+  return /unique|SQLITE_CONSTRAINT/i.test(text);
+}
+
+async function recordPipelineError(deps, error) {
+  if (error) console.error(error);
+  if (deps && deps.kv && typeof deps.kv.incr === 'function') {
+    try {
+      await deps.kv.incr(KEYS.errKey('pipeline'), 1);
+    } catch (counterError) {
+      console.error(counterError);
+    }
+  }
+}
+
 async function ensureReferralCode(deps, user) {
   if (user.referralCode) return user;
   if (typeof deps.saveReferralCode !== 'function') return user;
@@ -49,8 +70,7 @@ async function ensureReferralCode(deps, user) {
       await deps.saveReferralCode(user.id, code);
       return { ...user, referralCode: code };
     } catch (error) {
-      const dup = error && (error.code === 'UNIQUE' || error.code === 'uq');
-      if (!dup) throw error;
+      if (!isUniqueConstraintError(error)) throw error;
     }
   }
   return user;
@@ -65,12 +85,7 @@ function referralLink(deps, code) {
 async function deliver(deps, ctx, screen) {
   if (deps.send && ctx.chatId != null) {
     if (ctx.edit && ctx.messageId != null) {
-      let edited;
-      try {
-        edited = await deps.send.edit(ctx.chatId, ctx.messageId, screen);
-      } catch {
-        edited = { ok: false, action: 'fresh' };
-      }
+      const edited = await deps.send.edit(ctx.chatId, ctx.messageId, screen);
       if (edited && edited.ok === false && edited.action === 'fresh') {
         await deps.send.send(ctx.chatId, screen);
       }
@@ -174,6 +189,10 @@ export async function processMessage(message, deps) {
   if (!from || !Number.isFinite(from.id)) {
     return { ok: false, reason: 'no_from' };
   }
+  const chatType = message.chat && message.chat.type;
+  if (chatType && chatType !== 'private') {
+    return { ok: true, ignored: true };
+  }
   const chatId = message.chat && message.chat.id;
   const ctx = { chatId, messageId: message.message_id, edit: false };
   const parsed = parseCommand(message.text);
@@ -254,7 +273,8 @@ export async function processMessage(message, deps) {
       if (handled && handled.screen) return deliver(deps, ctx, handled.screen);
     }
     return show(deps, ctx, user, 'mainMenu');
-  } catch {
+  } catch (error) {
+    await recordPipelineError(deps, error);
     return deliver(deps, ctx, screens.genericError(user));
   }
 }
@@ -421,14 +441,15 @@ export async function processCallback(query, deps) {
 
     await answer();
     return { ok: true, noop: true };
-  } catch {
+  } catch (error) {
+    await recordPipelineError(deps, error);
     try {
       await answer();
     } catch {
       // answerCallbackQuery must be attempted even on failure
     }
     const fallback = { lang: 'en', tgId: from ? from.id : 0 };
-    return deliver(deps, ctx, screens.genericError(fallback));
+    return deliver(deps, { ...ctx, edit: false }, screens.genericError(fallback));
   }
 }
 

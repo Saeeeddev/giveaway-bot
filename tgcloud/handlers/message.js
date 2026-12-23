@@ -8,8 +8,7 @@ export default async function messageHandler(message) {
   if (!message || !message.from) return { ok: true, ignored: true };
   const type = message.chat && message.chat.type;
   if (type && type !== 'private') {
-    const text = typeof message.text === 'string' ? message.text : '';
-    if (!text.startsWith('/')) return { ok: true, ignored: true };
+    return { ok: true, ignored: true };
   }
   const deps = await createPlatformDeps();
   return processMessage(message, deps);
