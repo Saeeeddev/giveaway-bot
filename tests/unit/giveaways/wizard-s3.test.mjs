@@ -2,9 +2,21 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { extractPost } from '../../../tgcloud/lib/giveaways/post.js';
-import { claimPublish, joinDeepLink, launchEnqueuePlan, planChannelPost } from '../../../tgcloud/lib/giveaways/publish.js';
-import { planDueGiveaways, planOrphans, planStaleWizards } from '../../../tgcloud/lib/giveaways/sweeps.js';
-import { joinButtonLabel, shouldEditParticipantCount } from '../../../tgcloud/lib/giveaways/participantCount.js';
+import {
+  canPublishGiveaway,
+  claimPublish,
+  joinDeepLink,
+  launchEnqueuePlan,
+  planChannelPost,
+  releasePublish,
+  usableBotUsername,
+} from '../../../tgcloud/lib/giveaways/publish.js';
+import { planDueGiveaways, planOrphans, planStaleWizards, planSweepScan } from '../../../tgcloud/lib/giveaways/sweeps.js';
+import {
+  joinButtonLabel,
+  planParticipantCountDebounce,
+  shouldEditParticipantCount,
+} from '../../../tgcloud/lib/giveaways/participantCount.js';
 import {
   handleWizardCallback,
   handleWizardText,
@@ -249,6 +261,35 @@ describe('K-01 / K-02 publish', () => {
     assert.equal(first.claimed, true);
     assert.equal(second.claimed, false);
     assert.equal(first.key, KEYS.sentKey('publish', 1024));
+    const released = await releasePublish(
+      {
+        async delete(key) {
+          return kv.delete(key);
+        },
+      },
+      1024,
+    );
+    assert.equal(released, true);
+    const third = await claimPublish({ add }, 1024);
+    assert.equal(third.claimed, true);
+  });
+
+  test('publish refuses cancelled, draft, future scheduled, and already posted rows', () => {
+    assert.equal(canPublishGiveaway({ id: 1, status: 'cancelled' }, NOW).ok, false);
+    assert.equal(canPublishGiveaway({ id: 1, status: 'draft' }, NOW).ok, false);
+    assert.equal(canPublishGiveaway({ id: 1, status: 'finished' }, NOW).ok, false);
+    assert.equal(
+      canPublishGiveaway({ id: 1, status: 'scheduled', scheduledAt: NOW + 60 }, NOW).reason,
+      'not_due',
+    );
+    assert.equal(
+      canPublishGiveaway({ id: 1, status: 'running', publishedMessageId: 9 }, NOW).reason,
+      'already_posted',
+    );
+    assert.equal(canPublishGiveaway({ id: 1, status: 'running' }, NOW).ok, true);
+    assert.equal(canPublishGiveaway({ id: 1, status: 'scheduled', scheduledAt: NOW - 1 }, NOW).ok, true);
+    assert.equal(usableBotUsername(''), null);
+    assert.equal(usableBotUsername('@staging_giveaway_bot'), 'staging_giveaway_bot');
   });
 
   test('scheduled launch does not enqueue publish', () => {
@@ -277,6 +318,24 @@ describe('K-09 / K-09b / K-10 sweeps', () => {
     assert.deepEqual(
       plan.enqueues.map((e) => e.input.giveawayId).sort(),
       [1, 2, 3, 4],
+    );
+  });
+
+  test('due by-time rows beyond the scan cap are kept after filtering', () => {
+    const running = [];
+    for (let i = 1; i <= 5; i += 1) {
+      running.push({ id: i, status: 'running', endAt: NOW + 9999 });
+    }
+    running.push({ id: 99, status: 'running', endAt: NOW - 1 });
+    const scanned = planSweepScan({ running }, NOW, 5);
+    assert.deepEqual(
+      scanned.runningEnd.map((row) => row.id),
+      [99],
+    );
+    const plan = planDueGiveaways(scanned, NOW);
+    assert.deepEqual(
+      plan.enqueues.map((item) => item.input.giveawayId),
+      [99],
     );
   });
 
@@ -320,6 +379,16 @@ describe('K-12 participant count debounce', () => {
     }
     assert.equal(edits, 1);
     assert.equal(joinButtonLabel('Claim', 50), 'Claim · 50');
+  });
+
+  test('lost debounce claim reschedules a trailing edit', () => {
+    const first = planParticipantCountDebounce({ claimed: true });
+    const later = planParticipantCountDebounce({ claimed: false });
+    assert.equal(first.edit, true);
+    assert.equal(first.reschedule, false);
+    assert.equal(later.edit, false);
+    assert.equal(later.reschedule, true);
+    assert.equal(later.delaySec, 60);
   });
 });
 

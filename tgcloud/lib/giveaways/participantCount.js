@@ -26,3 +26,17 @@ export function shouldEditParticipantCount({ claimed, debounceSec } = {}) {
   if (windowSec <= 0) return false;
   return claimed === true;
 }
+
+/**
+ * A lost debounce claim must still schedule one trailing edit so the last
+ * join in a burst is not dropped.
+ */
+export function planParticipantCountDebounce({ claimed, debounceSec } = {}) {
+  const windowSec = Number.isInteger(debounceSec)
+    ? debounceSec
+    : LIMITS.PARTICIPANT_COUNT_DEBOUNCE_SEC;
+  if (shouldEditParticipantCount({ claimed, debounceSec: windowSec })) {
+    return { edit: true, reschedule: false, delaySec: 0 };
+  }
+  return { edit: false, reschedule: windowSec > 0, delaySec: windowSec > 0 ? windowSec : 0 };
+}

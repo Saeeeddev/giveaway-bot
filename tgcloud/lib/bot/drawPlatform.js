@@ -26,7 +26,13 @@ function rowsAffected(result) {
 }
 
 export async function createDrawTaskDeps(extra = {}) {
-  const send = createSendLayer(api);
+  const send = createSendLayer(api, {
+    async onBlocked(_error, chatId) {
+      const tgId = Number(chatId);
+      if (!Number.isInteger(tgId) || tgId <= 0) return;
+      await db.update(users).set({ blocked: true }).where(eq(users.tgId, tgId)).run();
+    },
+  });
   return {
     cache,
     kv,
@@ -56,9 +62,20 @@ export async function createDrawTaskDeps(extra = {}) {
     async listRequiredChannels(giveawayId) {
       const links =
         (await db.select().from(giveawayChannels).where(eq(giveawayChannels.giveawayId, giveawayId)).all()) ?? [];
+      const ids = [];
+      const seen = new Set();
+      for (const link of links) {
+        const n = Number(link.channelId);
+        if (!Number.isInteger(n) || seen.has(n)) continue;
+        seen.add(n);
+        ids.push(n);
+      }
+      if (ids.length === 0) return [];
+      const rows = (await db.select().from(channels).where(inArray(channels.id, ids)).all()) ?? [];
+      const byId = new Map(rows.map((ch) => [ch.id, ch]));
       const out = [];
       for (const link of links) {
-        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
+        const ch = byId.get(link.channelId);
         if (ch) out.push(ch);
       }
       return out;

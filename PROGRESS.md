@@ -26,6 +26,7 @@ Every task must append its status here. Never edit or delete past entries.
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
 | S9 | done — hardening after ship; staging first full push + one safe migrate | 2026-12-22 | import-lint families + SEC-01..09 + 3-lang battery + M/D rehearsals; 427 tests; staging app9201387978 revision 3; see details below. |
 | wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
+| platform-publish-fix | done — giveaway insert identity, atomic optimistic updates, publish claims, and due sweeps | 2026-12-23 | `returning()` insert; guarded `updateGiveawayWhere`; 403 marks `users.blocked`; due-then-cap sweep; publish/cancel claim release; 447 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1578,3 +1579,24 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - by_count `fallbackAt` stays anchored to the step-7 timestamp / stored `createdAt`.
 
 **Gates:** `npm run test-unit` 444 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.
+
+## Platform adapter, publish, and background-task races (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- `saveGiveaway` inserts with `.returning()` and writes `giveaway_channels` against that id; a missing/null host channel is refused instead of violating `notNull`.
+- `updateGiveawayWhere` applies `id` + optional `version` / `statusIn` in one `UPDATE` and returns the real `rowsAffected`.
+- Send-layer 403 now passes `chat_id` into `onBlocked`; private-chat users are marked `blocked` (L17). Draw/cancel DM paths do the same.
+- `ownerHasPremium` is read from bootstrap super-admin `users.isPremium` rows instead of hardcoded `true` (L13 degrade when unknown).
+- Channel hydration for owner/channel/active/required/user-channel lists is batched with `inArray`.
+- `publishGiveaway` loads and status-guards before claiming, caches `bot:me`, releases `sent:publish:<id>` on send failure, re-enqueues retries, and updates only unpublished `scheduled`/`running` rows.
+- `sweepDueGiveaways` selects due `scheduledAt` / `endAt` / `fallbackAt` / `drawRetryAt` rows before the scan cap.
+- Participant-count debounce loss schedules one trailing edit; empty bot username no longer writes `https://t.me/?start=gw_…`.
+- `notifyCancelled` releases the cursor claim and per-user claim on mid-batch failure so the same cursor can retry.
+
+**DECISION:** Spec/SDK docs do not expose a multi-statement transaction API. Insert identity uses `RETURNING` (or the returned row id) so concurrent owner saves cannot attach links to another giveaway. Affected: platform `saveGiveaway`.
+
+**DECISION:** Bot-owner Premium is not on `getMe`. Custom emoji now follow `isPremium` of the hardcoded super-admin accounts after they have started the bot; otherwise buttons degrade to plain text. Affected: L13, `platform.js` `ownerHasPremium`.
+
+**Gates:** `npm run test-unit` 447 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.
