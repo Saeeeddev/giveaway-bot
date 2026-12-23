@@ -25,7 +25,7 @@ export async function runBroadcastChunk(input, deps) {
   if (!jobId) return { ok: false, reason: 'bad_job' };
 
   const stateKey = jobStateKey(jobId);
-  const job = (await deps.kv.get(stateKey)) || null;
+  const job = (await deps.kv.get(stateKey, { consistent: true })) || null;
   if (!job || job.cancelled || job.done) {
     return { ok: true, skipped: true, reason: job && job.cancelled ? 'cancelled' : 'done' };
   }
@@ -57,9 +57,21 @@ export async function runBroadcastChunk(input, deps) {
     try {
       const result = await deps.sendDm(user.tgId, screen);
       if (result && result.ok === false && result.action === SEND_ACTIONS.RETRY) {
+        const retry = planRetrySameCursor(cursor, result.retryAfter, attempt);
+        if (retry.action === 'stop') {
+          failed += 1;
+          if (typeof deps.recordBroadcastError === 'function') {
+            await deps.recordBroadcastError({ jobId, userId: user.id, error: 'max_retries' });
+          }
+          continue;
+        }
         if (typeof deps.kv.delete === 'function') await deps.kv.delete(claimKey);
-        const retry = planRetrySameCursor(cursor, result.retryAfter);
-        await deps.kv.set(stateKey, { ...job, sent, failed, cursor });
+        const latest = (await deps.kv.get(stateKey, { consistent: true })) || job;
+        if (latest && (latest.cancelled || latest.done)) {
+          if (typeof deps.kv.delete === 'function') await deps.kv.delete(lockKey);
+          return { ok: true, stopped: true, cancelled: Boolean(latest.cancelled), sent, failed };
+        }
+        await deps.kv.set(stateKey, { ...latest, sent, failed, cursor });
         if (typeof deps.enqueue === 'function') {
           await deps.enqueue(
             'broadcastChunk',
@@ -74,6 +86,13 @@ export async function runBroadcastChunk(input, deps) {
         failed += 1;
         continue;
       }
+      if (result && result.ok === false) {
+        failed += 1;
+        if (typeof deps.recordBroadcastError === 'function') {
+          await deps.recordBroadcastError({ jobId, userId: user.id, error: result.action || 'send_failed' });
+        }
+        continue;
+      }
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -83,13 +102,23 @@ export async function runBroadcastChunk(input, deps) {
     }
   }
 
-  const next = planAfterBatch({ empty: page.empty, lastId: page.lastId, job: { ...job, sent, failed } });
+  const latest = (await deps.kv.get(stateKey, { consistent: true })) || job;
+  const next = planAfterBatch({
+    empty: page.empty,
+    lastId: page.lastId,
+    job: { ...latest, sent, failed },
+  });
+  if (next.action === 'stop') {
+    await deps.kv.set(stateKey, { ...latest, sent, failed, cursor: page.lastId });
+    if (typeof deps.kv.delete === 'function') await deps.kv.delete(lockKey);
+    return { ok: true, stopped: true, cancelled: Boolean(latest && latest.cancelled), sent, failed };
+  }
   if (next.action === 'done') {
-    await deps.kv.set(stateKey, { ...job, sent, failed, done: true, cursor: page.lastId });
+    await deps.kv.set(stateKey, { ...latest, sent, failed, done: true, cursor: page.lastId });
     if (typeof deps.kv.delete === 'function') await deps.kv.delete(lockKey);
     return { ok: true, done: true, sent, failed };
   }
-  await deps.kv.set(stateKey, { ...job, sent, failed, cursor: page.lastId, done: false });
+  await deps.kv.set(stateKey, { ...latest, sent, failed, cursor: page.lastId, done: false });
   if (typeof deps.enqueue === 'function') {
     await deps.enqueue(
       'broadcastChunk',

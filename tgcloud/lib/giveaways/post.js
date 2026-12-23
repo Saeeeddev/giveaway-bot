@@ -102,6 +102,8 @@ export function postBlocks(post) {
     blocks.push({ type: 'video', video: { file_id: post.file_id } });
   } else if (post.type === 'animation' && post.file_id) {
     blocks.push({ type: 'animation', animation: { file_id: post.file_id } });
+  } else if (post.type === 'document' && post.file_id) {
+    blocks.push({ type: 'document', document: { file_id: post.file_id } });
   }
   if (typeof post.text === 'string' && post.text.length > 0) {
     const paragraph = { type: 'paragraph', text: post.text };

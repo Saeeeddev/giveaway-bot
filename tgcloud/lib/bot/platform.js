@@ -3,10 +3,12 @@
 
 import { api, cache, kv, tasks } from 'sdk';
 import db, { eq, and, inArray } from 'sdk/db';
-import { PHASE, SUPER_ADMIN_TG_IDS } from '../config.js';
+import { PHASE, SUPER_ADMIN_TG_IDS, KEYS } from '../config.js';
 import { createGuardsStore } from '../security/guardsStore.js';
 import { createSendLayer } from '../telegram/send.js';
 import { insertReferral, planUserUpsert } from '../users/register.js';
+import { planInPlaceChannelEdit } from '../giveaways/edit.js';
+import { trackEnqueue } from '../queues.js';
 import {
   users,
   referrals,
@@ -31,6 +33,15 @@ function unixNow() {
 
 async function loadUserByTgId(tgId) {
   return db.select().from(users).where(eq(users.tgId, tgId)).get();
+}
+
+async function attachChannels(rows) {
+  const list = rows ?? [];
+  const ids = [...new Set(list.map((r) => r.channel).filter((id) => Number.isInteger(id)))];
+  if (ids.length === 0) return list;
+  const chRows = (await db.select().from(channels).where(inArray(channels.id, ids)).all()) ?? [];
+  const byId = new Map(chRows.map((ch) => [ch.id, ch]));
+  return list.map((row) => ({ ...row, channel: byId.get(row.channel) || row.channel }));
 }
 
 export async function createPlatformDeps() {
@@ -105,6 +116,9 @@ export async function createPlatformDeps() {
     },
     async saveUserLang(tgId, lang) {
       await db.update(users).set({ lang }).where(eq(users.tgId, tgId)).run();
+    },
+    async saveUserTz(tgId, tzOffsetMin) {
+      await db.update(users).set({ tzOffsetMin }).where(eq(users.tgId, tgId)).run();
     },
     findUserByReferralCode(code) {
       return db.select().from(users).where(eq(users.referralCode, code)).get();
@@ -187,13 +201,21 @@ export async function createPlatformDeps() {
     botId: appId,
     enqueue: (name, input, opts) => tasks.enqueue(name, input, opts),
     async listUserChannels(userId) {
-      const links = await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all();
-      const out = [];
-      for (const link of links ?? []) {
-        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
-        if (ch) out.push(ch);
-      }
-      return out;
+      const links = (await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all()) ?? [];
+      const ids = [...new Set(links.map((l) => l.channelId).filter((id) => Number.isInteger(id)))];
+      if (ids.length === 0) return [];
+      return (await db.select().from(channels).where(inArray(channels.id, ids)).all()) ?? [];
+    },
+    async isUserChannelLinked(userId, channelId) {
+      const uid = Number(userId);
+      const cid = Number(channelId);
+      if (!Number.isInteger(uid) || !Number.isInteger(cid)) return false;
+      const link = await db
+        .select()
+        .from(userChannels)
+        .where(and(eq(userChannels.userId, uid), eq(userChannels.channelId, cid)))
+        .get();
+      return Boolean(link);
     },
     getChannel(id) {
       const n = Number(id);
@@ -264,19 +286,30 @@ export async function createPlatformDeps() {
         if (!current || current.ownerId !== payload.ownerId || current.status !== 'draft') {
           return current;
         }
-        await db.update(giveaways).set(row).where(eq(giveaways.id, existingId)).run();
+        await db
+          .update(giveaways)
+          .set(row)
+          .where(and(eq(giveaways.id, existingId), eq(giveaways.ownerId, payload.ownerId), eq(giveaways.status, 'draft')))
+          .run();
         await writeLinks(existingId);
         return { ...current, ...row, id: existingId };
       }
-      await db.insert(giveaways).values(row).run();
-      const createdRows = await db
-        .select()
-        .from(giveaways)
-        .where(eq(giveaways.ownerId, payload.ownerId))
-        .all();
-      const created = createdRows && createdRows.length ? createdRows[createdRows.length - 1] : null;
+      const inserted = await db.insert(giveaways).values(row).returning().run();
+      const created = Array.isArray(inserted) && inserted.length ? inserted[0] : null;
       if (created) await writeLinks(created.id);
       return created;
+    },
+    async deleteGiveawayDraft(id, ownerId) {
+      const gid = Number(id);
+      if (!Number.isInteger(gid) || gid <= 0) return false;
+      const conds = [eq(giveaways.id, gid), eq(giveaways.status, 'draft')];
+      if (ownerId != null) conds.push(eq(giveaways.ownerId, ownerId));
+      const result = await db.delete(giveaways).where(and(...conds)).run();
+      const deleted = Boolean(result && Number(result.rowsAffected) > 0);
+      if (deleted) {
+        await db.delete(giveawayChannels).where(eq(giveawayChannels.giveawayId, gid)).run();
+      }
+      return deleted;
     },
     loadGiveaway(id) {
       return db.select().from(giveaways).where(eq(giveaways.id, id)).get();
@@ -285,23 +318,20 @@ export async function createPlatformDeps() {
       await db.update(giveaways).set(patch).where(eq(giveaways.id, id)).run();
     },
     async updateGiveawayWhere(set, where) {
-      const row = await db.select().from(giveaways).where(eq(giveaways.id, where.id)).get();
-      if (!row) return { rowsAffected: 0 };
-      if (where.version != null && row.version !== where.version) return { rowsAffected: 0 };
-      if (Array.isArray(where.statusIn) && !where.statusIn.includes(row.status)) {
-        return { rowsAffected: 0 };
+      const conds = [eq(giveaways.id, where.id)];
+      if (where.version != null) conds.push(eq(giveaways.version, where.version));
+      if (where.ownerId != null) conds.push(eq(giveaways.ownerId, where.ownerId));
+      if (Array.isArray(where.statusIn) && where.statusIn.length > 0) {
+        conds.push(inArray(giveaways.status, where.statusIn));
       }
-      await db.update(giveaways).set(set).where(eq(giveaways.id, where.id)).run();
-      return { rowsAffected: 1 };
+      const result = await db.update(giveaways).set(set).where(and(...conds)).run();
+      return {
+        rowsAffected: result && Number.isInteger(result.rowsAffected) ? result.rowsAffected : 0,
+      };
     },
     async listGiveawaysByOwner(ownerId) {
       const rows = (await db.select().from(giveaways).where(eq(giveaways.ownerId, ownerId)).all()) ?? [];
-      const out = [];
-      for (const row of rows) {
-        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
-        out.push({ ...row, channel: ch || row.channel });
-      }
-      return out;
+      return attachChannels(rows);
     },
     async listGiveawaysByChannel(channelId) {
       return (await db.select().from(giveaways).where(eq(giveaways.channel, channelId)).all()) ?? [];
@@ -316,9 +346,13 @@ export async function createPlatformDeps() {
       return db.select().from(channels).where(eq(channels.tgChatId, tgChatId)).get();
     },
     async getParticipant(giveawayId, userId) {
-      const rows =
-        (await db.select().from(participants).where(eq(participants.giveawayId, giveawayId)).all()) ?? [];
-      return rows.find((r) => r.userId === userId) || null;
+      return (
+        (await db
+          .select()
+          .from(participants)
+          .where(and(eq(participants.giveawayId, giveawayId), eq(participants.userId, userId)))
+          .get()) ?? null
+      );
     },
     async insertParticipant(row) {
       try {
@@ -364,12 +398,7 @@ export async function createPlatformDeps() {
           .from(giveaways)
           .where(inArray(giveaways.status, ['running', 'scheduled']))
           .all()) ?? [];
-      const out = [];
-      for (const row of rows) {
-        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
-        out.push({ ...row, channel: ch || row.channel });
-      }
-      return out;
+      return attachChannels(rows);
     },
     async findUserByTgId(tgId) {
       return db.select().from(users).where(eq(users.tgId, tgId)).get();
@@ -378,22 +407,52 @@ export async function createPlatformDeps() {
       await db.update(users).set({ blocked: Boolean(blocked) }).where(eq(users.id, id)).run();
     },
     async forceCancelGiveaway(id) {
-      await db
+      const gid = Number(id);
+      if (!Number.isInteger(gid) || gid <= 0) return { cancelled: false };
+      const row = await db.select().from(giveaways).where(eq(giveaways.id, gid)).get();
+      if (!row) return { cancelled: false };
+      const result = await db
         .update(giveaways)
-        .set({ status: 'cancelled' })
-        .where(and(eq(giveaways.id, id), inArray(giveaways.status, ['scheduled', 'running', 'verifying'])))
+        .set({ status: 'cancelled', updatedAt: unixNow() })
+        .where(and(eq(giveaways.id, gid), inArray(giveaways.status, ['scheduled', 'running', 'verifying'])))
         .run();
+      if (!(result && Number(result.rowsAffected) > 0)) return { cancelled: false };
+      const channel = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
+      const owner = await db.select().from(users).where(eq(users.id, row.ownerId)).get();
+      const lang = (owner && owner.lang) || 'en';
+      if (channel) {
+        const post = planInPlaceChannelEdit(
+          { ...row, status: 'cancelled' },
+          channel,
+          { botUsername, cancelled: true, lang },
+        );
+        if (post.inPlace) {
+          try {
+            await send.edit(post.chatId, post.messageId, {
+              blocks: post.blocks,
+              replyMarkup: post.replyMarkup,
+              meta: { screen: 'channelPost', lang },
+            });
+          } catch {
+            // channel post edit best-effort after force-cancel
+            await kv.incr(KEYS.errKey('forceCancel'), 1);
+          }
+        }
+      }
+      await tasks.enqueue('notifyCancelled', { giveawayId: gid, cursor: 0 });
+      await trackEnqueue(kv, 'notifyCancelled');
+      return { cancelled: true };
     },
     async newJobId() {
       const n = await kv.incr('broadcast:seq', 1);
       return String(n);
     },
     async listBroadcastJobs() {
-      const max = Number(await kv.get('broadcast:seq')) || 0;
+      const max = Number(await kv.get('broadcast:seq', { consistent: true })) || 0;
       const jobs = [];
-      for (let i = Math.max(1, max - 20); i <= max; i += 1) {
-        const job = await kv.get(`broadcast:${i}`);
-        if (job && !job.done) jobs.push({ id: String(i), ...job });
+      for (let i = max; i >= 1 && i > max - 50 && jobs.length < 10; i -= 1) {
+        const job = await kv.get(KEYS.broadcastStateKey(String(i)));
+        if (job && !job.done && !job.cancelled) jobs.push({ id: String(i), ...job });
       }
       return jobs;
     },

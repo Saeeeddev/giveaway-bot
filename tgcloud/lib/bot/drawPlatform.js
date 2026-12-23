@@ -1,7 +1,7 @@
 // SDK adapter for draw/verify/publish tasks (session S6). Imports sdk.
 
 import { api, cache, kv, tasks } from 'sdk';
-import db, { eq, and, or, inArray, sql, asc } from 'sdk/db';
+import db, { eq, and, or, gt, inArray, sql, asc } from 'sdk/db';
 import {
   channels,
   giveawayChannels,
@@ -15,6 +15,7 @@ import { membershipStatus } from '../channels/membership.js';
 import { createSendLayer } from '../telegram/send.js';
 import { KEYS, LIMITS } from '../config.js';
 import { RESULTS_MODES } from '../giveaways/results.js';
+import { trackEnqueue } from '../queues.js';
 
 function unixNow() {
   return Math.floor(Date.now() / 1000);
@@ -43,6 +44,12 @@ export async function createDrawTaskDeps(extra = {}) {
         } catch {
           return { met: false, unverifiable: true };
         }
+      },
+      async boosts(_giveaway, user) {
+        return { count: user && Number.isInteger(user.boosts) ? user.boosts : 0 };
+      },
+      async countryHint(user) {
+        return user && typeof user.country === 'string' ? user.country : null;
       },
     },
     async loadGiveaway(id) {
@@ -74,6 +81,22 @@ export async function createDrawTaskDeps(extra = {}) {
           .orderBy(asc(participants.id))
           .all()) ?? []
       );
+    },
+    async pageParticipants(giveawayId, cursorId = 0, pageSize = LIMITS.DRAW_PAGE_SIZE) {
+      const after = Number.isInteger(cursorId) && cursorId > 0 ? cursorId : 0;
+      const rows =
+        (await db
+          .select({ id: participants.id, userId: participants.userId })
+          .from(participants)
+          .where(and(eq(participants.giveawayId, giveawayId), gt(participants.id, after)))
+          .orderBy(asc(participants.id))
+          .limit(pageSize)
+          .all()) ?? [];
+      const last = rows.length ? rows[rows.length - 1].id : null;
+      return {
+        ids: rows.map((row) => row.userId),
+        nextCursor: rows.length === pageSize ? last : null,
+      };
     },
     async listWinners(giveawayId) {
       return (
@@ -151,23 +174,22 @@ export async function createDrawTaskDeps(extra = {}) {
         .run();
       return rowsAffected(result) > 0;
     },
-    async enqueue(name, payload) {
-      await tasks.enqueue(name, payload);
-      await kv.incr(KEYS.qKey(name), 1);
+    async enqueue(name, payload, opts) {
+      await tasks.enqueue(name, payload, opts);
+      await trackEnqueue(kv, name);
     },
     async publishChannel({ chatId, screen, mode }) {
       if (mode.mode === RESULTS_MODES.EDIT && mode.editMessageId) {
-        await send.edit(chatId, mode.editMessageId, screen);
-        return;
+        return send.edit(chatId, mode.editMessageId, screen);
       }
       const options = {};
       if (mode.mode === RESULTS_MODES.REPLY && mode.replyToMessageId) {
         options.replyToMessageId = mode.replyToMessageId;
       }
-      await send.send(chatId, screen, options);
+      return send.send(chatId, screen, options);
     },
     async sendDm(tgId, screen) {
-      await send.send(tgId, screen);
+      return send.send(tgId, screen);
     },
     pageSize: LIMITS.DRAW_PAGE_SIZE,
     ...extra,

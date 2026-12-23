@@ -124,6 +124,9 @@ const step3 = defineStep({
       return withError(data, arg.errorKey || 'wiz.step3.errEmpty');
     }
     if (arg && arg.op === 'post' && arg.post) {
+      if (data.editReturn === 'review') {
+        return { data: { post: arg.post, editReturn: null, errorKey: null }, next: 'review' };
+      }
       return { data: { post: arg.post, errorKey: null }, next: true };
     }
     return withError(data, 'wiz.step3.errEmpty');
@@ -152,6 +155,12 @@ const step5 = defineStep({
     const tz = data.tzOffsetMin;
     const parsed = parseDateTimePhrase(text, data.lang || 'en', tz, data.nowUnix);
     if (parsed.errorKey) return withError(data, parsed.errorKey);
+    if (data.editReturn === 'review') {
+      return {
+        data: { scheduledAt: parsed.unix, startMode: 'sched', awaitingSchedule: false, editReturn: null, errorKey: null },
+        next: 'review',
+      };
+    }
     return {
       data: { scheduledAt: parsed.unix, startMode: 'sched', awaitingSchedule: false, errorKey: null },
       next: true,
@@ -160,7 +169,13 @@ const step5 = defineStep({
   onCallback(data, arg) {
     const op = arg && arg.op ? arg.op : arg;
     if (op === 'now' || (arg && arg.id === 'now')) {
-      return { data: { startMode: 'now', scheduledAt: null, errorKey: null }, next: true };
+      if (data.editReturn === 'review') {
+        return {
+          data: { startMode: 'now', scheduledAt: null, awaitingSchedule: false, editReturn: null, errorKey: null },
+          next: 'review',
+        };
+      }
+      return { data: { startMode: 'now', scheduledAt: null, awaitingSchedule: false, errorKey: null }, next: true };
     }
     if (op === 'sched' || (arg && arg.id === 'sched')) {
       if (!Number.isInteger(data.tzOffsetMin)) {
@@ -201,7 +216,7 @@ const step6 = defineStep({
       const key = op === 'join' ? id : id;
       const text = JOIN_PRESET[key];
       if (!text) return withError(data, 'wiz.step6.errJoinEmpty');
-      return { data: { joinBtnText: text, joinPhase: 'color', errorKey: null } };
+      return { data: { joinBtnText: text, awaitingCustomJoin: false, joinPhase: 'color', errorKey: null } };
     }
     return {};
   },
@@ -229,6 +244,11 @@ const step7 = defineStep({
       }
       const parsed = parseDateTimePhrase(text, data.lang || 'en', data.tzOffsetMin, data.nowUnix);
       if (parsed.errorKey) return withError(data, parsed.errorKey);
+      const start =
+        data.startMode === 'sched' && Number.isInteger(data.scheduledAt) ? data.scheduledAt : data.nowUnix;
+      if (Number.isInteger(start) && !(parsed.unix > start)) {
+        return withError(data, 'validate.endAt');
+      }
       return {
         data: { endCondition: 'by_time', endAt: parsed.unix, resultsPhase: 'channel', errorKey: null },
       };
@@ -269,6 +289,11 @@ const step7 = defineStep({
         data.nowUnix,
       );
       if (parsed.errorKey) return withError(data, parsed.errorKey);
+      const start =
+        data.startMode === 'sched' && Number.isInteger(data.scheduledAt) ? data.scheduledAt : data.nowUnix;
+      if (Number.isInteger(start) && !(parsed.unix > start)) {
+        return withError(data, 'validate.endAt');
+      }
       return {
         data: { endCondition: 'by_time', endAt: parsed.unix, resultsPhase: 'channel', errorKey: null },
       };
@@ -332,9 +357,11 @@ const review = defineStep({
       return { data: { resultsPhase: 'mode' }, next: 'step7' };
     }
     if (op === 'edit' && id === 'time') {
-      return { data: { awaitingSchedule: true }, next: 'step5' };
+      return { data: { awaitingSchedule: true, editReturn: 'review' }, next: 'step5' };
     }
-    if (op === 'edit' && id === 'post') return { next: 'step3' };
+    if (op === 'edit' && id === 'post') {
+      return { data: { editReturn: 'review' }, next: 'step3' };
+    }
     if (op === 'delete') return { deleteDraft: true };
     return {};
   },

@@ -178,9 +178,17 @@ export function isExpired(state, now, ttlSec = WIZARD_TTL_SEC) {
   if (ttlSec <= 0) throw new RangeError('ttlSec must be positive');
   if (state === null || state === undefined) return false;
   if (!isPlainObject(state)) throw new TypeError('state must be an object or null');
-  const updatedAt = state.updatedAt;
-  if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt)) return false;
-  return unixSeconds(now) - unixSeconds(updatedAt) > ttlSec;
+  const rawUpdatedAt = state.updatedAt;
+  const updatedAt =
+    rawUpdatedAt instanceof Date
+      ? Number.isFinite(rawUpdatedAt.getTime())
+        ? Math.floor(rawUpdatedAt.getTime() / 1000)
+        : null
+      : typeof rawUpdatedAt === 'number' && Number.isFinite(rawUpdatedAt)
+        ? unixSeconds(rawUpdatedAt)
+        : null;
+  if (updatedAt === null) return false;
+  return unixSeconds(now) - updatedAt > ttlSec;
 }
 
 /** Validate and freeze a declarative step definition. */

@@ -3,6 +3,7 @@
 
 import { LIMITS, STYLES } from '../config.js';
 import { graphemeLength } from '../text/truncate.js';
+import { toUnixSeconds } from '../time/tz.js';
 
 export const JOIN_BTN_STYLES = Object.freeze(Object.keys(STYLES));
 export const RESULTS_IN_CHANNEL = Object.freeze([
@@ -74,23 +75,23 @@ function validateShared(input, errors) {
     if (!Number.isInteger(input.targetCount) || input.targetCount <= 0) {
       push(errors, 'targetCount', 'validate.targetCount');
     }
-    if (!Number.isInteger(input.createdAt)) {
+    const createdAt = toUnixSeconds(input.createdAt);
+    const fallbackAt = toUnixSeconds(input.fallbackAt);
+    if (createdAt === null) {
       push(errors, 'fallbackAt', 'validate.fallbackAt');
     } else {
-      const expected = fallbackAtFrom(input.createdAt);
-      if (input.fallbackAt !== expected) {
+      const expected = fallbackAtFrom(createdAt);
+      if (fallbackAt !== expected) {
         push(errors, 'fallbackAt', 'validate.fallbackAt');
       }
     }
   } else if (input.endCondition === 'by_time') {
-    const start = Number.isInteger(input.scheduledAt)
-      ? input.scheduledAt
-      : Number.isInteger(input.publishedAt)
-        ? input.publishedAt
-        : Number.isInteger(input.nowUnix)
-          ? input.nowUnix
-          : null;
-    if (!Number.isInteger(input.endAt) || start == null || !(input.endAt > start)) {
+    const start =
+      toUnixSeconds(input.scheduledAt) ??
+      toUnixSeconds(input.publishedAt) ??
+      toUnixSeconds(input.nowUnix);
+    const endAt = toUnixSeconds(input.endAt);
+    if (endAt === null || start === null || !(endAt > start)) {
       push(errors, 'endAt', 'validate.endAt');
     }
   }

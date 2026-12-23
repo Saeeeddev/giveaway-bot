@@ -306,9 +306,16 @@ export async function handleJoinGiveaway(input, ctx, deps) {
       );
     }
 
-    let count = (giveaway.participantsCount || 0) + 1;
+    const prevCount = Number.isInteger(giveaway.participantsCount) ? giveaway.participantsCount : 0;
+    let count = prevCount + 1;
     if (deps.kv && typeof deps.kv.incr === 'function') {
-      count = await deps.kv.incr(countKey(giveawayId), 1);
+      const next = await deps.kv.incr(countKey(giveawayId), 1);
+      if (next === 1 && prevCount > 0 && typeof deps.kv.set === 'function') {
+        count = prevCount + 1;
+        await deps.kv.set(countKey(giveawayId), count);
+      } else {
+        count = next;
+      }
     }
     if (typeof deps.updateGiveaway === 'function') {
       await deps.updateGiveaway(giveawayId, { participantsCount: count });
@@ -350,6 +357,14 @@ export async function handleClaimDailyToken(input, ctx, deps) {
   const user = await actorUser(ctx.initData && ctx.initData.user, deps);
   const row = await deps.loadGiveaway(giveawayId);
   if (!row || row.status !== 'running') throw joinError(JOIN_CODES.GIVEAWAY_ENDED);
+  if (typeof deps.getParticipant === 'function') {
+    const joined = await deps.getParticipant(giveawayId, user.id);
+    if (!joined) {
+      const err = joinError(JOIN_CODES.NOT_ELIGIBLE);
+      err.message = t(user.lang || 'en', 'errors.notEligible');
+      throw err;
+    }
+  }
   if (row.dailyTokenOn === false) return { applied: false, reason: 'disabled' };
   const plan = grantDailyToken({
     userId: user.id,

@@ -88,6 +88,8 @@ const ru = {
     'Бот администратор, но не может отправлять сообщения. Выдайте право отправки и попробуйте снова.',
   'wiz.step1.errUnverifiable':
     'Бот не смог проверить свои права администратора. Добавьте бота администратором и попробуйте снова.',
+  'wiz.step1.errInviteLink':
+    'Ссылки-приглашения нельзя разрешить через Bot API. Перешлите пост из канала, отправьте @username или ID -100…',
 
   // --- wizard step 2: subscriptions ------------------------------------------
   'wiz.step2.title': 'Подписки',
@@ -122,6 +124,8 @@ const ru = {
   'wiz.step5.schedule': 'По расписанию',
   'wiz.step5.timezoneNeeded':
     'Сначала укажите ваше текущее время.',
+  'wiz.step5.schedulePrompt':
+    'Отправьте дату и время запуска, например `30.09 18:00`, `завтра 18:00` или `через 3 дня`.',
 
   // --- wizard step 6: join button text & colour ------------------------------
   'wiz.step6.title': 'Кнопка участия',
@@ -199,6 +203,8 @@ const ru = {
   'wiz.review.friendsOnlyOff': 'Только друзья: выкл.',
   'wiz.review.deleteDraft': 'Удалить черновик',
   'wiz.review.previewText': 'Предпросмотр поста',
+  'wiz.cancelled': 'Создание розыгрыша отменено.',
+  'wiz.deleted': 'Черновик удалён.',
 
   // --- review table labels (§4.1 A) ------------------------------------------
   'review.post': 'Пост',
@@ -229,6 +235,7 @@ const ru = {
   'review.photo': 'Фото',
   'review.video': 'Видео',
   'review.gif': 'GIF',
+  'review.document': 'Документ',
   'review.separatePost': 'Отдельный пост',
   'review.replyToPost': 'Ответ на пост',
   'review.editOriginal': 'Изменить исходный пост',
@@ -430,6 +437,7 @@ const ru = {
   'adm.overview.queueDepth': 'Глубина очереди задач: {n}',
   'adm.broadcast.title': 'Рассылка',
   'adm.broadcast.compose': 'Отправьте текст рассылки.',
+  'adm.broadcast.empty': 'Сначала введите текст рассылки.',
   'adm.broadcast.preview': 'Предпросмотр',
   'adm.broadcast.confirm':
     'Отправить рассылку всем активным пользователям?',

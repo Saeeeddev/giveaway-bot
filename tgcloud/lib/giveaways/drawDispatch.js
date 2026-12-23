@@ -13,6 +13,9 @@ import {
 } from './verify.js';
 import { planPublishMode, renderResults, renderWinnerDm, resultsClaimKey } from './results.js';
 import { secureSeed } from '../security/draw.js';
+import { SEND_ACTIONS } from '../telegram/send.js';
+
+const MAX_RESULT_RETRIES = 8;
 
 function nowOf(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -59,14 +62,24 @@ export async function runDrawGiveaway(input, deps) {
       return { ok: true, resumed: true, winners: verified.length };
     }
 
-    const rows = typeof deps.listParticipants === 'function' ? await deps.listParticipants(giveawayId) : [];
     const ids = [];
-    let cursor = 0;
-    for (;;) {
-      const page = pageParticipantIds(rows, cursor, LIMITS.DRAW_PAGE_SIZE);
-      ids.push(...page.ids);
-      if (page.nextCursor == null) break;
-      cursor = page.nextCursor;
+    if (typeof deps.pageParticipants === 'function') {
+      let cursor = 0;
+      for (;;) {
+        const page = await deps.pageParticipants(giveawayId, cursor, LIMITS.DRAW_PAGE_SIZE);
+        ids.push(...(page.ids || []));
+        if (page.nextCursor == null) break;
+        cursor = page.nextCursor;
+      }
+    } else {
+      const rows = typeof deps.listParticipants === 'function' ? await deps.listParticipants(giveawayId) : [];
+      let cursor = 0;
+      for (;;) {
+        const page = pageParticipantIds(rows, cursor, LIMITS.DRAW_PAGE_SIZE);
+        ids.push(...page.ids);
+        if (page.nextCursor == null) break;
+        cursor = page.nextCursor;
+      }
     }
 
     const seed =
@@ -135,10 +148,11 @@ export async function runVerifyWinners(input, deps) {
       ? await deps.listRequiredChannels(giveawayId)
       : giveaway.requiredChannels || [];
   const withChannels = { ...giveaway, requiredChannels: required };
+  const verifyDeps = { ...deps, listRequiredChannels: undefined };
 
   for (const row of batch.slice) {
     const user = await deps.loadUser(row.userId);
-    const rows = await conditionsFor(withChannels, user, deps);
+    const rows = await conditionsFor(withChannels, user, verifyDeps);
     if (winnerEligible(rows)) {
       await deps.markVerified(giveawayId, row.userId);
     } else {
@@ -160,15 +174,22 @@ export async function runVerifyWinners(input, deps) {
       typeof deps.listParticipants === 'function'
         ? (await deps.listParticipants(giveawayId)).map((row) => row.userId)
         : [];
-    const seed = giveaway.drawState && giveaway.drawState.seed;
+    const drawState = giveaway.drawState && typeof giveaway.drawState === 'object' ? giveaway.drawState : {};
+    const seed = drawState.seed;
     const redraw = planRedraw(ids, latest, seed, k);
     if (redraw.replacements.length > 0) {
       await deps.insertWinners(giveawayId, redraw.replacements, nowOf(deps));
-      const redrawn = (giveaway.drawState.redrawn || 0) + redraw.redrawn;
-      await deps.saveDrawState(giveawayId, { ...giveaway.drawState, redrawn });
+      const redrawn = (drawState.redrawn || 0) + redraw.redrawn;
+      await deps.saveDrawState(giveawayId, { ...drawState, redrawn });
+      if (redraw.replacements.length > LIMITS.VERIFY_WINNERS_BATCH) {
+        if (typeof deps.enqueue === 'function') {
+          await deps.enqueue('verifyWinners', { giveawayId, cursor: 0 });
+        }
+        return { ok: true, chained: true, nextCursor: 0, redrawn: redraw.redrawn };
+      }
       for (const row of redraw.replacements) {
         const user = await deps.loadUser(row.userId);
-        const rows = await conditionsFor(withChannels, user, deps);
+        const rows = await conditionsFor(withChannels, user, verifyDeps);
         if (winnerEligible(rows)) {
           await deps.markVerified(giveawayId, row.userId);
         } else {
@@ -200,14 +221,19 @@ export async function runVerifyWinners(input, deps) {
 
 export async function runPublishResults(input, deps) {
   const giveawayId = Number(input.giveawayId);
+  const attempt = Number.isInteger(input.attempt) ? input.attempt : 0;
   if (!Number.isInteger(giveawayId)) return { ok: false, reason: 'bad_id' };
   const kv = deps.kv;
+  const claimKey = resultsClaimKey(giveawayId);
   if (kv && typeof kv.add === 'function') {
-    const claimed = await kv.add(resultsClaimKey(giveawayId), 1, { ttl: TTL.sentKey });
+    const claimed = await kv.add(claimKey, 1, { ttl: TTL.sentKey });
     if (!truthyAdd(claimed)) return { ok: true, skipped: true, reason: 'already_sent' };
   }
   const giveaway = await deps.loadGiveaway(giveawayId);
-  if (!giveaway) return { ok: false, reason: 'missing' };
+  if (!giveaway) {
+    if (kv && typeof kv.delete === 'function') await kv.delete(claimKey);
+    return { ok: false, reason: 'missing' };
+  }
   const channel = typeof deps.getChannel === 'function' ? await deps.getChannel(giveaway.channel) : giveaway.channel;
   const owner = typeof deps.loadUser === 'function' ? await deps.loadUser(giveaway.ownerId) : null;
   const winners = await deps.listWinners(giveawayId);
@@ -230,12 +256,27 @@ export async function runPublishResults(input, deps) {
   if (mode.includeStoredMedia) data.variant = 'edit';
   const screen = renderResults({ lang, tgId: owner && owner.tgId }, data);
   if (typeof deps.publishChannel === 'function') {
-    await deps.publishChannel({
-      chatId: channel && channel.tgChatId,
-      screen,
-      mode,
-      giveaway,
-    });
+    let published;
+    try {
+      published = await deps.publishChannel({
+        chatId: channel && channel.tgChatId,
+        screen,
+        mode,
+        giveaway,
+      });
+    } catch (error) {
+      if (kv && typeof kv.delete === 'function') await kv.delete(claimKey);
+      throw error;
+    }
+    if (published && published.ok === false) {
+      if (kv && typeof kv.delete === 'function') await kv.delete(claimKey);
+      if (published.action === SEND_ACTIONS.RETRY && attempt < MAX_RESULT_RETRIES && typeof deps.enqueue === 'function') {
+        const delay = Number.isInteger(published.retryAfter) && published.retryAfter > 0 ? published.retryAfter + 1 : 1;
+        await deps.enqueue('publishResults', { giveawayId, attempt: attempt + 1 }, { delay });
+        return { ok: true, retry: true, delay };
+      }
+      return { ok: false, action: published.action || 'send_failed' };
+    }
   }
   if (owner && owner.tgId && typeof deps.sendDm === 'function') {
     const ownerScreen = renderResults(owner, { ...data, variant: 'owner' });
@@ -250,6 +291,7 @@ export async function runPublishResults(input, deps) {
 export async function runNotifyWinners(input, deps) {
   const giveawayId = Number(input.giveawayId);
   const cursor = Number.isInteger(input.cursor) ? input.cursor : 0;
+  const attempt = Number.isInteger(input.attempt) ? input.attempt : 0;
   if (!Number.isInteger(giveawayId)) return { ok: false, reason: 'bad_id' };
   const giveaway = await deps.loadGiveaway(giveawayId);
   if (!giveaway) return { ok: false, reason: 'missing' };
@@ -267,9 +309,17 @@ export async function runNotifyWinners(input, deps) {
       if (!truthyAdd(once)) continue;
     }
     if (typeof deps.sendDm === 'function') {
-      await deps.sendDm(user.tgId, renderWinnerDm(user, { ...giveaway, channel, id: giveaway.id }), {
+      const res = await deps.sendDm(user.tgId, renderWinnerDm(user, { ...giveaway, channel, id: giveaway.id }), {
         kind: 'winner',
       });
+      if (res && res.ok === false && res.action === SEND_ACTIONS.RETRY && attempt < MAX_RESULT_RETRIES) {
+        if (deps.kv && typeof deps.kv.delete === 'function') await deps.kv.delete(key);
+        if (typeof deps.enqueue === 'function') {
+          const delay = Number.isInteger(res.retryAfter) && res.retryAfter > 0 ? res.retryAfter + 1 : 1;
+          await deps.enqueue('notifyWinners', { giveawayId, cursor, attempt: attempt + 1 }, { delay });
+          return { ok: true, retry: true, cursor, delay };
+        }
+      }
     }
   }
   const next = cursor + batch.length;

@@ -1,6 +1,7 @@
 // Owner surfaces: My Giveaways, trackers, edit, confirm (session S4; §8.3–§8.5).
 
-import { t } from '../../i18n/t.js';
+import { formatDate, t } from '../../i18n/t.js';
+import { toUnixSeconds } from '../../time/tz.js';
 import { headingBlock } from '../banner.js';
 import { allSettings } from '../details.js';
 import { insideButtonRow, insideRows, outsideRows, pack } from '../buttons.js';
@@ -52,18 +53,19 @@ function ricLabel(lang, value) {
   return t(lang, 'review.separatePost');
 }
 
-export function settingsTableBlocks(lang, data) {
+export function settingsTableBlocks(lang, data, tzOffsetMin = 0) {
   const post = data.post || {};
   const ch = channelLabel(data.channel);
   const textLen = typeof post.text === 'string' ? post.text.length : typeof data.postText === 'string' ? data.postText.length : 0;
-  const postSummary = t(lang, `review.characters.${textLen === 1 ? 'one' : 'other'}`, { n: textLen });
+  const postSummary = t(lang, 'review.characters', { n: textLen });
   const mediaType = post.type || (data.postMedia && data.postMedia.type);
   const media =
     mediaType && mediaType !== 'text'
       ? t(lang, mediaType === 'animation' ? 'review.gif' : `review.${mediaType}`, {})
       : t(lang, 'review.textOnly');
   const mediaSafe = media.includes('{') ? t(lang, 'review.withMedia') : media;
-  const start = data.scheduledAt ? String(data.scheduledAt) : t(lang, 'wiz.step5.rightAway');
+  const schedTs = toUnixSeconds(data.scheduledAt);
+  const start = schedTs !== null ? formatDate(schedTs, tzOffsetMin, lang) : t(lang, 'wiz.step5.rightAway');
   const trigger =
     data.endCondition === 'by_count'
       ? `${t(lang, 'review.byCount')} ${data.targetCount ?? ''}`
@@ -171,29 +173,11 @@ export function renderEditGiveaway(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
   const id = data.giveawayId ?? data.id ?? 0;
+  const tz = Number.isInteger(user.tzOffsetMin) ? user.tzOffsetMin : 0;
   const blocks = [
     headingBlock(t(lang, 'edit.title', { id })),
     quote(t(lang, 'edit.blockquote')),
-    ...settingsTableBlocks(lang, data),
-    insideRows([
-      [
-        { label: t(lang, 'edit.postAndButton'), callback: pack('gw', 'btn', id, 'Claim') },
-        { label: t(lang, 'edit.entryFilters'), callback: pack('gw', 'filt', id, 'captcha') },
-      ],
-    ]),
-    insideRows([
-      [
-        { label: t(lang, 'edit.time'), callback: pack('gw', 'open', id) },
-        { label: t(lang, 'edit.results'), callback: pack('gw', 'ric', id, 'separate_post') },
-      ],
-    ]),
-    insideButtonRow([
-      {
-        label: data.dailyTokenOn === false ? t(lang, 'wiz.review.dailyTokenOff') : t(lang, 'wiz.review.dailyTokenOn'),
-        callback: pack('gw', 'daily', id),
-        color: data.dailyTokenOn === false ? 'red' : 'green',
-      },
-    ]),
+    ...settingsTableBlocks(lang, data, tz),
     insideRows([
       [
         { label: t(lang, 'wiz.step6.presetJoin'), callback: pack('gw', 'btn', id, 'Join') },
@@ -207,6 +191,27 @@ export function renderEditGiveaway(first, second) {
         { label: t(lang, 'wiz.step6.colorBlue'), callback: pack('gw', 'style', id, 'blue'), color: 'blue' },
         { label: t(lang, 'wiz.step6.colorRed'), callback: pack('gw', 'style', id, 'red'), color: 'red' },
       ],
+    ]),
+    insideRows([
+      [
+        { label: t(lang, 'review.separatePost'), callback: pack('gw', 'ric', id, 'separate_post') },
+        { label: t(lang, 'review.replyToPost'), callback: pack('gw', 'ric', id, 'reply_to_post') },
+        { label: t(lang, 'review.editOriginal'), callback: pack('gw', 'ric', id, 'edit_original') },
+      ],
+    ]),
+    insideButtonRow([
+      {
+        label: t(lang, 'review.captcha'),
+        callback: pack('gw', 'filt', id, 'captcha'),
+        color: data.captchaOn === false ? 'red' : 'green',
+      },
+    ]),
+    insideButtonRow([
+      {
+        label: data.dailyTokenOn === false ? t(lang, 'wiz.review.dailyTokenOff') : t(lang, 'wiz.review.dailyTokenOn'),
+        callback: pack('gw', 'daily', id),
+        color: data.dailyTokenOn === false ? 'red' : 'green',
+      },
     ]),
   ];
   if (data.saved) blocks.splice(2, 0, paragraph(t(lang, 'edit.saved')));

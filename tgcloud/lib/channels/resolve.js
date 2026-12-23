@@ -84,10 +84,10 @@ export function planResolve(parsed) {
       const invite = inviteLinkFromParsed(parsed.value);
       if (invite) {
         return {
-          ok: true,
+          ok: false,
+          errorKey: 'wiz.step1.errInviteLink',
+          calls: [],
           kind: parsed.kind,
-          chatRef: invite,
-          calls: [RESOLVE_CALLS.GET_CHAT, RESOLVE_CALLS.GET_CHAT_MEMBER],
         };
       }
       const internal = privateInternalFromLink(parsed.value);

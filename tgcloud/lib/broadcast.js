@@ -6,6 +6,7 @@ export const BROADCAST_BATCH = LIMITS.BROADCAST_BATCH;
 export const BROADCAST_PAUSE_SEC = Math.max(1, Math.round(LIMITS.BROADCAST_PAUSE_MS / 1000));
 export const BROADCAST_LOCK_TTL = TTL.lockBroadcastKey;
 export const BROADCAST_SENT_TTL = 259200;
+export const MAX_BROADCAST_RETRY = 8;
 
 export function jobStateKey(jobId) {
   return KEYS.broadcastStateKey(jobId);
@@ -80,7 +81,10 @@ export function planAfterBatch({ empty, lastId, job }) {
   };
 }
 
-export function planRetrySameCursor(cursor, retryAfter) {
+export function planRetrySameCursor(cursor, retryAfter, attempt = 0) {
+  if (Number.isInteger(attempt) && attempt >= MAX_BROADCAST_RETRY) {
+    return { action: 'stop', reason: 'max_retries', cursor };
+  }
   const wait = Number.isInteger(retryAfter) && retryAfter > 0 ? retryAfter + 1 : 1;
   return { action: 'retry', cursor, delay: wait };
 }

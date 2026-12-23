@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath as toPath } from 'node:url';
 
-import { LIMITS } from '../../../tgcloud/lib/config.js';
+import { KEYS, LIMITS } from '../../../tgcloud/lib/config.js';
 import { JOIN_CODES, joinEligibility } from '../../../tgcloud/lib/giveaways/join.js';
 import { handleJoinGiveaway } from '../../../tgcloud/lib/giveaways/joinDispatch.js';
 import {
@@ -75,6 +75,9 @@ function memoryDraw(extra = {}) {
         if (kvStore.has(key)) return false;
         kvStore.set(key, 1);
         return true;
+      },
+      async delete(key) {
+        return kvStore.delete(key);
       },
     },
     conditionChecks: {
@@ -614,5 +617,48 @@ describe('verify helpers', () => {
       ]),
       true,
     );
+  });
+
+  test('publishResults and notifyWinners release claim and retry on 429', async () => {
+    const gw = {
+      id: 7001,
+      status: 'finished',
+      winnerCount: 1,
+      ownerId: 1,
+      channel: 1,
+      resultsInChannel: 'separate_post',
+      drawState: { phase: 'revealed', seed: SEED, commitHash: 'ab', n: 1 },
+    };
+    const deps = memoryDraw({
+      giveaways: [gw],
+      winners: [{ giveawayId: 7001, userId: 1, rank: 1, verified: 1 }],
+    });
+    const pub = await runPublishResults(
+      { giveawayId: 7001 },
+      {
+        ...deps,
+        async publishChannel() {
+          return { ok: false, action: 'retry', retryAfter: 3 };
+        },
+      },
+    );
+    assert.equal(pub.retry, true);
+    assert.equal(pub.delay, 4);
+    assert.equal(deps.kvStore.has(KEYS.sentKey('results', 7001)), false);
+    assert.equal(deps.enqueued.at(-1).name, 'publishResults');
+
+    const dm = await runNotifyWinners(
+      { giveawayId: 7001, cursor: 0 },
+      {
+        ...deps,
+        async sendDm() {
+          return { ok: false, action: 'retry', retryAfter: 2 };
+        },
+      },
+    );
+    assert.equal(dm.retry, true);
+    assert.equal(dm.delay, 3);
+    assert.equal(deps.kvStore.has(KEYS.sentKey('winnerDm', '7001:1001')), false);
+    assert.equal(deps.enqueued.at(-1).name, 'notifyWinners');
   });
 });

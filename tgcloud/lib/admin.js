@@ -2,6 +2,7 @@
 
 import { SUPER_ADMIN_TG_IDS, isSuperAdminTgId } from './config.js';
 import { WIZARD_TTL_SEC } from './fsm/wizard.js';
+import { toUnixSeconds } from './time/tz.js';
 import { reconciliationPredicate, sumLedger } from './wallet/ledger.js';
 
 export { SUPER_ADMIN_TG_IDS, isSuperAdminTgId };
@@ -90,7 +91,10 @@ export function overviewCounters({
   nowUnix,
 } = {}) {
   const since = nowUnix - MAU_WINDOW_SEC;
-  const mau = users.filter((user) => Number.isInteger(user.lastSeen) && user.lastSeen >= since).length;
+  const mau = users.filter((user) => {
+    const seen = toUnixSeconds(user && user.lastSeen);
+    return seen !== null && seen >= since;
+  }).length;
   const active = giveaways.filter((row) =>
     row && (row.status === 'running' || row.status === 'scheduled' || row.status === 'verifying'),
   ).length;
@@ -155,8 +159,8 @@ export function planHealth({
     return nowUnix - at >= STUCK_VERIFYING_SEC;
   });
   const staleDrafts = (drafts || []).filter((row) => {
-    const updated = row.updatedAt;
-    return Number.isInteger(updated) && nowUnix - updated > WIZARD_TTL_SEC;
+    const updated = toUnixSeconds(row && row.updatedAt);
+    return updated !== null && nowUnix - updated > WIZARD_TTL_SEC;
   });
   return {
     drifts,

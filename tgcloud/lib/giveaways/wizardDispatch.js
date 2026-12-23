@@ -2,13 +2,15 @@
 // stores. Channel resolve and post intake run here (async), then reduce.
 
 import { KEYS, LIMITS } from '../config.js';
-import { kvBudget, WIZARD_EVENT_TYPES } from '../fsm/wizard.js';
+import { TIMEZONE_STEP, isExpired, kvBudget, WIZARD_EVENT_TYPES } from '../fsm/wizard.js';
 import { resolveChannel } from '../channels/resolve.js';
+import { setTimezone } from '../users/timezone.js';
 import { t } from '../i18n/t.js';
 import { launchEnqueuePlan, publishedPatch } from './publish.js';
 import { extractPost } from './post.js';
 import { authorizeOwner } from './owner.js';
 import { fallbackAtFrom, validateCreate } from './validate.js';
+import { trackEnqueue } from '../queues.js';
 import {
   DEFAULT_WIZARD_DATA,
   createGiveawayReducer,
@@ -18,6 +20,7 @@ import {
 } from './wizardSteps.js';
 import { renderWizPosted, renderWizReview } from '../render/screens/wizard.js';
 import { renderNotYourGiveaway, renderOwnerNotice } from '../render/screens/owner.js';
+import { outsideButtonRow, pack } from '../render/buttons.js';
 
 const reduce = createGiveawayReducer();
 
@@ -44,12 +47,33 @@ function withClock(state, user, deps) {
   return { ...state, data };
 }
 
-async function persistActions(tgId, result, deps) {
+function draftOwnerKey(user) {
+  return user && user.id != null ? user.id : user && user.tgId;
+}
+
+function exitNotice(user, key) {
+  return {
+    blocks: [{ type: 'paragraph', text: t(user.lang, key) }],
+    replyMarkup: outsideButtonRow([{ label: t(user.lang, 'common.menu'), callback: pack('menu', 'main') }]),
+    meta: { screen: 'ownerNotice', lang: user.lang },
+  };
+}
+
+async function cleanupDraftGiveaway(user, state, deps) {
+  const giveawayId = state && state.data && state.data.giveawayId;
+  if (giveawayId && typeof deps.deleteGiveawayDraft === 'function') {
+    await deps.deleteGiveawayDraft(giveawayId, user.id);
+  }
+}
+
+async function persistActions(user, result, deps) {
+  const tgId = user.tgId;
+  const draftUserId = draftOwnerKey(user);
   for (const action of result.actions) {
     if (action.type === 'saveState' && deps.fsm) {
       const storage = action.storage || kvBudget(action.state.data);
       if (storage === 'spill' && typeof deps.saveDraft === 'function') {
-        await deps.saveDraft(tgId, action.state);
+        await deps.saveDraft(draftUserId, action.state);
         const pointer = {
           ...action.state,
           data: {
@@ -65,19 +89,21 @@ async function persistActions(tgId, result, deps) {
     }
     if (action.type === 'deleteState' && deps.fsm) {
       await deps.fsm.deleteState(tgId);
-      if (typeof deps.deleteDraft === 'function') await deps.deleteDraft(tgId);
+      if (typeof deps.deleteDraft === 'function') await deps.deleteDraft(draftUserId);
     }
   }
   const render = result.actions.filter((a) => a.type === 'render').pop();
   return { state: result.stateOut, screen: render ? render.screen : null, actions: result.actions };
 }
 
-async function loadState(deps, tgId) {
+async function loadState(deps, user) {
   if (!deps.fsm) return null;
+  const tgId = typeof user === 'object' && user !== null ? user.tgId : user;
+  const draftUserId = typeof user === 'object' && user !== null ? draftOwnerKey(user) : user;
   const state = await deps.fsm.getState(tgId);
   if (!state) return null;
   if (state.data && state.data.spilled && typeof deps.loadDraft === 'function') {
-    const draft = await deps.loadDraft(tgId);
+    const draft = await deps.loadDraft(draftUserId);
     if (draft && draft.data) return { ...state, data: { ...draft.data, ...state.data, spilled: false } };
   }
   return state;
@@ -88,7 +114,7 @@ function renderFrom(result, fallback) {
 }
 
 export async function rerenderWizard(user, deps) {
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
   if (!existing) return null;
   const state = withClock(existing, user, deps);
   if (typeof deps.listUserChannels === 'function') {
@@ -100,7 +126,7 @@ export async function rerenderWizard(user, deps) {
 }
 
 export async function startCreateWizard(user, deps) {
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
   const event = {
     type: WIZARD_EVENT_TYPES.START,
     user,
@@ -132,26 +158,34 @@ export async function startCreateWizard(user, deps) {
       },
     };
   }
-  const applied = await persistActions(user.tgId, result, deps);
+  const applied = await persistActions(user, result, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };
 }
 
 export async function confirmReplaceWizard(user, deps, confirmed) {
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
+  if (confirmed && existing) {
+    await cleanupDraftGiveaway(user, existing, deps);
+  }
   const type = confirmed ? WIZARD_EVENT_TYPES.CONFIRM_REPLACE : WIZARD_EVENT_TYPES.CANCEL_REPLACE;
   const result = reduce(existing, {
     type,
     user,
     now: nowOf(deps),
-    data: { ...DEFAULT_WIZARD_DATA, tzOffsetMin: user.tzOffsetMin, botUsername: deps.botUsername },
+    data: {
+      ...DEFAULT_WIZARD_DATA,
+      tzOffsetMin: user.tzOffsetMin,
+      botUsername: deps.botUsername,
+      connected: user.connected || [],
+    },
   });
-  const applied = await persistActions(user.tgId, result, deps);
+  const applied = await persistActions(user, result, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };
 }
 
 async function resolveInto(user, message, deps) {
   const input =
-    message.forward_from_chat || message.forwardFromChat
+    message.forward_from_chat || message.forwardFromChat || message.forward_origin
       ? message
       : message.text;
   return resolveChannel(input, deps.api, {
@@ -162,7 +196,7 @@ async function resolveInto(user, message, deps) {
 }
 
 export async function handleWizardText(user, message, deps) {
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
   if (!existing) return null;
   const state = withClock(existing, user, deps);
   const step = state.step;
@@ -179,7 +213,7 @@ export async function handleWizardText(user, message, deps) {
         now: nowOf(deps),
         arg: { op: 'fail', errorKey },
       });
-      const applied = await persistActions(user.tgId, result, deps);
+      const applied = await persistActions(user, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
     }
     const preview = {
@@ -188,6 +222,7 @@ export async function handleWizardText(user, message, deps) {
       title: resolved.chat.title,
       username: resolved.chat.username || null,
       type: resolved.store.channels.insert.type,
+      isBotAdmin: true,
     };
     const rejected = rejectChannelPick(state, preview);
     if (rejected) {
@@ -197,7 +232,7 @@ export async function handleWizardText(user, message, deps) {
         now: nowOf(deps),
         arg: { op: 'fail', errorKey: rejected },
       });
-      const applied = await persistActions(user.tgId, result, deps);
+      const applied = await persistActions(user, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
     }
     if (typeof deps.storeChannel === 'function') {
@@ -214,7 +249,7 @@ export async function handleWizardText(user, message, deps) {
       now: nowOf(deps),
       arg: { op: 'pick', channel },
     });
-    const applied = await persistActions(user.tgId, result, deps);
+    const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
 
@@ -227,7 +262,7 @@ export async function handleWizardText(user, message, deps) {
         now: nowOf(deps),
         arg: { op: 'fail', errorKey: extracted.errorKey || 'wiz.step3.errEmpty' },
       });
-      const applied = await persistActions(user.tgId, result, deps);
+      const applied = await persistActions(user, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
     }
     const result = reduce(state, {
@@ -236,7 +271,7 @@ export async function handleWizardText(user, message, deps) {
       now: nowOf(deps),
       arg: { op: 'post', post: extracted.post },
     });
-    const applied = await persistActions(user.tgId, result, deps);
+    const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
 
@@ -246,7 +281,24 @@ export async function handleWizardText(user, message, deps) {
     text: typeof message.text === 'string' ? message.text : '',
     now: nowOf(deps),
   });
-  const applied = await persistActions(user.tgId, result, deps);
+  let applied = await persistActions(user, result, deps);
+  if (
+    step === TIMEZONE_STEP &&
+    applied.state &&
+    applied.state.step !== TIMEZONE_STEP &&
+    Number.isInteger(applied.state.data && applied.state.data.tzOffsetMin) &&
+    typeof deps.saveUserTz === 'function' &&
+    deps.kv &&
+    typeof deps.kv.set === 'function'
+  ) {
+    await setTimezone({
+      kv: deps.kv,
+      saveUserTz: deps.saveUserTz,
+      tgId: user.tgId,
+      tzOffsetMin: applied.state.data.tzOffsetMin,
+    });
+  }
+  applied = await maybePersistReview(user, applied, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };
 }
 
@@ -255,36 +307,61 @@ export async function handleWizardCallback(user, parsed, deps) {
   if (action === 'replace') return confirmReplaceWizard(user, deps, true);
   if (action === 'keep') return confirmReplaceWizard(user, deps, false);
 
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
   if (!existing) return null;
   const state = withClock(existing, user, deps);
 
   if (action === 'back') {
     const result = reduce(state, { type: WIZARD_EVENT_TYPES.BACK, user, now: nowOf(deps) });
-    let applied = await persistActions(user.tgId, result, deps);
+    let applied = await persistActions(user, result, deps);
     applied = await maybePersistReview(user, applied, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
   if (action === 'cancel') {
+    await cleanupDraftGiveaway(user, existing, deps);
     const result = reduce(state, { type: WIZARD_EVENT_TYPES.CANCEL, user, now: nowOf(deps) });
-    const applied = await persistActions(user.tgId, result, deps);
-    return { ok: true, cancelled: true, screen: applied.screen, state: null };
+    await persistActions(user, result, deps);
+    return { ok: true, cancelled: true, screen: exitNotice(user, 'wiz.cancelled'), state: null };
   }
   if (action === 'delete') {
+    await cleanupDraftGiveaway(user, existing, deps);
     const result = reduce(state, { type: WIZARD_EVENT_TYPES.DELETE_DRAFT, user, now: nowOf(deps) });
-    const applied = await persistActions(user.tgId, result, deps);
-    return { ok: true, deleted: true, state: null, screen: applied.screen };
+    await persistActions(user, result, deps);
+    return { ok: true, deleted: true, state: null, screen: exitNotice(user, 'wiz.deleted') };
   }
 
   if (action === 'pick' && typeof deps.getChannel === 'function') {
+    if (typeof deps.isUserChannelLinked === 'function') {
+      const linked = await deps.isUserChannelLinked(user.id, id);
+      if (!linked) {
+        const failRes = reduce(state, {
+          type: WIZARD_EVENT_TYPES.CALLBACK,
+          user,
+          now: nowOf(deps),
+          arg: { op: 'fail', errorKey: 'wiz.step1.errRef' },
+        });
+        const applied = await persistActions(user, failRes, deps);
+        return { ok: true, screen: renderFrom(applied), state: applied.state };
+      }
+    }
     const channel = await deps.getChannel(id);
+    if (channel && channel.isBotAdmin === false) {
+      const failRes = reduce(state, {
+        type: WIZARD_EVENT_TYPES.CALLBACK,
+        user,
+        now: nowOf(deps),
+        arg: { op: 'fail', errorKey: 'wiz.step1.errNotAdmin' },
+      });
+      const applied = await persistActions(user, failRes, deps);
+      return { ok: true, screen: renderFrom(applied), state: applied.state };
+    }
     const result = reduce(state, {
       type: WIZARD_EVENT_TYPES.CALLBACK,
       user,
       now: nowOf(deps),
       arg: { op: 'pick', channel },
     });
-    const applied = await persistActions(user.tgId, result, deps);
+    const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
 
@@ -319,7 +396,7 @@ export async function handleWizardCallback(user, parsed, deps) {
     now: nowOf(deps),
     arg: payload,
   });
-  let applied = await persistActions(user.tgId, result, deps);
+  let applied = await persistActions(user, result, deps);
   applied = await maybePersistReview(user, applied, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };
 }
@@ -431,7 +508,7 @@ async function ensureDraftRow(user, applied, deps) {
 }
 
 export async function showLaunchConfirm(user, giveawayId, deps) {
-  const existing = await loadState(deps, user.tgId);
+  const existing = await loadState(deps, user);
   const nowUnix = nowOf(deps);
   let data = existing ? withClock(existing, user, deps).data : { ...DEFAULT_WIZARD_DATA };
   const idNum = Number(giveawayId);
@@ -458,6 +535,11 @@ export async function showLaunchConfirm(user, giveawayId, deps) {
     }
   } else if (existing && existing.data && existing.data.giveawayId) {
     data.giveawayId = existing.data.giveawayId;
+  } else {
+    return {
+      ok: false,
+      screen: renderWizReview(user, { ...data, errorKey: data.errorKey || 'validate.input' }),
+    };
   }
   if (deps.fsm) {
     const next = existing
@@ -474,6 +556,10 @@ export async function showLaunchConfirm(user, giveawayId, deps) {
 
 async function launchFromState(user, state, deps) {
   const nowUnix = nowOf(deps);
+  if (state && isExpired(state, nowUnix)) {
+    if (deps.fsm) await deps.fsm.deleteState(user.tgId);
+    return { ok: false, reason: 'expired', screen: exitNotice(user, 'wiz.cancelled'), state: null };
+  }
   let data = state ? state.data : {};
   let giveawayId = data.giveawayId;
   let giveaway =
@@ -543,12 +629,11 @@ async function launchFromState(user, state, deps) {
 
   if (plan.enqueuePublish && typeof deps.enqueue === 'function') {
     await deps.enqueue('publishGiveaway', { giveawayId: giveaway.id });
-    if (deps.kv && typeof deps.kv.incr === 'function') {
-      await deps.kv.incr(KEYS.qKey('publishGiveaway'), 1);
-    }
+    await trackEnqueue(deps.kv, 'publishGiveaway');
   }
   if (plan.enqueueCount && typeof deps.enqueue === 'function') {
     await deps.enqueue('updateParticipantCount', { giveawayId: giveaway.id });
+    await trackEnqueue(deps.kv, 'updateParticipantCount');
   }
   if (deps.fsm) await deps.fsm.deleteState(user.tgId);
   const card = renderManageCard(user, {

@@ -1,7 +1,7 @@
 // Daily bot-lost-admin retry then auto-cancel (session S4; spec §15.1; F-17).
 
 import { api, kv, tasks } from 'sdk';
-import db, { eq } from 'sdk/db';
+import db, { and, eq, inArray } from 'sdk/db';
 import { channels, giveaways, users } from '../schema.js';
 import { KEYS } from '../lib/config.js';
 import { t } from '../lib/i18n/t.js';
@@ -43,19 +43,25 @@ export default async function retryLostAdmin(input = {}) {
   }
 
   if (plan.action === 'cancel' && plan.ok) {
-    const row = await db.select().from(giveaways).where(eq(giveaways.id, giveawayId)).get();
-    if (row && plan.where.statusIn.includes(row.status)) {
-      await db.update(giveaways).set(plan.set).where(eq(giveaways.id, giveawayId)).run();
-      const post = planInPlaceChannelEdit({ ...row, status: 'cancelled' }, channel, {
-        cancelled: true,
-        lang,
-      });
-      if (post.inPlace) {
-        await send.edit(post.chatId, post.messageId, {
-          blocks: post.blocks,
-          replyMarkup: post.replyMarkup,
-          meta: { screen: 'channelPost', lang },
+    const result = await db
+      .update(giveaways)
+      .set(plan.set)
+      .where(and(eq(giveaways.id, giveawayId), inArray(giveaways.status, plan.where.statusIn)))
+      .run();
+    if (result && Number(result.rowsAffected) > 0) {
+      const row = await db.select().from(giveaways).where(eq(giveaways.id, giveawayId)).get();
+      if (row) {
+        const post = planInPlaceChannelEdit({ ...row, status: 'cancelled' }, channel, {
+          cancelled: true,
+          lang,
         });
+        if (post.inPlace) {
+          await send.edit(post.chatId, post.messageId, {
+            blocks: post.blocks,
+            replyMarkup: post.replyMarkup,
+            meta: { screen: 'channelPost', lang },
+          });
+        }
       }
       if (owner && owner.tgId) {
         await send.send(owner.tgId, {
@@ -72,7 +78,7 @@ export default async function retryLostAdmin(input = {}) {
       await tasks.enqueue('notifyCancelled', { giveawayId, cursor: 0 });
     }
     if (typeof kv.delete === 'function') await kv.delete(key);
-    return { ok: true, cancelled: true };
+    return { ok: true, cancelled: Boolean(result && Number(result.rowsAffected) > 0) };
   }
 
   if (plan.kvSet) await kv.set(key, plan.kvSet);

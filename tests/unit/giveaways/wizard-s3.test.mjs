@@ -1,11 +1,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { extractPost } from '../../../tgcloud/lib/giveaways/post.js';
+import { extractPost, postBlocks } from '../../../tgcloud/lib/giveaways/post.js';
 import { claimPublish, joinDeepLink, launchEnqueuePlan, planChannelPost } from '../../../tgcloud/lib/giveaways/publish.js';
 import { planDueGiveaways, planOrphans, planStaleWizards } from '../../../tgcloud/lib/giveaways/sweeps.js';
 import { joinButtonLabel, shouldEditParticipantCount } from '../../../tgcloud/lib/giveaways/participantCount.js';
 import {
+  confirmReplaceWizard,
   handleWizardCallback,
   handleWizardText,
   showLaunchConfirm,
@@ -14,8 +15,17 @@ import {
 import { KEYS } from '../../../tgcloud/lib/config.js';
 import { fallbackAtFrom } from '../../../tgcloud/lib/giveaways/validate.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
-import { renderWizStep4, renderWizReview, renderWizLaunchConfirm } from '../../../tgcloud/lib/render/screens/wizard.js';
-import { WIZARD_TTL_SEC } from '../../../tgcloud/lib/fsm/wizard.js';
+import {
+  renderManageCard,
+  renderWizLaunchConfirm,
+  renderWizPosted,
+  renderWizReview,
+  renderWizStep1,
+  renderWizStep4,
+  renderWizStep5,
+} from '../../../tgcloud/lib/render/screens/wizard.js';
+import { WIZARD_TTL_SEC, isExpired } from '../../../tgcloud/lib/fsm/wizard.js';
+import { createSendLayer, toInputRichBlocks } from '../../../tgcloud/lib/telegram/send.js';
 
 const NOW = 1_800_000_000;
 
@@ -253,10 +263,11 @@ describe('K-01 / K-02 publish', () => {
     assert.equal(first.key, KEYS.sentKey('publish', 1024));
   });
 
-  test('scheduled launch does not enqueue publish', () => {
+  test('scheduled launch does not enqueue publish or count', () => {
     const plan = launchEnqueuePlan({ scheduledAt: NOW + 3600 }, NOW);
     assert.equal(plan.status, 'scheduled');
     assert.equal(plan.enqueuePublish, false);
+    assert.equal(plan.enqueueCount, false);
   });
 });
 
@@ -531,5 +542,179 @@ describe('wizard launch and draft integrity', () => {
     const confirm = await showLaunchConfirm(user, 1024, deps);
     assert.equal(confirm.denied, true);
     assert.match(JSON.stringify(confirm.screen), /doesn't belong to you/);
+  });
+
+  test('document/video/animation blocks map cleanly and fallback to native media send', async () => {
+    const docPost = extractPost({ document: { file_id: 'doc1', file_unique_id: 'u1', file_size: 100 }, caption: 'Rules' });
+    assert.equal(docPost.ok, true);
+    const blocks = postBlocks(docPost.post);
+    assert.equal(blocks[0].type, 'document');
+    assert.deepEqual(toInputRichBlocks(blocks)[0], { type: 'document', document: { type: 'document', media: 'doc1' } });
+    const vidBlocks = toInputRichBlocks(postBlocks({ type: 'video', file_id: 'vid1', text: 'Hi' }));
+    assert.deepEqual(vidBlocks[0], { type: 'video', video: { type: 'video', media: 'vid1' } });
+    const review = renderWizReview(
+      { lang: 'en' },
+      {
+        giveawayId: 10,
+        channel: { title: 'Ch' },
+        post: docPost.post,
+        joinBtnText: 'Join',
+        joinBtnStyle: 'green',
+        winnerCount: 1,
+        endCondition: 'by_time',
+        resultsInChannel: 'separate_post',
+      },
+    );
+    assert.match(JSON.stringify(review), /Document/);
+    let usedMethod = null;
+    const layer = createSendLayer({
+      async sendRichMessage() {
+        const err = new Error('bad');
+        err.code = 400;
+        err.description = 'unsupported block';
+        throw err;
+      },
+      async sendDocument(params) {
+        usedMethod = params;
+        return { message_id: 7 };
+      },
+    });
+    const sent = await layer.send(1, { blocks, replyMarkup: null, meta: { screen: 'channelPost', lang: 'en' } });
+    assert.equal(sent.fallback, 'sendDocument');
+    assert.equal(usedMethod.document, 'doc1');
+    assert.equal(usedMethod.caption, 'Rules');
+  });
+
+  test('wiz:pick enforces user_channels link and isBotAdmin', async () => {
+    const deps = memoryWizardDeps({
+      async isUserChannelLinked() {
+        return false;
+      },
+    });
+    await startCreateWizard(user, deps);
+    const unlinked = await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    assert.equal(unlinked.screen.meta.screen, 'wizStep1');
+    assert.match(JSON.stringify(unlinked.screen), /Invalid channel/);
+
+    const kickedDeps = memoryWizardDeps({
+      async isUserChannelLinked() {
+        return true;
+      },
+      async getChannel() {
+        return { id: 1, tgChatId: -1001, title: 'Ch', isBotAdmin: false };
+      },
+    });
+    await startCreateWizard(user, kickedDeps);
+    const kicked = await handleWizardCallback(user, { action: 'pick', id: '1' }, kickedDeps);
+    assert.equal(kicked.screen.meta.screen, 'wizStep1');
+    assert.match(JSON.stringify(kicked.screen), /not an admin/);
+  });
+
+  test('cancel, delete, and replace return feedback and clean up draft rows', async () => {
+    const deleted = [];
+    const deps = memoryWizardDeps({
+      async deleteGiveawayDraft(id, ownerId) {
+        deleted.push({ id, ownerId });
+        const idx = deps.giveaways.findIndex((g) => g.id === id && g.status === 'draft');
+        if (idx >= 0) deps.giveaways.splice(idx, 1);
+        return true;
+      },
+    });
+    await completeToReview(deps);
+    const delRes = await handleWizardCallback(user, { action: 'delete' }, deps);
+    assert.ok(delRes.screen);
+    assert.equal(deleted.length, 1);
+    assert.equal(deps.giveaways.length, 0);
+
+    await completeToReview(deps);
+    const rep = await confirmReplaceWizard({ ...user, connected: [{ id: 1, tgChatId: -1001, title: 'C' }] }, deps, true);
+    assert.equal(rep.screen.meta.screen, 'wizStep1');
+    assert.equal(deleted.length, 2);
+    assert.match(JSON.stringify(rep.screen), /connected channels/);
+
+    const can = await handleWizardCallback(user, { action: 'cancel' }, deps);
+    assert.ok(can.screen);
+    assert.match(JSON.stringify(can.screen), /cancelled/);
+  });
+
+  test('draft spill uses user.id, timezone persists, and review/step5 UX fixes', async () => {
+    const drafts = new Map();
+    const savedTz = [];
+    const deps = memoryWizardDeps({
+      kv: {
+        async get() {
+          return null;
+        },
+        async set() {},
+        async add() {
+          return true;
+        },
+        async incr() {
+          return 1;
+        },
+      },
+      async saveDraft(id, state) {
+        drafts.set(id, state);
+      },
+      async loadDraft(id) {
+        return drafts.get(id) || null;
+      },
+      async saveUserTz(tgId, offset) {
+        savedTz.push({ tgId, offset });
+      },
+    });
+    await deps.fsm.saveState(user.tgId, {
+      step: 'timezone',
+      history: ['step5'],
+      updatedAt: NOW,
+      data: { tzOffsetMin: null, awaitingSchedule: true },
+    });
+    await handleWizardText(user, { text: '14:30' }, deps);
+    assert.equal(savedTz.length, 1);
+    assert.equal(savedTz[0].tgId, user.tgId);
+
+    const step1 = renderWizStep1({ lang: 'en' }, { botUsername: 'mybot' });
+    assert.match(JSON.stringify(step1.replyMarkup), /startchannel/);
+    const step5 = renderWizStep5({ lang: 'en' }, { awaitingSchedule: true, tzOffsetMin: 210 });
+    assert.match(JSON.stringify(step5), /30\.09 18:00/);
+    const posted = renderWizPosted({ lang: 'en' }, { giveawayId: 1, channel: { tgChatId: -100999888 }, publishedMessageId: 5 });
+    assert.match(JSON.stringify(posted), /t\.me\/c\/999888\/5/);
+    const manage = renderManageCard({ lang: 'en', tzOffsetMin: 0 }, { id: 1, channel: { tgChatId: -100999888 }, publishedMessageId: 5, endCondition: 'by_time', endAt: NOW + 3600 });
+    assert.match(JSON.stringify(manage), /t\.me\/c\/999888\/5/);
+    assert.doesNotMatch(JSON.stringify(manage), new RegExp(String(NOW + 3600)));
+
+    const badLaunch = await showLaunchConfirm(user, 0, memoryWizardDeps());
+    assert.equal(badLaunch.ok, false);
+    assert.equal(badLaunch.screen.meta.screen, 'wizReview');
+
+    const staleDate = new Date((NOW - WIZARD_TTL_SEC - 10) * 1000);
+    assert.equal(isExpired({ updatedAt: staleDate }, NOW), true);
+    assert.deepEqual(planOrphans({ drafts: [{ id: 11, updatedAt: staleDate }], giveawayIds: [], links: [], nowUnix: NOW }).deleteDrafts, [11]);
+  });
+
+  test('wiz:edit:time and wiz:edit:post return directly to review; step7 rejects endAt <= scheduledAt', async () => {
+    const deps = memoryWizardDeps();
+    await completeToReview(deps);
+    await handleWizardCallback(user, { action: 'edit', id: 'time' }, deps);
+    const backNow = await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
+    assert.equal(backNow.screen.meta.screen, 'wizReview');
+    await handleWizardCallback(user, { action: 'edit', id: 'post' }, deps);
+    const backPost = await handleWizardText(user, { text: 'Updated post' }, deps);
+    assert.equal(backPost.screen.meta.screen, 'wizReview');
+
+    const schedDeps = memoryWizardDeps();
+    await startCreateWizard(user, schedDeps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, schedDeps);
+    await handleWizardCallback(user, { action: 'next' }, schedDeps);
+    await handleWizardText(user, { text: 'Hi' }, schedDeps);
+    await handleWizardCallback(user, { action: 'winners', id: '1' }, schedDeps);
+    await handleWizardCallback(user, { action: 'start', id: 'sched' }, schedDeps);
+    await handleWizardText(user, { text: 'in 5 days' }, schedDeps);
+    await handleWizardCallback(user, { action: 'join', id: 'Join' }, schedDeps);
+    await handleWizardCallback(user, { action: 'color', id: 'green' }, schedDeps);
+    await handleWizardCallback(user, { action: 'end', id: 'time' }, schedDeps);
+    const badEnd = await handleWizardCallback(user, { action: 'in', id: '1' }, schedDeps);
+    assert.equal(badEnd.screen.meta.screen, 'wizStep7');
+    assert.match(JSON.stringify(badEnd.screen), /after the giveaway starts/);
   });
 });

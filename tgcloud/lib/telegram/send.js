@@ -141,13 +141,14 @@ export function toInputRichBlocks(blocks) {
   const out = [];
   for (const block of blocks) {
     if (!isPlainObject(block) || typeof block.type !== 'string') continue;
-    if (block.type === 'photo') {
-      const media = mapPhotoMedia(block.photo);
+    if (block.type === 'photo' || block.type === 'video' || block.type === 'animation' || block.type === 'document') {
+      const inner = block[block.type];
+      const media = mapPhotoMedia(inner);
       if (!media || looksLikeLocalFilename(media)) continue;
-      const photo = isPlainObject(block.photo) && block.photo.type === 'photo'
-        ? { ...block.photo, media }
-        : { type: 'photo', media };
-      out.push({ type: 'photo', photo });
+      const mapped = isPlainObject(inner) && inner.type === block.type
+        ? { ...inner, media }
+        : { type: block.type, media };
+      out.push({ type: block.type, [block.type]: mapped });
       continue;
     }
     if (block.type === 'heading') {
@@ -381,18 +382,60 @@ export function createSendLayer(apiClient, hooks = {}) {
           buildRichMessageParams(payload, { chatId, ...options }),
         );
       } catch (error) {
-        if (error && error.code === 400 && typeof apiClient.sendMessage === 'function') {
+        if (error && error.code === 400) {
+          const mediaBlock = (payload.blocks || []).find(
+            (block) =>
+              isPlainObject(block) &&
+              (block.type === 'photo' || block.type === 'video' || block.type === 'animation' || block.type === 'document'),
+          );
+          const paraBlock = (payload.blocks || []).find(
+            (block) => isPlainObject(block) && typeof block.text === 'string' && block.text !== KEYBOARD_ONLY_TEXT,
+          );
           const text = (payload.blocks || [])
             .map((block) => (typeof block.text === 'string' ? block.text : ''))
             .filter((value) => value && value !== KEYBOARD_ONLY_TEXT)
             .join('\n') || KEYBOARD_ONLY_TEXT;
+          const mediaMethod = mediaBlock
+            ? {
+                photo: 'sendPhoto',
+                video: 'sendVideo',
+                animation: 'sendAnimation',
+                document: 'sendDocument',
+              }[mediaBlock.type]
+            : null;
+          const mediaId = mediaBlock ? mapPhotoMedia(mediaBlock[mediaBlock.type]) : null;
           try {
-            const params = { chat_id: chatId, text };
-            if (replyMarkup !== null && replyMarkup !== undefined) {
-              params.reply_markup = replyMarkup;
+            if (mediaMethod && mediaId && typeof apiClient[mediaMethod] === 'function') {
+              const params = { chat_id: chatId, [mediaBlock.type]: mediaId };
+              if (text && text !== KEYBOARD_ONLY_TEXT) {
+                params.caption = text;
+                if (paraBlock && Array.isArray(paraBlock.entities) && paraBlock.entities.length > 0) {
+                  params.caption_entities = paraBlock.entities;
+                }
+              }
+              if (replyMarkup !== null && replyMarkup !== undefined) {
+                params.reply_markup = replyMarkup;
+              }
+              if (options.replyToMessageId !== undefined && options.replyToMessageId !== null) {
+                params.reply_to_message_id = options.replyToMessageId;
+              }
+              const result = await apiClient[mediaMethod](params);
+              return { ok: true, result, fallback: mediaMethod };
             }
-            const result = await apiClient.sendMessage(params);
-            return { ok: true, result, fallback: 'sendMessage' };
+            if (typeof apiClient.sendMessage === 'function') {
+              const params = { chat_id: chatId, text };
+              if (paraBlock && Array.isArray(paraBlock.entities) && paraBlock.entities.length > 0) {
+                params.entities = paraBlock.entities;
+              }
+              if (replyMarkup !== null && replyMarkup !== undefined) {
+                params.reply_markup = replyMarkup;
+              }
+              if (options.replyToMessageId !== undefined && options.replyToMessageId !== null) {
+                params.reply_to_message_id = options.replyToMessageId;
+              }
+              const result = await apiClient.sendMessage(params);
+              return { ok: true, result, fallback: 'sendMessage' };
+            }
           } catch {
             throw error;
           }

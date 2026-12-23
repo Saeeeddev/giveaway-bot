@@ -88,6 +88,8 @@ const fa = {
     'ربات آنجا مدیر است اما اجازه ارسال پیام ندارد. اجازه ارسال بدهید و دوباره تلاش کنید.',
   'wiz.step1.errUnverifiable':
     'ربات نتوانست دسترسی مدیر بودن خود را آنجا بررسی کند. ربات را مدیر کنید و دوباره تلاش کنید.',
+  'wiz.step1.errInviteLink':
+    'لینک‌های دعوت توسط Bot API قابل بررسی نیستند. یک پست از کانال فوروارد کنید یا @username یا شناسه -100… بفرستید.',
 
   // --- wizard step 2: subscriptions ------------------------------------------
   'wiz.step2.title': 'اشتراک‌ها',
@@ -123,6 +125,8 @@ const fa = {
   'wiz.step5.schedule': 'زمان‌بندی',
   'wiz.step5.timezoneNeeded':
     'ابتدا بگویید ساعت شما چند است.',
+  'wiz.step5.schedulePrompt':
+    'تاریخ و ساعت شروع را بفرستید، مثلاً `30.09 18:00`، `فردا 18:00` یا `3 روز دیگر`.',
 
   // --- wizard step 6: join button text & colour ------------------------------
   'wiz.step6.title': 'دکمه عضویت',
@@ -200,6 +204,8 @@ const fa = {
   'wiz.review.friendsOnlyOff': 'فقط دوستان: خاموش',
   'wiz.review.deleteDraft': 'حذف پیش‌نویس',
   'wiz.review.previewText': 'پیش‌نمایش پست',
+  'wiz.cancelled': 'ساخت قرعه‌کشی لغو شد.',
+  'wiz.deleted': 'پیش‌نویس حذف شد.',
 
   // --- review table labels (§4.1 A) ------------------------------------------
   'review.post': 'پست',
@@ -230,6 +236,7 @@ const fa = {
   'review.photo': 'عکس',
   'review.video': 'ویدیو',
   'review.gif': 'گیف',
+  'review.document': 'فایل',
   'review.separatePost': 'پست جداگانه',
   'review.replyToPost': 'پاسخ به پست',
   'review.editOriginal': 'ویرایش پست اصلی',
@@ -433,6 +440,7 @@ const fa = {
   'adm.overview.queueDepth': 'عمق صف وظایف: {n}',
   'adm.broadcast.title': 'پیام همگانی',
   'adm.broadcast.compose': 'متن پیام همگانی را ارسال کنید.',
+  'adm.broadcast.empty': 'ابتدا متن پیام همگانی را بنویسید.',
   'adm.broadcast.preview': 'پیش‌نمایش',
   'adm.broadcast.confirm':
     'پیام همگانی برای همه کاربران فعال ارسال شود؟',

@@ -16,11 +16,35 @@ import {
 } from '../giveaways/wizardDispatch.js';
 import { handleOwnerCallback } from '../giveaways/ownerDispatch.js';
 import { handleJoinCallback, showConditions } from '../giveaways/joinDispatch.js';
-import { handleAdminCallback, handleAdminText, openAdminConsole } from '../adminDispatch.js';
+import {
+  clearAdminTextState,
+  handleAdminCallback,
+  handleAdminText,
+  openAdminConsole,
+} from '../adminDispatch.js';
 
 function nowUnix(deps) {
   if (typeof deps.now === 'function') return deps.now();
   return Math.floor(Date.now() / 1000);
+}
+
+async function shouldLoadChannelsForMessage(deps, user, parsed) {
+  if (typeof deps.listUserChannels !== 'function') return false;
+  if (parsed.payload && (parsed.payload.kind === 'addchannel' || parsed.payload.kind === 'addgroup')) {
+    return true;
+  }
+  if ((parsed.type === 'text' || parsed.type === 'unknown') && deps.fsm && typeof deps.fsm.getState === 'function') {
+    const state = await deps.fsm.getState(user.tgId);
+    return Boolean(state && (state.step === 'step1' || state.step === 'step2'));
+  }
+  return false;
+}
+
+async function shouldLoadChannelsForCallback(deps, parsed) {
+  if (typeof deps.listUserChannels !== 'function') return false;
+  if (!parsed.ok) return false;
+  if (parsed.area === 'gw' && parsed.action === 'create') return true;
+  return parsed.area === 'wiz' && ['back', 'replace', 'keep', 'pick', 'remove'].includes(parsed.action);
 }
 
 function langOf(user, from, cacheGet) {
@@ -120,6 +144,10 @@ async function show(deps, ctx, user, name) {
     case 'comingSoon':
       return deliver(deps, ctx, screens.comingSoon(user, 'menu.createGame'));
     case 'createGiveaway': {
+      await clearAdminTextState(user.tgId, deps);
+      if (typeof deps.listUserChannels === 'function' && !user.connected) {
+        user = { ...user, connected: await deps.listUserChannels(user.id) };
+      }
       const started = await startCreateWizard(user, deps);
       return deliver(deps, ctx, started.screen);
     }
@@ -207,12 +235,7 @@ export async function processMessage(message, deps) {
     referredBy: referrer ? referrer.id : null,
   });
   user = await withLang(deps, user, from);
-  if (
-    typeof deps.listUserChannels === 'function' &&
-    (parsed.type === 'text' ||
-      parsed.type === 'unknown' ||
-      (parsed.payload && (parsed.payload.kind === 'addchannel' || parsed.payload.kind === 'addgroup')))
-  ) {
+  if (await shouldLoadChannelsForMessage(deps, user, parsed)) {
     user = { ...user, connected: await deps.listUserChannels(user.id) };
   }
 
@@ -223,6 +246,7 @@ export async function processMessage(message, deps) {
 
   try {
     if (parsed.type === 'start') {
+      await clearAdminTextState(user.tgId, deps);
       const kind = parsed.payload.kind;
       if (kind === 'gw') {
         const shown = await showConditions(user, parsed.payload.giveawayId, deps);
@@ -235,11 +259,26 @@ export async function processMessage(message, deps) {
       }
       return show(deps, ctx, user, 'mainMenu');
     }
-    if (parsed.type === 'menu') return show(deps, ctx, user, 'mainMenu');
-    if (parsed.type === 'giveaways') return show(deps, ctx, user, 'giveawaysHub');
-    if (parsed.type === 'profile') return show(deps, ctx, user, 'profile');
-    if (parsed.type === 'language') return show(deps, ctx, user, 'language');
-    if (parsed.type === 'help') return show(deps, ctx, user, 'commands');
+    if (parsed.type === 'menu') {
+      await clearAdminTextState(user.tgId, deps);
+      return show(deps, ctx, user, 'mainMenu');
+    }
+    if (parsed.type === 'giveaways') {
+      await clearAdminTextState(user.tgId, deps);
+      return show(deps, ctx, user, 'giveawaysHub');
+    }
+    if (parsed.type === 'profile') {
+      await clearAdminTextState(user.tgId, deps);
+      return show(deps, ctx, user, 'profile');
+    }
+    if (parsed.type === 'language') {
+      await clearAdminTextState(user.tgId, deps);
+      return show(deps, ctx, user, 'language');
+    }
+    if (parsed.type === 'help') {
+      await clearAdminTextState(user.tgId, deps);
+      return show(deps, ctx, user, 'commands');
+    }
     if (parsed.type === 'admin') {
       const opened = await openAdminConsole(user, deps);
       return deliver(deps, ctx, opened.screen);
@@ -318,11 +357,7 @@ export async function processCallback(query, deps) {
     let user = await registerFrom(deps, from, { onStart: false, referredBy: null });
     user = await withLang(deps, user, from);
     const parsed = unpack(query.data);
-    if (
-      typeof deps.listUserChannels === 'function' &&
-      parsed.ok &&
-      parsed.area === 'wiz'
-    ) {
+    if (await shouldLoadChannelsForCallback(deps, parsed)) {
       user = { ...user, connected: await deps.listUserChannels(user.id) };
     }
     if (!parsed.ok) {
@@ -332,6 +367,10 @@ export async function processCallback(query, deps) {
 
     const { area, action, id } = parsed;
     let result;
+
+    if (area !== 'adm') {
+      await clearAdminTextState(user.tgId, deps);
+    }
 
     if (area === 'lang' && action === 'set') {
       const next = id === 'fa' || id === 'en' || id === 'ru' ? id : user.lang;

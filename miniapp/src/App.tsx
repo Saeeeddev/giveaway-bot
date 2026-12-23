@@ -237,6 +237,7 @@ export default function App() {
           inviteLink={state.inviteLink}
           dailyOn={Boolean(payload?.giveaway?.dailyTokenOn)}
           dailyClaimed={state.dailyClaimed}
+          botNotAdmin={state.status === 'bot-not-admin'}
           showBack={launch.page === 'browse'}
           onBack={backToList}
           onJoin={onJoin}
@@ -259,6 +260,7 @@ function Detail({
   inviteLink,
   dailyOn,
   dailyClaimed,
+  botNotAdmin,
   showBack,
   onBack,
   onJoin,
@@ -279,6 +281,7 @@ function Detail({
   inviteLink: string;
   dailyOn: boolean;
   dailyClaimed: boolean;
+  botNotAdmin: boolean;
   showBack: boolean;
   onBack: () => void;
   onJoin: () => void;
@@ -289,7 +292,9 @@ function Detail({
   const onCaptcha = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    onVerify('captcha', { answer: Number(data.get('answer')) });
+    const raw = String(data.get('answer') ?? '').trim();
+    if (!/^[+-]?\d+$/.test(raw)) return;
+    onVerify('captcha', { answer: Number(raw) });
   };
   const oneDevice = payload?.conditions?.some((row) => row.key === 'one_device');
   return (
@@ -304,6 +309,7 @@ function Detail({
       <p className="hint">
         {t(lang, 'ma.winners', { n: gw?.winnerCount ?? 0 })} · {t(lang, 'ma.participants', { n: gw?.participantsCount ?? 0 })}
       </p>
+      {botNotAdmin ? <p>{t(lang, 'ma.botNotAdmin')}</p> : null}
       {gw?.status === 'cancelled' ? <p>{t(lang, 'conditions.giveawayCancelled')}</p> : null}
       {gw?.status === 'finished' || gw?.status === 'verifying' ? <p>{t(lang, 'errors.finished')}</p> : null}
       {joined ? <p>{t(lang, 'conditions.alreadyJoined')}</p> : null}

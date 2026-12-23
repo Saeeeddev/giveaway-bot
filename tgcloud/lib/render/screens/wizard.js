@@ -1,6 +1,8 @@
 // Create-giveaway wizard screens (session S3; feature §4.1 A; spec §8.2).
 
-import { t } from '../../i18n/t.js';
+import { formatDate, t } from '../../i18n/t.js';
+import { toUnixSeconds } from '../../time/tz.js';
+import { postUrl } from '../../giveaways/list.js';
 import { headingBlock } from '../banner.js';
 import { allSettings, details } from '../details.js';
 import { settingsTableBlocks } from './owner.js';
@@ -88,8 +90,18 @@ export function renderWizStep1(first, second) {
     ]),
   );
   const replyMarkup = outsideRows([
-    [{ label: t(lang, 'wiz.step1.addChannel'), url: `https://t.me/${bot}?start=addchannel` }],
-    [{ label: t(lang, 'wiz.step1.addChat'), url: `https://t.me/${bot}?startgroup` }],
+    [
+      {
+        label: t(lang, 'wiz.step1.addChannel'),
+        url: `https://t.me/${bot}?startchannel&admin=post_messages+edit_messages+delete_messages`,
+      },
+    ],
+    [
+      {
+        label: t(lang, 'wiz.step1.addChat'),
+        url: `https://t.me/${bot}?startgroup&admin=post_messages+edit_messages+delete_messages`,
+      },
+    ],
   ]);
   return screenSpec('wizStep1', lang, blocks, replyMarkup);
 }
@@ -170,7 +182,13 @@ export function renderWizStep5(first, second) {
   const blocks = [
     ...errLine(lang, data.errorKey),
     headingBlock(t(lang, 'wiz.step5.title')),
-    paragraph(data.awaitingSchedule ? t(lang, 'wiz.step5.timezoneNeeded') : t(lang, 'wiz.step5.prompt')),
+    paragraph(
+      data.awaitingSchedule
+        ? Number.isInteger(data.tzOffsetMin)
+          ? t(lang, 'wiz.step5.schedulePrompt')
+          : t(lang, 'wiz.step5.timezoneNeeded')
+        : t(lang, 'wiz.step5.prompt'),
+    ),
     insideButtonRow([
       { label: t(lang, 'wiz.step5.rightAway'), callback: pack('wiz', 'start', 'now'), color: 'green' },
     ]),
@@ -355,6 +373,12 @@ function ricLabel(lang, value) {
   return t(lang, 'review.separatePost');
 }
 
+function fmtWhen(value, user, lang) {
+  const ts = toUnixSeconds(value);
+  if (ts === null) return value == null ? '' : String(value);
+  return formatDate(ts, user && Number.isInteger(user.tzOffsetMin) ? user.tzOffsetMin : 0, lang);
+}
+
 export function renderWizReview(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
@@ -362,13 +386,13 @@ export function renderWizReview(first, second) {
   const post = data.post || {};
   const ch = channelLabel(data.channel);
   const textLen = typeof post.text === 'string' ? post.text.length : 0;
-  const postSummary = t(lang, `review.characters.${textLen === 1 ? 'one' : 'other'}`, { n: textLen });
+  const postSummary = t(lang, 'review.characters', { n: textLen });
   const media =
     post.type && post.type !== 'text' ? t(lang, post.type === 'animation' ? 'review.gif' : `review.${post.type}`, {}) : t(lang, 'review.textOnly');
   const mediaSafe = media.includes('{') ? t(lang, 'review.withMedia') : media;
   const start =
     data.startMode === 'sched' && data.scheduledAt
-      ? String(data.scheduledAt)
+      ? fmtWhen(data.scheduledAt, user, lang)
       : t(lang, 'wiz.step5.rightAway');
   const trigger =
     data.endCondition === 'by_count'
@@ -471,7 +495,7 @@ export function renderWizLaunchConfirm(first, second) {
   const ch = channelLabel(data.channel);
   const scheduled = data.startMode === 'sched' && data.scheduledAt;
   const text = scheduled
-    ? t(lang, 'launch.confirmScheduled', { id, channel: ch, time: String(data.scheduledAt) })
+    ? t(lang, 'launch.confirmScheduled', { id, channel: ch, time: fmtWhen(data.scheduledAt, user, lang) })
     : t(lang, 'launch.confirm', { id, channel: ch });
   const blocks = [
     paragraph(text),
@@ -496,9 +520,9 @@ export function renderWizPosted(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
   const id = data.giveawayId ?? 0;
-  const url = data.postUrl || `https://t.me/c/1/${data.publishedMessageId || 1}`;
+  const url = data.postUrl || postUrl(data.channel, data.publishedMessageId);
   const blocks = [paragraph(t(lang, 'launch.posted', { id, channel: channelLabel(data.channel) }))];
-  const replyMarkup = outsideButtonRow([{ label: t(lang, 'common.openPost'), url }]);
+  const replyMarkup = url ? outsideButtonRow([{ label: t(lang, 'common.openPost'), url }]) : null;
   return screenSpec('wizPosted', lang, blocks, replyMarkup, { giveawayId: id });
 }
 
@@ -531,11 +555,17 @@ export function renderManageCard(first, second) {
           }),
         ],
         [t(lang, 'manage.winners'), String(data.winnerCount ?? '')],
-        [t(lang, 'manage.results'), data.endCondition === 'by_count' ? String(data.targetCount ?? '') : String(data.endAt ?? '')],
+        [
+          t(lang, 'manage.results'),
+          data.endCondition === 'by_count' ? String(data.targetCount ?? '') : fmtWhen(data.endAt, user, lang),
+        ],
       ],
       { header: [t(lang, 'review.settings'), t(lang, 'review.value')] },
     ),
-    allSettings(t(lang, 'manage.allSettings'), settingsTableBlocks(lang, data)),
+    allSettings(
+      t(lang, 'manage.allSettings'),
+      settingsTableBlocks(lang, data, Number.isInteger(user.tzOffsetMin) ? user.tzOffsetMin : 0),
+    ),
   ];
   if (live) {
     blocks.push(
@@ -553,7 +583,7 @@ export function renderManageCard(first, second) {
       insideButtonRow([{ label: t(lang, 'manage.linkTrackers'), callback: pack('gw', 'trackers', id) }]),
     );
   }
-  const url = data.postUrl || (data.publishedMessageId ? `https://t.me/c/1/${data.publishedMessageId}` : null);
+  const url = data.postUrl || postUrl(data.channel, data.publishedMessageId);
   const outside = [];
   if (url) outside.push([{ label: t(lang, 'manage.openPost'), url }]);
   outside.push([{ label: t(lang, 'common.back'), callback: pack('gw', 'mine') }]);

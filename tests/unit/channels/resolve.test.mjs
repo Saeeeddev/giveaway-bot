@@ -118,7 +118,6 @@ describe('resolve decision table', () => {
     ['@NewsChan', 'username', '@NewsChan'],
     ['-1001234567890', 'tg_id', -1001234567890],
     ['https://t.me/NewsChan', 'link', '@NewsChan'],
-    ['https://t.me/+AbCdEf', 'link', 'https://t.me/+AbCdEf'],
     ['https://t.me/c/1234567890/42', 'link', internalIdToChatId('1234567890')],
   ];
 
@@ -132,6 +131,23 @@ describe('resolve decision table', () => {
       assert.deepEqual(plan.calls, ['getChat', 'getChatMember']);
     });
   }
+
+  test('invite link rejected with wiz.step1.errInviteLink (Bot API getChat unsupported)', () => {
+    const parsed = parseChannelRef('https://t.me/+AbCdEf');
+    const plan = planResolve(parsed);
+    assert.equal(plan.ok, false);
+    assert.equal(plan.errorKey, 'wiz.step1.errInviteLink');
+    assert.deepEqual(plan.calls, []);
+  });
+
+  test('forward_origin.chat resolves tgChatId (Bot API 7.0+)', () => {
+    const parsed = parseChannelRef({
+      forward_origin: { type: 'channel', chat: { id: -10077, title: 'FO', type: 'channel' } },
+    });
+    const plan = planResolve(parsed);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.chatRef, -10077);
+  });
 
   test('forward payload uses tgChatId', () => {
     const parsed = parseChannelRef({

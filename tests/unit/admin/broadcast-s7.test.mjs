@@ -25,8 +25,10 @@ import {
 import { handleAdminCallback, handleAdminText, openAdminConsole } from '../../../tgcloud/lib/adminDispatch.js';
 import { unpack, pack } from '../../../tgcloud/lib/callbacks/grammar.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
-import { renderAdminHome } from '../../../tgcloud/lib/render/screens/admin.js';
+import { renderAdminAudit, renderAdminHome } from '../../../tgcloud/lib/render/screens/admin.js';
 import { SEND_ACTIONS } from '../../../tgcloud/lib/telegram/send.js';
+import { trackEnqueue, trackTaskDone } from '../../../tgcloud/lib/queues.js';
+import { MAX_BROADCAST_RETRY } from '../../../tgcloud/lib/broadcast.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const NOW = 1_800_000_000;
@@ -399,5 +401,139 @@ describe('admin home screen', () => {
     validateScreen(screen);
     assert.equal(overviewCounters({ users: [], giveaways: [], nowUnix: NOW }).mau, 0);
     assert.equal(lastAuditPage([{ id: 1 }, { id: 2 }]).length, 2);
+  });
+});
+
+describe('broadcast & admin regressions', () => {
+  test('compose state clears on send, home, and switching tabs; double-send blocked', async () => {
+    const kvStore = new Map();
+    const enqueued = [];
+    const deps = {
+      now: () => NOW,
+      kv: {
+        async get(key) {
+          return kvStore.has(key) ? kvStore.get(key) : null;
+        },
+        async set(key, value) {
+          kvStore.set(key, value);
+        },
+        async add(key, value) {
+          if (kvStore.has(key)) return false;
+          kvStore.set(key, value ?? 1);
+          return true;
+        },
+        async delete(key) {
+          return kvStore.delete(key);
+        },
+      },
+      async getAdmin() {
+        return { tgId: 7, role: 'operator' };
+      },
+      async insertAudit() {},
+      async listBroadcastJobs() {
+        return [];
+      },
+      async listAllGiveaways() {
+        return [{ id: 55, status: 'running', ownerId: 1, channel: 1 }];
+      },
+      async enqueue(name, payload) {
+        enqueued.push({ name, payload });
+      },
+      async newJobId() {
+        return String(enqueued.length + 1);
+      },
+    };
+    const user = { lang: 'en', tgId: 7, id: 1 };
+    await handleAdminCallback(user, unpack(pack('adm', 'open', 'bcast')), deps);
+    await handleAdminText(user, { text: 'hello' }, deps);
+    await handleAdminCallback(user, unpack(pack('adm', 'open', 'gw')), deps);
+    const search = await handleAdminText(user, { text: '55' }, deps);
+    assert.equal(search.screen.meta.screen, 'adminGiveaways');
+    await handleAdminCallback(user, unpack(pack('adm', 'open', 'bcast')), deps);
+    await handleAdminText(user, { text: 'second' }, deps);
+    const sent1 = await handleAdminCallback(user, unpack(pack('adm', 'send', 'go')), deps);
+    assert.ok(sent1.jobId);
+    const sent2 = await handleAdminCallback(user, unpack(pack('adm', 'send', 'go')), deps);
+    assert.equal(sent2.jobId, undefined);
+    assert.equal(enqueued.length, 1);
+    assert.match(JSON.stringify(sent2.screen), /Write the broadcast text first/);
+    await handleAdminCallback(user, unpack(pack('adm', 'home')), deps);
+    const stray = await handleAdminText(user, { text: 'for wizard' }, deps);
+    assert.equal(stray.ok, false);
+  });
+
+  test('mid-chunk cancel is preserved and stops chaining; non-retry error counts failed', async () => {
+    const users = syntheticUsers(30);
+    const kvStore = new Map();
+    const jobId = 'jcancel';
+    const stateKey = KEYS.broadcastStateKey(jobId);
+    kvStore.set(stateKey, { cursor: 0, sent: 0, failed: 0, done: false, cancelled: false, text: 'hi' });
+    let calls = 0;
+    const deps = memoryBroadcast(users, { kvStore });
+    deps.sendDm = async () => {
+      calls += 1;
+      if (calls === 2) {
+        kvStore.set(stateKey, { ...kvStore.get(stateKey), cancelled: true });
+        return { ok: false, action: SEND_ACTIONS.FRESH };
+      }
+      return { ok: true };
+    };
+    const res = await runBroadcastChunk({ jobId, text: 'hi', cursor: 0 }, deps);
+    assert.equal(res.stopped, true);
+    assert.equal(res.cancelled, true);
+    assert.equal(deps.enqueued.length, 0);
+    const finalJob = kvStore.get(stateKey);
+    assert.equal(finalJob.cancelled, true);
+    assert.equal(finalJob.failed, 1);
+    assert.equal(finalJob.sent, 24);
+  });
+
+  test('planRetrySameCursor stops at MAX_BROADCAST_RETRY', () => {
+    assert.equal(planRetrySameCursor(0, 2, MAX_BROADCAST_RETRY).action, 'stop');
+    assert.equal(planRetrySameCursor(0, 2, 0).action, 'retry');
+  });
+
+  test('overviewCounters, planHealth, and renderAdminAudit handle Date timestamps', () => {
+    const recent = new Date(NOW * 1000 - 1000);
+    const stale = new Date((NOW - 90_000) * 1000);
+    assert.equal(overviewCounters({ users: [{ id: 1, lastSeen: recent }], giveaways: [], nowUnix: NOW }).mau, 1);
+    const health = planHealth({
+      users: [],
+      ledger: [],
+      kvBalances: {},
+      giveaways: [],
+      drafts: [{ id: 7, updatedAt: stale }],
+      nowUnix: NOW,
+    });
+    assert.deepEqual(health.staleDrafts, [7]);
+    const screen = renderAdminAudit(
+      { lang: 'en', tgId: 7, tzOffsetMin: 0 },
+      { entries: [{ adminTgId: 7, action: 'broadcast_sent', createdAt: recent }] },
+    );
+    assert.doesNotMatch(JSON.stringify(screen), /GMT|UTC/);
+  });
+
+  test('trackEnqueue and trackTaskDone clamp at zero via CAS', async () => {
+    const store = new Map();
+    const kv = {
+      async get(key) {
+        return store.has(key) ? store.get(key) : null;
+      },
+      async incr(key, delta) {
+        const next = (store.get(key) || 0) + delta;
+        store.set(key, next);
+        return next;
+      },
+      async compareAndSwap(key, expected, value) {
+        const cur = store.has(key) ? store.get(key) : null;
+        if (cur !== expected) return { ok: false, value: cur };
+        store.set(key, value);
+        return { ok: true, value };
+      },
+    };
+    await trackEnqueue(kv, 'broadcastChunk');
+    assert.equal(store.get(KEYS.qKey('broadcastChunk')), 1);
+    assert.equal(await trackTaskDone(kv, 'broadcastChunk'), 0);
+    assert.equal(await trackTaskDone(kv, 'broadcastChunk'), 0);
   });
 });

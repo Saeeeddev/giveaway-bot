@@ -96,7 +96,12 @@ export function renderConditionsScreen(first, second) {
   for (const row of conditions) {
     if (row.key !== CONDITION_KEYS.SUBSCRIPTION || row.met) continue;
     const ch = row.channel;
-    const url = ch && ch.username ? `https://t.me/${ch.username}` : ch && ch.tgChatId ? `https://t.me/c/${String(ch.tgChatId).replace(/^-100/, '')}` : null;
+    const url =
+      ch && ch.username
+        ? `https://t.me/${ch.username}`
+        : ch && typeof ch.inviteLink === 'string' && ch.inviteLink.length > 0
+          ? ch.inviteLink
+          : null;
     if (url) {
       outside.push([
         {

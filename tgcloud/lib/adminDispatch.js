@@ -12,7 +12,8 @@ import {
   resolveAdminRole,
   searchGiveaways,
 } from './admin.js';
-import { freshJobState, jobStateKey } from './broadcast.js';
+import { freshJobState, jobLockKey, jobStateKey } from './broadcast.js';
+import { trackEnqueue } from './queues.js';
 import {
   renderAdminAdmins,
   renderAdminAudit,
@@ -27,6 +28,21 @@ import {
 const COMPOSE_KEY = (tgId) => KEYS.sentKey('admCompose', tgId);
 const SEARCH_KEY = (tgId) => KEYS.sentKey('admSearch', tgId);
 const DENY_KEY = (tgId) => KEYS.sentKey('admDeny', tgId);
+
+async function clearKey(kv, key) {
+  if (!kv) return;
+  if (typeof kv.delete === 'function') {
+    await kv.delete(key);
+  } else if (typeof kv.set === 'function') {
+    await kv.set(key, '', { ttl: 1 });
+  }
+}
+
+export async function clearAdminTextState(tgId, deps) {
+  if (!deps || !deps.kv || tgId == null) return;
+  await clearKey(deps.kv, COMPOSE_KEY(tgId));
+  await clearKey(deps.kv, SEARCH_KEY(tgId));
+}
 
 function nowOf(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -94,7 +110,11 @@ async function screenFor(user, page, deps, extra = {}) {
     return renderAdminOverview(user, { counters });
   }
   if (page === 'bcast') {
-    return renderAdminBroadcast(user, { jobs: await jobsOf(deps), preview: extra.preview });
+    return renderAdminBroadcast(user, {
+      jobs: await jobsOf(deps),
+      preview: extra.preview,
+      errorKey: extra.errorKey,
+    });
   }
   if (page === 'gw') {
     const all = typeof deps.listAllGiveaways === 'function' ? await deps.listAllGiveaways() : [];
@@ -132,17 +152,20 @@ export async function handleAdminCallback(user, parsed, deps) {
   const role = gate.role;
 
   if (action === 'home') {
+    await clearAdminTextState(user.tgId, deps);
     return { ok: true, screen: renderAdminHome(user) };
   }
   if (action === 'open') {
-    if (id === 'bcast' && deps.kv) {
-      await deps.kv.set(COMPOSE_KEY(user.tgId), 'compose', { ttl: TTL.sentKey });
-    } else if (id === 'gw' && deps.kv) {
-      await deps.kv.set(SEARCH_KEY(user.tgId), 'gw', { ttl: TTL.sentKey });
-    } else if (id === 'users' && deps.kv) {
-      await deps.kv.set(SEARCH_KEY(user.tgId), 'users', { ttl: TTL.sentKey });
-    } else if (id === 'adms' && deps.kv) {
-      await deps.kv.set(SEARCH_KEY(user.tgId), 'adms', { ttl: TTL.sentKey });
+    if (deps.kv) {
+      if (id === 'bcast') {
+        await clearKey(deps.kv, SEARCH_KEY(user.tgId));
+        await deps.kv.set(COMPOSE_KEY(user.tgId), 'compose', { ttl: TTL.sentKey });
+      } else if (id === 'gw' || id === 'users' || id === 'adms') {
+        await clearKey(deps.kv, COMPOSE_KEY(user.tgId));
+        await deps.kv.set(SEARCH_KEY(user.tgId), id, { ttl: TTL.sentKey });
+      } else {
+        await clearAdminTextState(user.tgId, deps);
+      }
     }
     return { ok: true, screen: await screenFor(user, id, deps, { role }) };
   }
@@ -150,16 +173,22 @@ export async function handleAdminCallback(user, parsed, deps) {
   if (action === 'send') {
     const allowed = await requireAction(user, 'broadcast.start', deps);
     if (!allowed.ok) return allowed;
-    const draft = deps.kv ? await deps.kv.get(COMPOSE_KEY(user.tgId)) : null;
-    const text = typeof draft === 'string' && draft !== 'compose' ? draft : '';
+    const composeKey = COMPOSE_KEY(user.tgId);
+    const draft = deps.kv ? await deps.kv.get(composeKey, { consistent: true }) : null;
+    const text = typeof draft === 'string' && draft !== 'compose' ? draft.trim() : '';
     if (!text) {
-      return { ok: true, screen: await screenFor(user, 'bcast', deps, { role }) };
+      return {
+        ok: true,
+        screen: await screenFor(user, 'bcast', deps, { role, errorKey: 'adm.broadcast.empty' }),
+      };
     }
+    await clearKey(deps.kv, composeKey);
     const jobId = typeof deps.newJobId === 'function' ? await deps.newJobId() : String(nowOf(deps));
     const state = freshJobState(text, nowOf(deps));
     await deps.kv.set(jobStateKey(jobId), state);
     if (typeof deps.enqueue === 'function') {
       await deps.enqueue('broadcastChunk', { jobId, text, cursor: 0 });
+      await trackEnqueue(deps.kv, 'broadcastChunk');
     }
     await audit(deps, user.tgId, AUDIT_ACTIONS.BROADCAST, { jobId, text, target: 'started' });
     return { ok: true, screen: await screenFor(user, 'bcast', deps, { role }), jobId };
@@ -169,9 +198,10 @@ export async function handleAdminCallback(user, parsed, deps) {
     const allowed = await requireAction(user, 'broadcast.cancel', deps);
     if (!allowed.ok) return allowed;
     const key = jobStateKey(id);
-    const job = deps.kv ? await deps.kv.get(key) : null;
+    const job = deps.kv ? await deps.kv.get(key, { consistent: true }) : null;
     if (job && !job.done) {
       await deps.kv.set(key, { ...job, cancelled: true });
+      await clearKey(deps.kv, jobLockKey(id));
     }
     await audit(deps, user.tgId, AUDIT_ACTIONS.BROADCAST_CANCEL, { jobId: id });
     return { ok: true, screen: await screenFor(user, 'bcast', deps, { role }), cancelled: true };
@@ -235,13 +265,15 @@ export async function handleAdminText(user, message, deps) {
   if (!deps.kv) return { ok: false };
   const compose = await deps.kv.get(COMPOSE_KEY(user.tgId));
   const search = await deps.kv.get(SEARCH_KEY(user.tgId));
-  if (compose == null && search == null) return { ok: false };
+  const hasCompose = typeof compose === 'string' && compose.length > 0;
+  const hasSearch = typeof search === 'string' && search.length > 0;
+  if (!hasCompose && !hasSearch) return { ok: false };
   const gate = await requireAdmin(user, deps);
   if (!gate.ok) return gate;
   const text = message && typeof message.text === 'string' ? message.text.trim() : '';
   if (!text || text.startsWith('/')) return { ok: false };
 
-  if (compose === 'compose' || (typeof compose === 'string' && compose.length)) {
+  if (hasCompose) {
     const allowed = await requireAction(user, 'broadcast.start', deps);
     if (!allowed.ok) return allowed;
     await deps.kv.set(COMPOSE_KEY(user.tgId), text, { ttl: TTL.sentKey });

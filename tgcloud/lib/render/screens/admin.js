@@ -1,6 +1,7 @@
 // Admin console screens (session S7; spec §11.2). Six registered screens.
 
-import { t } from '../../i18n/t.js';
+import { formatDate, t } from '../../i18n/t.js';
+import { toUnixSeconds } from '../../time/tz.js';
 import { headingBlock } from '../banner.js';
 import { insideRows, outsideRows, pack } from '../buttons.js';
 import { keyValueTable } from '../table.js';
@@ -85,6 +86,9 @@ export function renderAdminBroadcast(first, second) {
   const lang = user.lang;
   const jobs = Array.isArray(data.jobs) ? data.jobs : [];
   const blocks = [headingBlock(t(lang, 'adm.broadcast.title')), paragraph(t(lang, 'adm.broadcast.compose'))];
+  if (data.errorKey) {
+    blocks.push(paragraph(t(lang, data.errorKey)));
+  }
   if (data.preview) {
     blocks.push(paragraph(t(lang, 'adm.broadcast.preview')));
     blocks.push(paragraph(String(data.preview)));
@@ -207,12 +211,14 @@ export function renderAdminAudit(first, second) {
     blocks.push(paragraph(t(lang, 'adm.audit.empty')));
   } else {
     for (const row of rows.slice(0, 50)) {
+      const ts = toUnixSeconds(row.createdAt);
+      const time = ts !== null ? formatDate(ts, user.tzOffsetMin ?? 0, lang) : String(row.createdAt ?? '');
       blocks.push(
         paragraph(
           t(lang, 'adm.audit.entry', {
             admin: row.adminTgId,
             action: row.action,
-            time: String(row.createdAt ?? ''),
+            time,
           }),
         ),
       );

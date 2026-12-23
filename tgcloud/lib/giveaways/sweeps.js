@@ -1,6 +1,7 @@
 // Thin sweep planners (session S3; spec §9.4, §6.3; L4). No I/O.
 
 import { isExpired, WIZARD_TTL_SEC } from '../fsm/wizard.js';
+import { toUnixSeconds } from '../time/tz.js';
 
 const VERIFY_GRACE_SEC = 600;
 const SWEEP_TASK = Object.freeze({
@@ -82,8 +83,8 @@ export function planOrphans({
   const idSet = new Set(giveawayIds);
   const deleteDrafts = [];
   for (const draft of drafts) {
-    const updated = draft.updatedAt;
-    if (Number.isInteger(updated) && nowUnix - updated > draftMaxAgeSec) {
+    const updated = toUnixSeconds(draft && draft.updatedAt);
+    if (updated !== null && nowUnix - updated > draftMaxAgeSec) {
       deleteDrafts.push(draft.id ?? draft.userId);
     }
   }

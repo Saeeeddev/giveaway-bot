@@ -171,3 +171,21 @@ export function unixToLocalFormat(unix, tzOffsetMin, lang) {
   if (locale === LOCALES.ru) options.hourCycle = 'h23';
   return new Intl.DateTimeFormat(locale, options).format(localDate);
 }
+
+/**
+ * Normalize a timestamp returned by sdk/db (`mode: 'timestamp'` returns a Date)
+ * or a unix-seconds integer into unix SECONDS, or null when missing/invalid.
+ *
+ * @param {unknown} value
+ * @returns {number|null}
+ */
+export function toUnixSeconds(value) {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Number.isInteger(value) ? value : Math.floor(value);
+  }
+  return null;
+}

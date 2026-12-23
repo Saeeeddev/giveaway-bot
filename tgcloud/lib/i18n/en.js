@@ -82,6 +82,8 @@ const en = {
     'The bot is an admin there but cannot send messages. Grant send permission, then try again.',
   'wiz.step1.errUnverifiable':
     'The bot could not verify its admin rights there. Add the bot as admin, then try again.',
+  'wiz.step1.errInviteLink':
+    'Invite links cannot be resolved by the Bot API. Forward a post from the channel, send @username, or its -100… ID.',
 
   // --- wizard step 2: subscriptions ------------------------------------------
   'wiz.step2.title': 'Subscriptions',
@@ -117,6 +119,8 @@ const en = {
   'wiz.step5.schedule': 'Schedule',
   'wiz.step5.timezoneNeeded':
     'First, tell the bot what time it is for you.',
+  'wiz.step5.schedulePrompt':
+    'Send the start date and time, for example `30.09 18:00`, `tomorrow 18:00` or `in 3 days`.',
 
   // --- wizard step 6: join button text & colour ------------------------------
   'wiz.step6.title': 'Join button',
@@ -194,6 +198,8 @@ const en = {
   'wiz.review.friendsOnlyOff': 'Friends only: off',
   'wiz.review.deleteDraft': 'Delete draft',
   'wiz.review.previewText': 'Post preview',
+  'wiz.cancelled': 'Giveaway creation cancelled.',
+  'wiz.deleted': 'Draft deleted.',
 
   // --- review table labels (§4.1 A) ------------------------------------------
   'review.post': 'Post',
@@ -224,6 +230,7 @@ const en = {
   'review.photo': 'Photo',
   'review.video': 'Video',
   'review.gif': 'GIF',
+  'review.document': 'Document',
   'review.separatePost': 'Separate post',
   'review.replyToPost': 'Reply to post',
   'review.editOriginal': 'Edit original post',
@@ -426,6 +433,7 @@ const en = {
   'adm.overview.queueDepth': 'Task queue depth: {n}',
   'adm.broadcast.title': 'Broadcast',
   'adm.broadcast.compose': 'Send the broadcast text.',
+  'adm.broadcast.empty': 'Write the broadcast text first.',
   'adm.broadcast.preview': 'Preview',
   'adm.broadcast.confirm':
     'Send broadcast to all active users?',

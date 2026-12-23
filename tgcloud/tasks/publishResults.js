@@ -2,8 +2,13 @@
 
 import { runPublishResults } from '../lib/giveaways/drawDispatch.js';
 import { createDrawTaskDeps } from '../lib/bot/drawPlatform.js';
+import { trackTaskDone } from '../lib/queues.js';
 
 export default async function publishResults(input = {}) {
   const deps = await createDrawTaskDeps();
-  return runPublishResults(input, deps);
+  try {
+    return await runPublishResults(input, deps);
+  } finally {
+    await trackTaskDone(deps.kv, 'publishResults');
+  }
 }

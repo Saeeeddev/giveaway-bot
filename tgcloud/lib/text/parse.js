@@ -412,6 +412,12 @@ function parseForwardPayload(input) {
     chat = input.forward_from_chat;
   } else if (input.forwardFromChat && typeof input.forwardFromChat === 'object') {
     chat = input.forwardFromChat;
+  } else if (input.forward_origin && typeof input.forward_origin === 'object') {
+    if (input.forward_origin.chat && typeof input.forward_origin.chat === 'object') {
+      chat = input.forward_origin.chat;
+    } else if (input.forward_origin.sender_chat && typeof input.forward_origin.sender_chat === 'object') {
+      chat = input.forward_origin.sender_chat;
+    }
   } else if (input.id !== undefined || input.tgChatId !== undefined) {
     chat = input;
   } else if (input.chat && typeof input.chat === 'object') {

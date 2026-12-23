@@ -499,21 +499,60 @@ describe('E-06 verifyTask subscription', () => {
 });
 
 describe('E-07 claimDailyToken', () => {
+  test('non-participant is rejected with NOT_ELIGIBLE', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    await assert.rejects(
+      () => handleClaimDailyToken({ giveawayId: 2908 }, ctx(), deps),
+      (err) => err && err.code === JOIN_CODES.NOT_ELIGIBLE,
+    );
+    assert.equal(deps.ledger.length, 0);
+  });
+
   test('first +1; repeat no-op; next local day +1', async () => {
     const gw = runningGw({ requiredChannels: [], captchaOn: false });
     const deps = memoryJoinDeps({ giveaways: [gw] });
+    await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const before = deps.ledger.length;
     const first = await handleClaimDailyToken({ giveawayId: 2908 }, ctx(), deps);
     assert.equal(first.applied, true);
-    assert.equal(deps.ledger.length, 1);
-    assert.equal(deps.ledger[0].reason, 'daily');
+    assert.equal(deps.ledger.length, before + 1);
+    assert.equal(deps.ledger[before].reason, 'daily');
     const again = await handleClaimDailyToken({ giveawayId: 2908 }, ctx(), deps);
     assert.equal(again.applied, false);
-    assert.equal(deps.ledger.length, 1);
+    assert.equal(deps.ledger.length, before + 1);
     const nextDay = NOW + 48 * 3600;
     deps.now = () => nextDay;
     const later = await handleClaimDailyToken({ giveawayId: 2908 }, ctx(), deps);
     assert.equal(later.applied, true);
-    assert.equal(deps.ledger.length, 2);
+    assert.equal(deps.ledger.length, before + 2);
     assert.notEqual(localCalendarDate(NOW, 0), localCalendarDate(nextDay, 0));
+  });
+
+  test('participantsCount recovers if kv counter reset to 1 while db count > 0', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false, participantsCount: 42 });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const out = await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    assert.equal(out.participantsCount, 43);
+    assert.equal(gw.participantsCount, 43);
+  });
+
+  test('private required channel omits broken t.me/c/<id> subscribe URL', () => {
+    const screen = renderConditionsScreen(
+      { lang: 'en', tgId: 1 },
+      {
+        appId: 9201387978,
+        giveaway: { id: 1, status: 'running', channel: { id: 1, title: 'Priv', tgChatId: -100123 } },
+        conditions: [
+          {
+            key: CONDITION_KEYS.SUBSCRIPTION,
+            met: false,
+            channel: { id: 2, title: 'PrivateReq', tgChatId: -100456 },
+          },
+        ],
+      },
+    );
+    const urls = collect(screen.replyMarkup).filter((s) => s.startsWith('https://t.me/c/'));
+    assert.deepEqual(urls, []);
   });
 });

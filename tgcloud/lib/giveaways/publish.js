@@ -74,6 +74,6 @@ export function launchEnqueuePlan(giveaway, nowUnix) {
   return {
     status: immediate ? 'running' : 'scheduled',
     enqueuePublish: immediate,
-    enqueueCount: true,
+    enqueueCount: immediate,
   };
 }

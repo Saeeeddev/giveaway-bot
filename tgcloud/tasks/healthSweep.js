@@ -1,31 +1,56 @@
-// Daily health sweep 03:00 UTC (session S7; spec §17). Thin: plan + alert.
+// Daily health sweep 03:00 UTC (session S7; spec §17). Bounded SQL + getMany.
 
 import { api, kv } from 'sdk';
-import db, { eq } from 'sdk/db';
-import { adminAudit, admins, drafts, giveaways, tokenLedger, users } from '../schema.js';
+import db, { eq, sql } from 'sdk/db';
+import { adminAudit, admins } from '../schema.js';
 import { KEYS, SUPER_ADMIN_TG_IDS } from '../lib/config.js';
-import { ensureBootstrapSupers, planHealth } from '../lib/admin.js';
+import { STUCK_VERIFYING_SEC, ensureBootstrapSupers } from '../lib/admin.js';
+import { WIZARD_TTL_SEC } from '../lib/fsm/wizard.js';
+import { reconciliationPredicate } from '../lib/wallet/ledger.js';
 import { createSendLayer } from '../lib/telegram/send.js';
+
+const HEALTH_SAMPLE_LIMIT = 100;
 
 export default async function healthSweep() {
   const nowUnix = Math.floor(Date.now() / 1000);
-  const userRows = (await db.select().from(users).all()) ?? [];
-  const ledger = (await db.select().from(tokenLedger).all()) ?? [];
-  const gwRows = (await db.select().from(giveaways).all()) ?? [];
-  const draftRows = (await db.select().from(drafts).all()) ?? [];
-  const kvBalances = {};
-  for (const user of userRows) {
-    const raw = await kv.get(KEYS.tokbalKey(user.id));
-    kvBalances[user.id] = Number.isInteger(raw) ? raw : Number(raw) || 0;
+  const ledgerTotals =
+    (await db.all(
+      sql`SELECT user_id AS userId, COALESCE(SUM(amount), 0) AS total FROM token_ledger GROUP BY user_id LIMIT ${HEALTH_SAMPLE_LIMIT}`,
+    )) ?? [];
+  const kvKeys = ledgerTotals.map((row) => KEYS.tokbalKey(row.userId));
+  const kvValues =
+    kvKeys.length > 0 && typeof kv.getMany === 'function'
+      ? await kv.getMany(kvKeys)
+      : await Promise.all(kvKeys.map((key) => kv.get(key)));
+  const drifts = [];
+  for (let i = 0; i < ledgerTotals.length; i += 1) {
+    const row = ledgerTotals[i];
+    const raw = kvValues[i];
+    const kvBal = Number.isInteger(raw) ? raw : Number(raw) || 0;
+    const sum = Number(row.total) || 0;
+    const pred = reconciliationPredicate(kvBal, sum);
+    if (!pred.reconciled) {
+      drifts.push({ userId: row.userId, drift: pred.drift, kv: kvBal, ledger: sum });
+    }
   }
-  const plan = planHealth({
-    users: userRows,
-    ledger,
-    kvBalances,
-    giveaways: gwRows,
-    drafts: draftRows,
-    nowUnix,
-  });
+
+  const stuckBefore = nowUnix - STUCK_VERIFYING_SEC;
+  const stuckRows =
+    (await db.all(
+      sql`SELECT id FROM giveaways WHERE status = 'verifying' AND COALESCE(draw_retry_at, 0) <= ${stuckBefore} LIMIT ${HEALTH_SAMPLE_LIMIT}`,
+    )) ?? [];
+  const draftBefore = nowUnix - WIZARD_TTL_SEC;
+  const draftRows =
+    (await db.all(
+      sql`SELECT id FROM drafts WHERE updated_at < ${draftBefore} LIMIT ${HEALTH_SAMPLE_LIMIT}`,
+    )) ?? [];
+
+  const plan = {
+    drifts,
+    stuckVerifying: stuckRows.map((row) => row.id),
+    staleDrafts: draftRows.map((row) => row.id),
+    alert: drifts.length > 0 || stuckRows.length > 0,
+  };
   await kv.set('health:last', { at: nowUnix, ...plan });
   if (!plan.alert) return { ok: true, alert: false, ...plan };
 
