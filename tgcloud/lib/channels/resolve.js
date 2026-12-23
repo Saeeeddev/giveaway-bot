@@ -170,6 +170,22 @@ function requireApi(api) {
   return api;
 }
 
+function apiErrorInfo(error) {
+  if (!error || typeof error !== 'object') {
+    return { code: null, description: error == null ? null : String(error) };
+  }
+  return {
+    code: Number.isInteger(error.code) ? error.code : null,
+    description:
+      typeof error.description === 'string'
+        ? error.description
+        : typeof error.message === 'string'
+          ? error.message
+          : null,
+    method: typeof error.method === 'string' ? error.method : null,
+  };
+}
+
 /**
  * Resolve a wizard step-1 input to a chat the bot can post in.
  * Returns `{ ok: true, chat, admin, store }` or `{ ok: false, errorKey }`.
@@ -190,9 +206,16 @@ export async function resolveChannel(input, api, ctx) {
 
   let chat;
   try {
-    chat = await client.getChat(plan.chatRef);
-  } catch {
-    return { ok: false, errorKey: 'wiz.step1.errRef', plan, parsed };
+    chat = await client.getChat({ chat_id: plan.chatRef });
+  } catch (error) {
+    return {
+      ok: false,
+      errorKey: 'wiz.step1.errRef',
+      reason: 'api_get_chat_failed',
+      apiError: apiErrorInfo(error),
+      plan,
+      parsed,
+    };
   }
   if (!chat || typeof chat !== 'object' || !Number.isFinite(chat.id)) {
     return { ok: false, errorKey: 'wiz.step1.errRef', plan, parsed };
@@ -200,14 +223,15 @@ export async function resolveChannel(input, api, ctx) {
 
   let member;
   try {
-    member = await client.getChatMember(chat.id, ctx.botId);
-  } catch {
+    member = await client.getChatMember({ chat_id: chat.id, user_id: ctx.botId });
+  } catch (error) {
     return {
       ok: false,
       errorKey: adminErrorKey({ ok: false, reason: ADMIN_REASONS.UNVERIFIABLE }),
+      reason: ADMIN_REASONS.UNVERIFIABLE,
+      apiError: apiErrorInfo(error),
       plan,
       parsed,
-      reason: ADMIN_REASONS.UNVERIFIABLE,
     };
   }
 

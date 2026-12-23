@@ -2,6 +2,7 @@
 
 import { KEYS, LIMITS, TTL } from '../config.js';
 import { t } from '../i18n/t.js';
+import { secureSeed } from '../security/draw.js';
 import { checkConditions, advisoryFingerprint } from './entry.js';
 import { membershipMemoKey, membershipStatus, invalidateMembershipMemo } from '../channels/membership.js';
 import { applyGrant, grantDailyToken, grantJoinToken } from '../wallet/tokens.js';
@@ -50,10 +51,17 @@ async function captchaMet(giveaway, user, deps) {
   const keys = captchaStoreKeys(giveaway.id, user.id);
   if (!deps.kv || typeof deps.kv.get !== 'function') return { met: false };
   const done = await deps.kv.get(keys.done);
-  return { met: done === true || done === 1 || done === 'done', detail: 'Captcha' };
+  return { met: done === true || done === 1 || done === 'done' };
+}
+
+function freshCaptchaSeed(deps) {
+  if (typeof deps.secureSeed === 'function') return deps.secureSeed();
+  return secureSeed(deps.crypto);
 }
 
 async function membershipLive(channel, user, deps) {
+  const botIsAdmin = Boolean(channel && channel.isBotAdmin === true);
+  if (!botIsAdmin) return { unverifiable: true, met: false };
   const chatId = channel.tgChatId ?? channel.id;
   const uid = user.tgId ?? user.id;
   const key = membershipMemoKey(uid, chatId);
@@ -66,7 +74,7 @@ async function membershipLive(channel, user, deps) {
   }
   try {
     const member = await deps.api.getChatMember({ chat_id: chatId, user_id: uid });
-    const decided = membershipStatus(member, { botIsAdmin: true });
+    const decided = membershipStatus(member, { botIsAdmin });
     const live = { met: decided.met, status: decided.status };
     if (deps.cache && typeof deps.cache.set === 'function') {
       await deps.cache.set(key, live, { ttl: TTL.subsKey });
@@ -78,7 +86,10 @@ async function membershipLive(channel, user, deps) {
 }
 
 async function conditionsFor(giveaway, user, deps) {
-  const rows = await checkConditions(giveaway, user, {
+  const required = await requiredChannels(giveaway, deps);
+  const resolved = { ...giveaway, requiredChannels: required };
+  const rows = await checkConditions(resolved, user, {
+    requiredChannels: required,
     membership: (channel, u) => membershipLive(channel, u, deps),
     captcha: (g, u) => captchaMet(g, u, deps),
     boosts: async () => ({ count: user.boosts ?? 0 }),
@@ -86,7 +97,7 @@ async function conditionsFor(giveaway, user, deps) {
   });
   return rows.map((row) => {
     if (row.key !== 'subscription') return row;
-    const ch = (giveaway.requiredChannels || []).find(
+    const ch = (resolved.requiredChannels || []).find(
       (c) => String(c.id ?? c.tgChatId) === String(row.channelId),
     );
     return { ...row, channel: ch || { id: row.channelId, title: row.detail } };
@@ -182,7 +193,7 @@ export async function handleGetGiveaway(input, ctx, deps) {
   const keys = captchaStoreKeys(id, user.id);
   let challenge = null;
   if (giveaway.captchaOn && deps.kv) {
-    challenge = newCaptchaChallenge(id + user.id);
+    challenge = newCaptchaChallenge(freshCaptchaSeed(deps));
     await deps.kv.set(keys.question, challenge.expected, { ttl: TTL.sentKey });
   }
   return {
@@ -257,62 +268,67 @@ export async function handleJoinGiveaway(input, ctx, deps) {
   throwJoin(eligibility, user.lang);
 
   const lockKey = KEYS.lockJoinKey(giveawayId, user.id);
+  let lockHeld = false;
   if (deps.cache && typeof deps.cache.add === 'function') {
-    await deps.cache.add(lockKey, 1, { ttl: TTL.lockJoinKey });
+    const claimed = await deps.cache.add(lockKey, 1, { ttl: TTL.lockJoinKey });
+    if (!claimed) throw joinError(JOIN_CODES.ALREADY_JOINED);
+    lockHeld = true;
   }
 
-  const fp = advisoryFingerprint({
-    platform: input.platform,
-    tgwVersion: input.tgw_version || input.version,
-    userId: user.id,
-  });
-  if (deps.kv && typeof deps.kv.add === 'function') {
-    await deps.kv.add(fp.key, 1, { ttl: TTL.devKey });
-  }
+  try {
+    const fp = advisoryFingerprint({
+      platform: input.platform,
+      tgwVersion: input.tgw_version || input.version,
+      userId: user.id,
+    });
+    if (deps.kv && typeof deps.kv.add === 'function') {
+      await deps.kv.add(fp.key, 1, { ttl: TTL.devKey });
+    }
 
-  const insert = deps.insertParticipant
-    ? await deps.insertParticipant({
-        giveawayId,
-        userId: user.id,
-        deviceFp: fp.fp,
-        tasks: { captcha: giveaway.captchaOn ? 'done' : undefined },
-      })
-    : { inserted: true };
+    const insert = deps.insertParticipant
+      ? await deps.insertParticipant({
+          giveawayId,
+          userId: user.id,
+          deviceFp: fp.fp,
+          tasks: { captcha: giveaway.captchaOn ? 'done' : undefined },
+        })
+      : { inserted: true };
 
-  if (insert && insert.inserted === false) {
-    if (deps.cache && typeof deps.cache.delete === 'function') await deps.cache.delete(lockKey);
-    throw joinError(JOIN_CODES.ALREADY_JOINED);
-  }
+    if (insert && insert.inserted === false) {
+      throw joinError(JOIN_CODES.ALREADY_JOINED);
+    }
 
-  const grant = grantJoinToken({ userId: user.id, giveawayId });
-  if (deps.kv && deps.tokenLedger) {
-    await applyGrant(
-      { kv: deps.kv, tokenLedger: deps.tokenLedger },
-      { ledger: grant, userId: user.id },
-    );
-  }
+    const grant = grantJoinToken({ userId: user.id, giveawayId });
+    if (deps.kv && deps.tokenLedger) {
+      await applyGrant(
+        { kv: deps.kv, tokenLedger: deps.tokenLedger },
+        { ledger: grant, userId: user.id },
+      );
+    }
 
-  let count = (giveaway.participantsCount || 0) + 1;
-  if (deps.kv && typeof deps.kv.incr === 'function') {
-    count = await deps.kv.incr(countKey(giveawayId), 1);
-  }
-  if (typeof deps.updateGiveaway === 'function') {
-    await deps.updateGiveaway(giveawayId, { participantsCount: count });
-  }
-  if (typeof deps.enqueue === 'function') {
-    await deps.enqueue('updateParticipantCount', { giveawayId });
-    if (
-      giveaway.endCondition === 'by_count' &&
-      Number.isInteger(giveaway.targetCount) &&
-      count >= giveaway.targetCount
-    ) {
-      await deps.enqueue('drawGiveaway', { giveawayId });
+    let count = (giveaway.participantsCount || 0) + 1;
+    if (deps.kv && typeof deps.kv.incr === 'function') {
+      count = await deps.kv.incr(countKey(giveawayId), 1);
+    }
+    if (typeof deps.updateGiveaway === 'function') {
+      await deps.updateGiveaway(giveawayId, { participantsCount: count });
+    }
+    if (typeof deps.enqueue === 'function') {
+      await deps.enqueue('updateParticipantCount', { giveawayId });
+      if (
+        giveaway.endCondition === 'by_count' &&
+        Number.isInteger(giveaway.targetCount) &&
+        count >= giveaway.targetCount
+      ) {
+        await deps.enqueue('drawGiveaway', { giveawayId });
+      }
+    }
+    return { joined: true, participantsCount: count, token: 1 };
+  } finally {
+    if (lockHeld && deps.cache && typeof deps.cache.delete === 'function') {
+      await deps.cache.delete(lockKey);
     }
   }
-  if (deps.cache && typeof deps.cache.delete === 'function') {
-    await deps.cache.delete(lockKey);
-  }
-  return { joined: true, participantsCount: count, token: 1 };
 }
 
 export async function handleGetMyStatus(input, ctx, deps) {

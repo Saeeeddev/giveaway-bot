@@ -176,6 +176,54 @@ describe('checkConditions order + details', () => {
     assert.equal(subs[1].met, false);
     assert.equal(subs[1].unverifiable, true);
   });
+
+  test('raw giveaway rows resolve required channels through checks', async () => {
+    const raw = giveaway();
+    delete raw.requiredChannels;
+    const seen = [];
+    const rows = await checkConditions(raw, user(), {
+      requiredChannels: async () => [{ id: 11, title: 'Alpha' }],
+      membership: async (channel) => {
+        seen.push(channel.id);
+        return { met: false, unverifiable: true };
+      },
+    });
+    const subs = rows.filter((r) => r.key === CONDITION_KEYS.SUBSCRIPTION);
+    assert.equal(subs.length, 1);
+    assert.equal(subs[0].channelId, 11);
+    assert.equal(subs[0].unverifiable, true);
+    assert.deepEqual(seen, [11]);
+  });
+
+  test('condition details are localized through t(lang, key)', async () => {
+    const faRows = await checkConditions(giveaway(), user({ lang: 'fa' }), {
+      membership: async () => ({ met: false, unverifiable: true }),
+      captcha: async () => ({ met: false }),
+      boosts: async () => ({ count: 1 }),
+      countryHint: async () => null,
+    });
+    const faText = /[\u0600-\u06FF]/;
+    for (const row of faRows) {
+      assert.equal(typeof row.detail, 'string');
+      assert.equal(faText.test(row.detail), true, `fa.${row.key}: ${row.detail}`);
+    }
+    const ruRows = await checkConditions(
+      giveaway({
+        captchaOn: false,
+        premiumOnly: false,
+        minAccountLevel: 0,
+        channelBoosts: 0,
+        countries: [],
+        friendsOnlyOn: false,
+        requiredChannels: [],
+      }),
+      user({ lang: 'ru' }),
+    );
+    const ruText = /[\u0400-\u04FF]/;
+    for (const row of ruRows) {
+      assert.equal(ruText.test(row.detail), true, `ru.${row.key}: ${row.detail}`);
+    }
+  });
 });
 
 describe('advisory fingerprint never blocks (D13)', () => {

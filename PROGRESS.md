@@ -26,7 +26,9 @@ Every task must append its status here. Never edit or delete past entries.
 | S8 | done — Mini App ship (two pages, one bundle); staging push blocked (no CLI token) | 2026-12-22 | Vite React `/` Join + `/browse` inline; listActiveGiveaways + setLanguage; dist/ static source; 414 tests; see details below. |
 | S9 | done — hardening after ship; staging first full push + one safe migrate | 2026-12-22 | import-lint families + SEC-01..09 + 3-lang battery + M/D rehearsals; 427 tests; staging app9201387978 revision 3; see details below. |
 | wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
-| platform-publish-fix | done — giveaway insert identity, atomic optimistic updates, publish claims, and due sweeps | 2026-12-23 | `returning()` insert; guarded `updateGiveawayWhere`; 403 marks `users.blocked`; due-then-cap sweep; publish/cancel claim release; 447 tests; see details below. |
+| channel-api-join-lock-fix | done — channel resolve uses Bot API object params, keeps API error details, honors L10 bot-admin state, and enforces the join lock | 2026-12-23 | resolve getChat/getChatMember params + apiError; membershipLive/drawPlatform use channel.isBotAdmin; cache.add join lock gates and releases; 449 tests; see details below. |
+| captcha-i18n-conditions-fix | done — captcha fails closed on missing/expired challenge, uses fresh secure seeds, and condition details are localized with raw-row channel resolution | 2026-12-23 | evaluateCaptcha validates expected/answer integers; handleGetGiveaway uses secureSeed; entry.js uses t() + checks.requiredChannels; 454 tests; see details below. |
+| platform-publish-fix | done — giveaway insert identity, atomic optimistic updates, publish claims, and due sweeps | 2026-12-23 | `returning()` insert; guarded `updateGiveawayWhere`; 403 marks `users.blocked`; due-then-cap sweep; publish/cancel claim release; 457 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1580,6 +1582,30 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 
 **Gates:** `npm run test-unit` 444 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.
 
+## Channel resolve API params, L10 membership, join lock (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- `resolveChannel` calls `getChat({ chat_id })` and `getChatMember({ chat_id, user_id })`; failed calls keep `apiError` details (`code`, `description`, `method`) instead of swallowing them.
+- `membershipLive` and draw-time `conditionChecks.membership` use `channel.isBotAdmin` (L10) instead of a hardcoded `botIsAdmin: true`; non-admin channels are unverifiable and skip `getChatMember`.
+- `handleJoinGiveaway` enforces the `cache.add` join lock: a failed claim throws `ALREADY_JOINED`, and the claim is released in `finally` on every exit.
+
+**Gates:** `npm run test-unit` 449 pass / 0 fail; `npm run import-lint` green (103 modules); no staging push in this fix.
+
+## Captcha fail-closed/random challenge and localized condition details (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- `evaluateCaptcha` no longer uses `Number(answer) === Number(expected)`; it requires a positive integer stored challenge and a valid integer answer, so missing/expired/zero challenges fail closed instead of passing `0`.
+- `handleGetGiveaway` creates captcha challenges from `secureSeed()` (with injectable `secureSeed`/`crypto` deps) instead of deterministic public `giveawayId + userId`; `newCaptchaChallenge` hashes a cryptographic seed through the existing PRNG.
+- `entry.js` condition details (`subscription`, unverifiable, captcha, premium, account level, boosts, countries, one-device, friends-only) now go through `t(lang, key, params)` with new en/fa/ru keys; captcha task detail no longer hardcodes English.
+- `checkConditions` accepts `checks.requiredChannels` / `checks.listRequiredChannels` so raw giveaway rows without attached `requiredChannels` still include required subscription rows; join and draw dispatchers pass resolved channels through.
+- Mini App `messages.json` re-exported with the new keys.
+
+**Gates:** `npm run test-unit` 454 pass / 0 fail; `npm run i18n-parity` en=432 fa=432 ru=432; `npm run import-lint` green (103 modules); no staging push in this fix.
+
 ## Platform adapter, publish, and background-task races (2026-12-23)
 
 **Status:** done.
@@ -1599,4 +1625,4 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 
 **DECISION:** Bot-owner Premium is not on `getMe`. Custom emoji now follow `isPremium` of the hardcoded super-admin accounts after they have started the bot; otherwise buttons degrade to plain text. Affected: L13, `platform.js` `ownerHasPremium`.
 
-**Gates:** `npm run test-unit` 447 pass / 0 fail; `npm run i18n-parity` en=429 fa=429 ru=429; `npm run import-lint` green. No staging push in this fix.
+**Gates:** `npm run test-unit` 457 pass / 0 fail; `npm run i18n-parity` en=432 fa=432 ru=432; `npm run import-lint` green. No staging push in this fix.

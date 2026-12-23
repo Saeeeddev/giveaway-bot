@@ -3,6 +3,7 @@
 // array feeds the bot conditions screen and the Mini App checklist.
 
 import { KEYS } from '../config.js';
+import { t } from '../i18n/t.js';
 import { sha256Hex } from '../security/draw.js';
 import { membershipMemoKey, membershipStatus } from '../channels/membership.js';
 
@@ -29,9 +30,31 @@ export const CONDITION_ORDER = Object.freeze([
   CONDITION_KEYS.FRIENDS_ONLY,
 ]);
 
-function asChannels(giveaway) {
-  const list = giveaway && giveaway.requiredChannels;
-  return Array.isArray(list) ? list : [];
+function asChannels(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((channel) => {
+      if (channel && typeof channel === 'object') return channel;
+      if (typeof channel === 'number' || typeof channel === 'string') return { id: channel };
+      return null;
+    })
+    .filter(Boolean);
+}
+
+async function requiredChannelsFor(giveaway, checks) {
+  if (checks && typeof checks.requiredChannels === 'function') {
+    const resolved = await checks.requiredChannels(giveaway);
+    if (Array.isArray(resolved)) return asChannels(resolved);
+  } else if (checks && Array.isArray(checks.requiredChannels)) {
+    return asChannels(checks.requiredChannels);
+  }
+  if (checks && typeof checks.listRequiredChannels === 'function') {
+    const resolved = await checks.listRequiredChannels(
+      giveaway && giveaway.id != null ? giveaway.id : giveaway,
+    );
+    if (Array.isArray(resolved)) return asChannels(resolved);
+  }
+  return asChannels(giveaway && giveaway.requiredChannels);
 }
 
 function accountLevelOf(user) {
@@ -78,7 +101,9 @@ function row(key, met, detail, extra = {}) {
 
 /**
  * Ordered `{ key, met, detail }[]` for one (giveaway, user). Injected
- * `checks` supply live membership / captcha / boosts / country hint.
+ * `checks` supply live membership / captcha / boosts / country hint and the
+ * required channels (`requiredChannels`: array or async resolver), so raw
+ * giveaway rows without an attached `requiredChannels` array still work.
  *
  * @param {object} giveaway
  * @param {object} user
@@ -87,23 +112,26 @@ function row(key, met, detail, extra = {}) {
  *   captcha?: Function,
  *   boosts?: Function,
  *   countryHint?: Function,
+ *   requiredChannels?: Function|Array<object>,
  * }} [checks]
  */
 export async function checkConditions(giveaway, user, checks = {}) {
   const out = [];
+  const lang = (user && user.lang) || 'en';
+  const channels = await requiredChannelsFor(giveaway, checks);
 
-  for (const channel of asChannels(giveaway)) {
+  for (const channel of channels) {
     const channelId = channel.id ?? channel.channelId ?? channel.tgChatId;
     const title = channel.title ?? channel.username ?? String(channelId);
     let met = false;
-    let detail = `Subscription to «${title}»`;
+    let detail = t(lang, 'conditions.subscription', { channel: title });
     let unverifiable = false;
     if (typeof checks.membership === 'function') {
       const live = await checks.membership(channel, user);
       if (live && live.unverifiable) {
         unverifiable = true;
         met = false;
-        detail = `Subscription to «${title}» (unverifiable)`;
+        detail = t(lang, 'conditions.subscriptionUnverifiable', { channel: title });
       } else if (live && typeof live.met === 'boolean') {
         met = live.met;
       } else {
@@ -123,7 +151,7 @@ export async function checkConditions(giveaway, user, checks = {}) {
 
   if (giveaway && giveaway.captchaOn) {
     let met = false;
-    let detail = 'Captcha';
+    let detail = t(lang, 'conditions.captcha');
     if (typeof checks.captcha === 'function') {
       const live = await checks.captcha(giveaway, user);
       if (live && typeof live.met === 'boolean') met = live.met;
@@ -136,7 +164,7 @@ export async function checkConditions(giveaway, user, checks = {}) {
 
   if (giveaway && giveaway.premiumOnly) {
     const met = Boolean(user && user.isPremium);
-    out.push(row(CONDITION_KEYS.PREMIUM, met, 'Telegram Premium required'));
+    out.push(row(CONDITION_KEYS.PREMIUM, met, t(lang, 'conditions.premium')));
   }
 
   const minLevel = giveaway && Number.isInteger(giveaway.minAccountLevel) ? giveaway.minAccountLevel : 0;
@@ -147,7 +175,7 @@ export async function checkConditions(giveaway, user, checks = {}) {
       row(
         CONDITION_KEYS.ACCOUNT_LEVEL,
         met,
-        `Account level at least ${minLevel}: yours is ${current}`,
+        t(lang, 'conditions.accountLevel', { level: minLevel, current }),
       ),
     );
   }
@@ -162,10 +190,12 @@ export async function checkConditions(giveaway, user, checks = {}) {
     }
     const met = have >= boostsRequired;
     out.push(
-      row(CONDITION_KEYS.CHANNEL_BOOSTS, met, `Boost ${boostsRequired} times (yours is ${have})`, {
-        required: boostsRequired,
-        have,
-      }),
+      row(
+        CONDITION_KEYS.CHANNEL_BOOSTS,
+        met,
+        t(lang, 'conditions.channelBoostsDetail', { required: boostsRequired, have }),
+        { required: boostsRequired, have },
+      ),
     );
   }
 
@@ -180,16 +210,15 @@ export async function checkConditions(giveaway, user, checks = {}) {
     const normalized = typeof hint === 'string' ? hint.toUpperCase() : null;
     const determinable = typeof normalized === 'string' && /^[A-Z]{2}$/.test(normalized);
     let met = false;
+    const allowed = allow.join(', ');
     let detail;
     if (!determinable) {
       // Heuristic: undeterminable + non-empty allowlist → NOT met (spec §8.10 / D7).
       met = false;
-      detail = `Country could not be determined; available only from: ${allow.join(', ')}`;
+      detail = t(lang, 'conditions.countriesUnknown', { countries: allowed });
     } else {
       met = allow.map((c) => c.toUpperCase()).includes(normalized);
-      detail = met
-        ? `Available only from: ${allow.join(', ')}`
-        : `Available only from: ${allow.join(', ')}`;
+      detail = t(lang, 'conditions.countriesAllowed', { countries: allowed });
     }
     out.push(row(CONDITION_KEYS.COUNTRIES, met, detail, { hint: normalized }));
   }
@@ -199,7 +228,7 @@ export async function checkConditions(giveaway, user, checks = {}) {
     row(
       CONDITION_KEYS.ONE_DEVICE,
       true,
-      'One Telegram account can enter once.',
+      t(lang, 'conditions.oneDeviceNote'),
     ),
   );
 
@@ -209,7 +238,7 @@ export async function checkConditions(giveaway, user, checks = {}) {
       row(
         CONDITION_KEYS.FRIENDS_ONLY,
         met,
-        'This giveaway is only for invited friends.',
+        t(lang, 'conditions.friendsOnly'),
       ),
     );
   }

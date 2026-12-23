@@ -306,13 +306,17 @@ const ru = {
   'conditions.blockquote':
     'Выполните условия ниже и нажмите «Участвовать». Бот всё проверит и начислит вам токен.',
   'conditions.subscription': 'Подписка на «{channel}»',
+  'conditions.subscriptionUnverifiable': 'Подписка на «{channel}» (не удаётся проверить)',
   'conditions.captcha': 'Капча',
   'conditions.premium': 'Требуется Telegram Premium',
   'conditions.accountLevel':
     'Уровень аккаунта не ниже {level}: у вас {current}',
   'conditions.channelBoosts': 'Усильте «{channel}» {count} раз',
+  'conditions.channelBoostsDetail': 'Усильте {required} раз (у вас: {have})',
   'conditions.countries': 'Страны',
   'conditions.countriesAllowed': 'Доступно только из: {countries}',
+  'conditions.countriesUnknown':
+    'Не удалось определить страну; доступно только из: {countries}',
   'conditions.oneDevice': 'Одно устройство — одна заявка',
   'conditions.oneDeviceNote':
     'Один аккаунт Telegram может участвовать один раз.',

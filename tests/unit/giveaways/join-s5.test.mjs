@@ -11,8 +11,10 @@ import { renderConditionsScreen } from '../../../tgcloud/lib/render/screens/cond
 import { CONDITION_KEYS } from '../../../tgcloud/lib/giveaways/entry.js';
 import {
   JOIN_CODES,
+  captchaStoreKeys,
   evaluateCaptcha,
   joinEligibility,
+  newCaptchaChallenge,
   publicGiveaway,
   taskChecklist,
 } from '../../../tgcloud/lib/giveaways/join.js';
@@ -26,8 +28,8 @@ import { localCalendarDate } from '../../../tgcloud/lib/users/timezone.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const NOW = 1_800_000_000;
-const CH_A = { id: 11, tgChatId: -10011, title: 'Alpha', username: 'alpha' };
-const CH_B = { id: 22, tgChatId: -10022, title: 'Beta', username: 'beta' };
+const CH_A = { id: 11, tgChatId: -10011, title: 'Alpha', username: 'alpha', isBotAdmin: true };
+const CH_B = { id: 22, tgChatId: -10022, title: 'Beta', username: 'beta', isBotAdmin: true };
 
 function collect(value, out = []) {
   if (typeof value === 'string') out.push(value);
@@ -316,6 +318,7 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     assert.equal(deps.participants.length, 1);
     assert.equal(deps.ledger[0].reason, 'join');
     assert.equal(deps.ledger[0].amount, 1);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, 1)), false);
     let code = null;
     try {
       await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
@@ -325,6 +328,35 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     assert.equal(code, JOIN_CODES.ALREADY_JOINED);
     assert.equal(deps.participants.length, 1);
     assert.equal(deps.ledger.length, 1);
+  });
+
+  test('in-flight lock rejects a concurrent duplicate join', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const userRow = await deps.upsertUser({ id: 501, first_name: 'P' });
+    deps.cacheStore.set(KEYS.lockJoinKey(2908, userRow.id), 1);
+    let err = null;
+    try {
+      await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    } catch (error) {
+      err = error;
+    }
+    assert.equal(err && err.code, JOIN_CODES.ALREADY_JOINED);
+    assert.equal(deps.participants.length, 0);
+    assert.equal(deps.ledger.length, 0);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, userRow.id)), true);
+  });
+
+  test('join lock is released when the join fails after claiming', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    deps.insertParticipant = async () => {
+      throw new Error('insert failed');
+    };
+    await assert.rejects(() => handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps), /insert failed/);
+    assert.equal(deps.cacheStore.has(KEYS.lockJoinKey(2908, 1)), false);
+    assert.equal(deps.participants.length, 0);
+    assert.equal(deps.ledger.length, 0);
   });
 
   test('verifying status is GIVEAWAY_ENDED', async () => {
@@ -356,6 +388,55 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
 });
 
 describe('E-05 captcha lock', () => {
+  test('missing/expired challenge fails closed (answer 0 cannot bypass)', () => {
+    for (const expected of [null, undefined, '', 0]) {
+      const result = evaluateCaptcha({ expected, answer: 0, attempts: 0, nowUnix: NOW });
+      assert.equal(result.ok, false);
+      assert.equal(result.met, false);
+      assert.equal(result.attempts, 1);
+    }
+    assert.equal(
+      evaluateCaptcha({ expected: 5, answer: '5', attempts: 0, nowUnix: NOW }).ok,
+      true,
+    );
+    assert.equal(
+      evaluateCaptcha({ expected: 5, answer: '', attempts: 0, nowUnix: NOW }).ok,
+      false,
+    );
+  });
+
+  test('challenge uses the injected fresh seed, not public ids', async () => {
+    const gw = runningGw({ captchaOn: true, requiredChannels: [] });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const seeds = [
+      '00000000000000000000000000000001',
+      '00000000000000000000000000000002',
+    ];
+    deps.secureSeed = () => seeds.shift();
+    const first = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const expectedFirst = newCaptchaChallenge('00000000000000000000000000000001');
+    assert.equal(first.captcha.prompt, expectedFirst.prompt);
+    const keys = captchaStoreKeys(2908, 1);
+    assert.equal(await deps.kv.get(keys.question), expectedFirst.expected);
+    const second = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const expectedSecond = newCaptchaChallenge('00000000000000000000000000000002');
+    assert.equal(second.captcha.prompt, expectedSecond.prompt);
+    assert.notEqual(first.captcha.prompt, second.captcha.prompt);
+    assert.notEqual(first.captcha.prompt, newCaptchaChallenge(2908 + 1).prompt);
+  });
+
+  test('verifyTask with a missing stored challenge does not pass on answer 0', async () => {
+    const gw = runningGw({ captchaOn: true, requiredChannels: [] });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const result = await handleVerifyTask(
+      { giveawayId: 2908, taskKey: 'captcha', answer: 0 },
+      ctx(),
+      deps,
+    );
+    assert.equal(result.met, false);
+    assert.equal(result.attempts, 1);
+  });
+
   test('sixth attempt is CAPTCHA_LOCKED', async () => {
     let attempts = 0;
     let last;
@@ -400,6 +481,20 @@ describe('E-06 verifyTask subscription', () => {
     const second = await handleVerifyTask({ giveawayId: 2908, taskKey: 'sub_11' }, ctx(), deps);
     assert.equal(second.met, true);
     assert.equal(second.idempotent, true);
+  });
+
+  test('bot not admin is unverifiable and skips getChatMember', async () => {
+    const channel = { ...CH_A, isBotAdmin: false };
+    const gw = runningGw({ captchaOn: false, requiredChannels: [channel] });
+    const deps = memoryJoinDeps({
+      giveaways: [gw],
+      chatMembers: { '501:-10011': { status: 'member' } },
+    });
+    const out = await handleGetGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    const sub = out.conditions.find((row) => row.key === CONDITION_KEYS.SUBSCRIPTION);
+    assert.equal(sub.met, false);
+    assert.equal(sub.unverifiable, true);
+    assert.equal(deps.getChatMemberCalls.length, 0);
   });
 });
 

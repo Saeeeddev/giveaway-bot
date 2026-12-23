@@ -95,7 +95,22 @@ export async function runDrawGiveaway(input, deps) {
 }
 
 async function conditionsFor(giveaway, user, deps) {
-  return checkConditions(giveaway, user, deps.conditionChecks || {});
+  let required = Array.isArray(giveaway && giveaway.requiredChannels)
+    ? giveaway.requiredChannels
+    : null;
+  if (
+    (!required || required.length === 0) &&
+    giveaway &&
+    giveaway.id != null &&
+    typeof deps.listRequiredChannels === 'function'
+  ) {
+    required = (await deps.listRequiredChannels(giveaway.id)) || [];
+  }
+  const channels = required || [];
+  return checkConditions({ ...giveaway, requiredChannels: channels }, user, {
+    ...(deps.conditionChecks || {}),
+    requiredChannels: channels,
+  });
 }
 
 export async function runVerifyWinners(input, deps) {
