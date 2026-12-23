@@ -378,6 +378,7 @@ export function renderWizReview(first, second) {
   if (!data.premiumOnly) offRows.push([t(lang, 'conditions.premium'), t(lang, 'review.offLabel')]);
   const offN = offRows.length;
   const blocks = [
+    ...errLine(lang, data.errorKey),
     headingBlock(t(lang, 'wiz.review.title', { id })),
     keyValueTable(
       [

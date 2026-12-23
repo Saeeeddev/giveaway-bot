@@ -54,7 +54,7 @@ describe('adminCheck L10 matrix', () => {
     const denied = adminCheck({ status: 'administrator', can_post_messages: false }, 'channel');
     assert.equal(denied.ok, false);
     assert.equal(denied.reason, ADMIN_REASONS.CANNOT_POST);
-    assert.equal(adminErrorKey(denied), 'wiz.step1.errRef');
+    assert.equal(adminErrorKey(denied), 'wiz.step1.errCannotPost');
   });
 
   test('group/supergroup admin needs can_send_messages', () => {
@@ -184,7 +184,7 @@ describe('resolve decision table', () => {
       nowUnix: 10,
     });
     assert.equal(result.ok, false);
-    assert.equal(result.errorKey, 'wiz.step1.errRef');
+    assert.equal(result.errorKey, 'wiz.step1.errNotAdmin');
     assert.equal(result.reason, ADMIN_REASONS.BOT_NOT_ADMIN);
   });
 

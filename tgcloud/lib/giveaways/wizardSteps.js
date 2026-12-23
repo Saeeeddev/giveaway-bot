@@ -61,6 +61,9 @@ const step1 = defineStep({
   },
   onCallback(data, arg) {
     if (arg === 'cancel' || (arg && arg.op === 'cancel')) return { cancel: true };
+    if (arg && arg.op === 'fail') {
+      return withError(data, arg.errorKey || 'wiz.step1.errRef');
+    }
     if (arg && arg.op === 'pick' && arg.channel) {
       return {
         data: {
@@ -95,6 +98,9 @@ const step2 = defineStep({
         },
       };
     }
+    if (arg && arg.op === 'fail') {
+      return withError(data, arg.errorKey || 'wiz.step2.errRef');
+    }
     if (arg && arg.op === 'pick' && arg.channel) {
       if (list.some((ch) => ch.tgChatId === arg.channel.tgChatId)) {
         return withError(data, 'wiz.step2.duplicate');
@@ -114,6 +120,9 @@ const step3 = defineStep({
     return withError({}, 'wiz.step3.errEmpty');
   },
   onCallback(data, arg) {
+    if (arg && arg.op === 'fail') {
+      return withError(data, arg.errorKey || 'wiz.step3.errEmpty');
+    }
     if (arg && arg.op === 'post' && arg.post) {
       return { data: { post: arg.post, errorKey: null }, next: true };
     }

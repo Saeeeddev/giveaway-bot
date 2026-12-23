@@ -12,6 +12,7 @@ import {
   startCreateWizard,
 } from '../../../tgcloud/lib/giveaways/wizardDispatch.js';
 import { KEYS } from '../../../tgcloud/lib/config.js';
+import { fallbackAtFrom } from '../../../tgcloud/lib/giveaways/validate.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
 import { renderWizStep4, renderWizReview, renderWizLaunchConfirm } from '../../../tgcloud/lib/render/screens/wizard.js';
 import { WIZARD_TTL_SEC } from '../../../tgcloud/lib/fsm/wizard.js';
@@ -64,7 +65,9 @@ function memoryWizardDeps(extra = {}) {
         return { status: 'administrator', can_post_messages: true, user: { id: 99, is_bot: true } };
       },
     },
+    storeChannelCalls: 0,
     async storeChannel() {
+      this.storeChannelCalls += 1;
       return channels[0];
     },
     async listUserChannels() {
@@ -74,7 +77,19 @@ function memoryWizardDeps(extra = {}) {
       return channels[0];
     },
     async saveGiveaway(payload) {
-      const row = { id: 1024, ...payload, status: payload.status || 'draft' };
+      if (payload.id) {
+        const existing = giveaways.find((g) => g.id === payload.id);
+        if (existing) {
+          Object.assign(existing, payload, { status: existing.status || 'draft' });
+          return existing;
+        }
+      }
+      const row = {
+        id: 1024 + giveaways.length,
+        version: 0,
+        ...payload,
+        status: payload.status || 'draft',
+      };
       giveaways.push(row);
       return row;
     },
@@ -84,6 +99,16 @@ function memoryWizardDeps(extra = {}) {
     async updateGiveaway(id, patch) {
       const row = giveaways.find((g) => g.id === id);
       if (row) Object.assign(row, patch);
+    },
+    async updateGiveawayWhere(set, where) {
+      const row = giveaways.find((g) => g.id === where.id);
+      if (!row) return { rowsAffected: 0 };
+      if (where.version != null && row.version !== where.version) return { rowsAffected: 0 };
+      if (Array.isArray(where.statusIn) && !where.statusIn.includes(row.status)) {
+        return { rowsAffected: 0 };
+      }
+      Object.assign(row, set);
+      return { rowsAffected: 1 };
     },
     enqueued: [],
     async enqueue(name, input) {
@@ -304,5 +329,205 @@ describe('channel resolve in wizard step 1', () => {
     await startCreateWizard(user, deps);
     const next = await handleWizardText(user, { text: '@memezone' }, deps);
     assert.equal(next.screen.meta.screen, 'wizStep2');
+  });
+});
+
+async function completeToReview(deps, { end = 'count' } = {}) {
+  await startCreateWizard(user, deps);
+  await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+  await handleWizardCallback(user, { action: 'next' }, deps);
+  await handleWizardText(
+    user,
+    {
+      caption: 'Win',
+      photo: [{ file_id: 'f', file_unique_id: 'u', width: 2, height: 2 }],
+    },
+    deps,
+  );
+  await handleWizardCallback(user, { action: 'winners', id: '10' }, deps);
+  await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
+  await handleWizardCallback(user, { action: 'join', id: 'Claim' }, deps);
+  await handleWizardCallback(user, { action: 'color', id: 'green' }, deps);
+  if (end === 'count') {
+    await handleWizardCallback(user, { action: 'end', id: 'count' }, deps);
+    await handleWizardCallback(user, { action: 'count', id: '100' }, deps);
+  }
+  return handleWizardCallback(user, { action: 'ric', id: 'separate_post' }, deps);
+}
+
+describe('wizard launch and draft integrity', () => {
+  test('invalid draft stays on review and does not launch or wipe FSM', async () => {
+    const deps = memoryWizardDeps();
+    await deps.fsm.saveState(user.tgId, {
+      step: 'review',
+      history: [],
+      updatedAt: NOW,
+      data: {
+        channel: { id: 1, tgChatId: -1001, title: 'Details MemeZone' },
+        requiredChannels: [{ id: 1, tgChatId: -1001 }],
+        post: { type: 'text', text: 'Win', file_id: null, file_unique_id: null, entities: [] },
+        joinBtnText: 'Claim',
+        joinBtnStyle: 'green',
+        startMode: 'now',
+        endCondition: 'by_count',
+        targetCount: 100,
+        fallbackAt: fallbackAtFrom(NOW),
+        resultsInChannel: 'separate_post',
+        readyReview: true,
+      },
+    });
+    const launched = await handleWizardCallback(user, { action: 'confirmLaunch' }, deps);
+    assert.equal(launched.launched, undefined);
+    assert.equal(launched.ok, false);
+    assert.equal(launched.reason, 'invalid_draft');
+    assert.equal(deps.giveaways.length, 0);
+    assert.equal(deps.enqueued.length, 0);
+    const kept = await deps.fsm.getState(user.tgId);
+    assert.ok(kept);
+    assert.equal(kept.step, 'review');
+    assert.match(JSON.stringify(launched.screen), /Winner count must be a whole number/);
+  });
+
+  test('edit cycle updates the same draft row instead of inserting orphans', async () => {
+    const deps = memoryWizardDeps();
+    const review = await completeToReview(deps);
+    assert.equal(review.screen.meta.screen, 'wizReview');
+    assert.equal(deps.giveaways.length, 1);
+    const firstId = deps.giveaways[0].id;
+    await handleWizardCallback(user, { action: 'edit', id: 'results' }, deps);
+    await handleWizardCallback(user, { action: 'count', id: '500' }, deps);
+    await handleWizardCallback(user, { action: 'ric', id: 'reply_to_post' }, deps);
+    await handleWizardCallback(user, { action: 'toggle', id: 'daily' }, deps);
+    assert.equal(deps.giveaways.length, 1);
+    assert.equal(deps.giveaways[0].id, firstId);
+    assert.equal(deps.giveaways[0].targetCount, 500);
+    assert.equal(deps.giveaways[0].resultsInChannel, 'reply_to_post');
+    assert.equal(deps.giveaways[0].dailyTokenOn, false);
+  });
+
+  test('duplicate required-channel pick does not persist a rejected link', async () => {
+    const deps = memoryWizardDeps();
+    await startCreateWizard(user, deps);
+    await handleWizardText(user, { text: '@memezone' }, deps);
+    assert.equal(deps.storeChannelCalls, 1);
+    const dup = await handleWizardText(user, { text: '@memezone' }, deps);
+    assert.equal(deps.storeChannelCalls, 1);
+    assert.match(JSON.stringify(dup.screen), /already in the list/);
+  });
+
+  test('bot-not-admin resolve shows the specific admin error', async () => {
+    const deps = memoryWizardDeps({
+      api: {
+        async getChat() {
+          return { id: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' };
+        },
+        async getChatMember() {
+          return { status: 'left' };
+        },
+      },
+    });
+    await startCreateWizard(user, deps);
+    const failed = await handleWizardText(user, { text: '@memezone' }, deps);
+    assert.equal(failed.screen.meta.screen, 'wizStep1');
+    assert.match(JSON.stringify(failed.screen), /not an admin/);
+  });
+
+  test('oversized post media keeps the media error key', async () => {
+    const deps = memoryWizardDeps();
+    await startCreateWizard(user, deps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    await handleWizardCallback(user, { action: 'next' }, deps);
+    const failed = await handleWizardText(
+      user,
+      {
+        photo: [{ file_id: 'f', file_unique_id: 'u', width: 2, height: 2, file_size: 11 * 1024 * 1024 }],
+      },
+      deps,
+    );
+    assert.equal(failed.screen.meta.screen, 'wizStep3');
+    assert.match(JSON.stringify(failed.screen), /Unsupported media type/);
+  });
+
+  test('by_count fallbackAt stays anchored to the step-7 timestamp', async () => {
+    let now = NOW;
+    const deps = memoryWizardDeps({ now: () => now });
+    await startCreateWizard(user, deps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    await handleWizardCallback(user, { action: 'next' }, deps);
+    await handleWizardText(
+      user,
+      { caption: 'Win', photo: [{ file_id: 'f', file_unique_id: 'u', width: 2, height: 2 }] },
+      deps,
+    );
+    await handleWizardCallback(user, { action: 'winners', id: '10' }, deps);
+    await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
+    await handleWizardCallback(user, { action: 'join', id: 'Claim' }, deps);
+    await handleWizardCallback(user, { action: 'color', id: 'green' }, deps);
+    await handleWizardCallback(user, { action: 'end', id: 'count' }, deps);
+    await handleWizardCallback(user, { action: 'count', id: '100' }, deps);
+    now = NOW + 3600;
+    await handleWizardCallback(user, { action: 'ric', id: 'separate_post' }, deps);
+    assert.equal(deps.giveaways[0].fallbackAt, fallbackAtFrom(NOW));
+    assert.equal(deps.giveaways[0].createdAt, NOW);
+  });
+
+  test('launch confirm persists giveawayId and confirm uses the draft row', async () => {
+    const deps = memoryWizardDeps();
+    await completeToReview(deps);
+    const confirm = await showLaunchConfirm(user, 1024, deps);
+    assert.equal(confirm.screen.meta.giveawayId, 1024);
+    const stored = await deps.fsm.getState(user.tgId);
+    assert.equal(stored.data.giveawayId, 1024);
+    const launched = await handleWizardCallback(user, { action: 'confirmLaunch' }, deps);
+    assert.equal(launched.launched, true);
+    assert.equal(deps.giveaways[0].status, 'running');
+    assert.equal(deps.giveaways[0].version, 1);
+  });
+
+  test('second confirm cannot relaunch a running giveaway', async () => {
+    const deps = memoryWizardDeps();
+    await completeToReview(deps);
+    await showLaunchConfirm(user, 1024, deps);
+    await handleWizardCallback(user, { action: 'confirmLaunch' }, deps);
+    const queued = deps.enqueued.length;
+    await deps.fsm.saveState(user.tgId, {
+      step: 'review',
+      history: [],
+      updatedAt: NOW,
+      data: { giveawayId: 1024 },
+    });
+    const again = await handleWizardCallback(user, { action: 'confirmLaunch' }, deps);
+    assert.equal(again.launched, undefined);
+    assert.equal(again.reason, 'not_draft');
+    assert.equal(deps.enqueued.length, queued);
+    assert.equal(deps.giveaways[0].status, 'running');
+  });
+
+  test('scheduled launch uses the stored row schedule, not stale FSM startMode', async () => {
+    const deps = memoryWizardDeps();
+    await completeToReview(deps);
+    deps.giveaways[0].scheduledAt = NOW + 7200;
+    const stored = await deps.fsm.getState(user.tgId);
+    stored.data.startMode = 'now';
+    stored.data.scheduledAt = null;
+    await deps.fsm.saveState(user.tgId, stored);
+    await showLaunchConfirm(user, 1024, deps);
+    const launched = await handleWizardCallback(user, { action: 'confirmLaunch' }, deps);
+    assert.equal(launched.status, 'scheduled');
+    assert.equal(launched.enqueuePublish, false);
+    assert.equal(deps.giveaways[0].status, 'scheduled');
+    assert.equal(
+      deps.enqueued.some((item) => item.name === 'publishGiveaway'),
+      false,
+    );
+  });
+
+  test('launch confirm rejects a giveaway owned by someone else', async () => {
+    const deps = memoryWizardDeps();
+    await completeToReview(deps);
+    deps.giveaways[0].ownerId = 99;
+    const confirm = await showLaunchConfirm(user, 1024, deps);
+    assert.equal(confirm.denied, true);
+    assert.match(JSON.stringify(confirm.screen), /doesn't belong to you/);
   });
 });

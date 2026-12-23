@@ -74,6 +74,14 @@ const en = {
   'wiz.step1.cancel': 'Cancel',
   'wiz.step1.errRef':
     'Invalid channel or chat reference. Send a forwarded post, link, @username or -100… ID.',
+  'wiz.step1.errNotAdmin':
+    'The bot is not an admin in that channel or chat. Add the bot as admin, then try again.',
+  'wiz.step1.errCannotPost':
+    'The bot is an admin there but cannot post messages. Grant post permission, then try again.',
+  'wiz.step1.errCannotSend':
+    'The bot is an admin there but cannot send messages. Grant send permission, then try again.',
+  'wiz.step1.errUnverifiable':
+    'The bot could not verify its admin rights there. Add the bot as admin, then try again.',
 
   // --- wizard step 2: subscriptions ------------------------------------------
   'wiz.step2.title': 'Subscriptions',
@@ -509,6 +517,22 @@ const en = {
   'tokens.count.other': '{n} tokens',
 
   // --- results helpers (§7.1 R3; QA §3) --------------------------------------
+  'validate.requiredChannels': 'You can add up to 10 required channels or chats.',
+  'validate.winnerCount': 'Winner count must be a whole number from 1 to 1000.',
+  'validate.joinBtnEmpty': 'Join button text cannot be empty.',
+  'validate.joinBtnTooLong': 'Join button text can be at most 40 characters.',
+  'validate.joinBtnStyle': 'Choose a valid join button colour.',
+  'validate.resultsInChannel': 'Choose how results are posted in the channel.',
+  'validate.endCondition': 'Choose whether results are drawn by time or by participant count.',
+  'validate.targetCount': 'Participant target must be a whole number greater than 0.',
+  'validate.fallbackAt': 'The 3-month fallback draw time is missing or invalid.',
+  'validate.endAt': 'The results time must be after the giveaway starts.',
+  'validate.input': 'That giveaway data is not valid. Please review the draft.',
+  'validate.version': 'This giveaway was updated elsewhere. Refresh and try again.',
+  'validate.notEditable': 'This giveaway can no longer be edited.',
+  'validate.friendsOnlyLocked': 'Friends only cannot be changed while the giveaway is running.',
+  'validate.scheduledAtLocked': 'The scheduled start time can only be changed before the giveaway starts.',
+
   'results.more': '+{n} more',
   'results.participants.one': '{n} participant',
   'results.participants.few': '{n} participants',

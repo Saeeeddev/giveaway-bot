@@ -64,5 +64,9 @@ export function adminCheck(member, chatType) {
  */
 export function adminErrorKey(decision) {
   if (!decision || decision.ok) return null;
+  if (decision.reason === ADMIN_REASONS.BOT_NOT_ADMIN) return 'wiz.step1.errNotAdmin';
+  if (decision.reason === ADMIN_REASONS.CANNOT_POST) return 'wiz.step1.errCannotPost';
+  if (decision.reason === ADMIN_REASONS.CANNOT_SEND) return 'wiz.step1.errCannotSend';
+  if (decision.reason === ADMIN_REASONS.UNVERIFIABLE) return 'wiz.step1.errUnverifiable';
   return 'wiz.step1.errRef';
 }
