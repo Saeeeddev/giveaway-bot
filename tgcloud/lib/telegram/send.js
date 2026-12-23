@@ -297,7 +297,7 @@ export function buildRichMessageParams(screen, options = {}) {
  *
  * @param {object} apiClient object exposing sendRichMessage / editMessageText /
  *   editMessageReplyMarkup
- * @param {{onBlocked?: (error: object) => void|Promise<void>, onSentPhoto?: (fileId: string) => void|Promise<void>}} [hooks]
+ * @param {{onBlocked?: (error: object, chatId?: string|number) => void|Promise<void>, onSentPhoto?: (fileId: string) => void|Promise<void>}} [hooks]
  */
 export function createSendLayer(apiClient, hooks = {}) {
   if (!apiClient || typeof apiClient !== 'object') {
@@ -325,7 +325,7 @@ export function createSendLayer(apiClient, hooks = {}) {
           };
         case SEND_ACTIONS.BLOCKED:
           if (typeof hooks.onBlocked === 'function') {
-            await hooks.onBlocked(error);
+            await hooks.onBlocked(error, params.chat_id);
           }
           return { ok: false, action: SEND_ACTIONS.BLOCKED, error };
         case SEND_ACTIONS.FRESH:

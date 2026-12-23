@@ -33,11 +33,51 @@ async function loadUserByTgId(tgId) {
   return db.select().from(users).where(eq(users.tgId, tgId)).get();
 }
 
+function rowsAffected(result) {
+  if (result && Number.isInteger(result.rowsAffected)) return result.rowsAffected;
+  if (Array.isArray(result)) return result.length;
+  return 0;
+}
+
+function firstReturned(result) {
+  if (Array.isArray(result) && result[0]) return result[0];
+  return null;
+}
+
+function channelIdOf(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+async function loadChannelsByIds(ids) {
+  const unique = [];
+  const seen = new Set();
+  for (const id of ids ?? []) {
+    const n = channelIdOf(id);
+    if (n == null || seen.has(n)) continue;
+    seen.add(n);
+    unique.push(n);
+  }
+  if (unique.length === 0) return new Map();
+  const rows = (await db.select().from(channels).where(inArray(channels.id, unique)).all()) ?? [];
+  return new Map(rows.map((ch) => [ch.id, ch]));
+}
+
+async function resolveOwnerHasPremium() {
+  for (const tgId of SUPER_ADMIN_TG_IDS) {
+    const row = await loadUserByTgId(tgId);
+    if (row && (row.isPremium === true || row.isPremium === 1)) return true;
+  }
+  return false;
+}
+
 export async function createPlatformDeps() {
   const guards = createGuardsStore({ cache, kv });
   const send = createSendLayer(api, {
-    async onBlocked() {
-      // blocked flag is set by callers that have the user id
+    async onBlocked(_error, chatId) {
+      const tgId = Number(chatId);
+      if (!Number.isInteger(tgId) || tgId <= 0) return;
+      await db.update(users).set({ blocked: true }).where(eq(users.tgId, tgId)).run();
     },
     async onSentPhoto(fileId) {
       try {
@@ -68,6 +108,8 @@ export async function createPlatformDeps() {
     botUsername = botUsername || null;
   }
 
+  const ownerHasPremium = await resolveOwnerHasPremium();
+
   return {
     stage: PHASE.STAGE,
     now: unixNow,
@@ -79,7 +121,7 @@ export async function createPlatformDeps() {
     botUsername,
     appId,
     bannerFileId,
-    ownerHasPremium: true,
+    ownerHasPremium,
     superAdminTgIds: SUPER_ADMIN_TG_IDS,
     send,
     floodCmd: (tgId) => guards.flood('cmd', tgId),
@@ -187,10 +229,11 @@ export async function createPlatformDeps() {
     botId: appId,
     enqueue: (name, input, opts) => tasks.enqueue(name, input, opts),
     async listUserChannels(userId) {
-      const links = await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all();
+      const links = (await db.select().from(userChannels).where(eq(userChannels.userId, userId)).all()) ?? [];
+      const byId = await loadChannelsByIds(links.map((link) => link.channelId));
       const out = [];
-      for (const link of links ?? []) {
-        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
+      for (const link of links) {
+        const ch = byId.get(link.channelId);
         if (ch) out.push(ch);
       }
       return out;
@@ -248,14 +291,18 @@ export async function createPlatformDeps() {
       const { id: existingId, nowUnix: _now, requiredChannels: _rc, ...row } = payload;
       void _now;
       void _rc;
+      const channelId = channelIdOf(row.channel);
+      if (channelId == null) return null;
+      row.channel = channelId;
       const writeLinks = async (giveawayId) => {
         await db.delete(giveawayChannels).where(eq(giveawayChannels.giveawayId, giveawayId)).run();
         if (!Array.isArray(required)) return;
         for (const ch of required) {
-          if (!ch || !ch.id) continue;
+          const requiredId = channelIdOf(ch && ch.id);
+          if (requiredId == null) continue;
           await db
             .insert(giveawayChannels)
-            .values({ giveawayId, channelId: ch.id })
+            .values({ giveawayId, channelId: requiredId })
             .run();
         }
       };
@@ -268,14 +315,10 @@ export async function createPlatformDeps() {
         await writeLinks(existingId);
         return { ...current, ...row, id: existingId };
       }
-      await db.insert(giveaways).values(row).run();
-      const createdRows = await db
-        .select()
-        .from(giveaways)
-        .where(eq(giveaways.ownerId, payload.ownerId))
-        .all();
-      const created = createdRows && createdRows.length ? createdRows[createdRows.length - 1] : null;
-      if (created) await writeLinks(created.id);
+      const inserted = await db.insert(giveaways).values(row).returning();
+      const created = firstReturned(inserted);
+      if (!created || created.id == null) return null;
+      await writeLinks(created.id);
       return created;
     },
     loadGiveaway(id) {
@@ -285,26 +328,28 @@ export async function createPlatformDeps() {
       await db.update(giveaways).set(patch).where(eq(giveaways.id, id)).run();
     },
     async updateGiveawayWhere(set, where) {
-      const row = await db.select().from(giveaways).where(eq(giveaways.id, where.id)).get();
-      if (!row) return { rowsAffected: 0 };
-      if (where.version != null && row.version !== where.version) return { rowsAffected: 0 };
-      if (Array.isArray(where.statusIn) && !where.statusIn.includes(row.status)) {
-        return { rowsAffected: 0 };
+      if (!where || where.id == null) return { rowsAffected: 0 };
+      const conditions = [eq(giveaways.id, where.id)];
+      if (where.version != null) conditions.push(eq(giveaways.version, where.version));
+      if (Array.isArray(where.statusIn) && where.statusIn.length > 0) {
+        conditions.push(inArray(giveaways.status, where.statusIn));
       }
-      await db.update(giveaways).set(set).where(eq(giveaways.id, where.id)).run();
-      return { rowsAffected: 1 };
+      const result = await db
+        .update(giveaways)
+        .set(set)
+        .where(and(...conditions))
+        .run();
+      return { rowsAffected: rowsAffected(result) };
     },
     async listGiveawaysByOwner(ownerId) {
       const rows = (await db.select().from(giveaways).where(eq(giveaways.ownerId, ownerId)).all()) ?? [];
-      const out = [];
-      for (const row of rows) {
-        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
-        out.push({ ...row, channel: ch || row.channel });
-      }
-      return out;
+      const byId = await loadChannelsByIds(rows.map((row) => row.channel));
+      return rows.map((row) => ({ ...row, channel: byId.get(row.channel) || row.channel }));
     },
     async listGiveawaysByChannel(channelId) {
-      return (await db.select().from(giveaways).where(eq(giveaways.channel, channelId)).all()) ?? [];
+      const rows = (await db.select().from(giveaways).where(eq(giveaways.channel, channelId)).all()) ?? [];
+      const byId = await loadChannelsByIds(rows.map((row) => row.channel));
+      return rows.map((row) => ({ ...row, channel: byId.get(row.channel) || row.channel }));
     },
     async listParticipants(giveawayId) {
       return (await db.select().from(participants).where(eq(participants.giveawayId, giveawayId)).all()) ?? [];
@@ -364,12 +409,8 @@ export async function createPlatformDeps() {
           .from(giveaways)
           .where(inArray(giveaways.status, ['running', 'scheduled']))
           .all()) ?? [];
-      const out = [];
-      for (const row of rows) {
-        const ch = await db.select().from(channels).where(eq(channels.id, row.channel)).get();
-        out.push({ ...row, channel: ch || row.channel });
-      }
-      return out;
+      const byId = await loadChannelsByIds(rows.map((row) => row.channel));
+      return rows.map((row) => ({ ...row, channel: byId.get(row.channel) || row.channel }));
     },
     async findUserByTgId(tgId) {
       return db.select().from(users).where(eq(users.tgId, tgId)).get();
@@ -400,9 +441,10 @@ export async function createPlatformDeps() {
     async listRequiredChannels(giveawayId) {
       const links =
         (await db.select().from(giveawayChannels).where(eq(giveawayChannels.giveawayId, giveawayId)).all()) ?? [];
+      const byId = await loadChannelsByIds(links.map((link) => link.channelId));
       const out = [];
       for (const link of links) {
-        const ch = await db.select().from(channels).where(eq(channels.id, link.channelId)).get();
+        const ch = byId.get(link.channelId);
         if (ch) out.push(ch);
       }
       return out;

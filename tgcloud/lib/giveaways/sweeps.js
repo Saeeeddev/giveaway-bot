@@ -2,7 +2,7 @@
 
 import { isExpired, WIZARD_TTL_SEC } from '../fsm/wizard.js';
 
-const VERIFY_GRACE_SEC = 600;
+export const VERIFY_GRACE_SEC = 600;
 const SWEEP_TASK = Object.freeze({
   publish: 'publishGiveaway',
   draw: 'drawGiveaway',
@@ -10,6 +10,36 @@ const SWEEP_TASK = Object.freeze({
 
 function due(rowTime, now) {
   return Number.isInteger(rowTime) && rowTime <= now;
+}
+
+function capRows(rows, cap) {
+  const limit = Number.isInteger(cap) && cap > 0 ? cap : rows.length;
+  return rows.slice(0, limit);
+}
+
+/**
+ * Filter due rows first, then apply the scan cap. Slicing before the due
+ * filter starves later by-time giveaways when the first `cap` running rows
+ * are by-count or not yet due.
+ */
+export function planSweepScan(groups, nowUnix, cap) {
+  const scheduled = (groups.scheduled ?? []).filter(
+    (row) => row.status === 'scheduled' && due(row.scheduledAt, nowUnix),
+  );
+  const running = groups.running ?? [];
+  const runningEnd = running.filter((row) => row.status === 'running' && due(row.endAt, nowUnix));
+  const fallback = running.filter((row) => row.status === 'running' && due(row.fallbackAt, nowUnix));
+  const verifying = (groups.verifying ?? []).filter((row) => {
+    if (row.status !== 'verifying') return false;
+    if (!Number.isInteger(row.drawRetryAt)) return false;
+    return row.drawRetryAt <= nowUnix - VERIFY_GRACE_SEC;
+  });
+  return {
+    scheduled: capRows(scheduled, cap),
+    runningEnd: capRows(runningEnd, cap),
+    fallback: capRows(fallback, cap),
+    verifying: capRows(verifying, cap),
+  };
 }
 
 /**

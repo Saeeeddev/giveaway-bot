@@ -171,11 +171,16 @@ test('send layer surfaces 429 retry_after and 403 blocked with the hook', async 
       throw { code: 403, description: 'Forbidden: bot was blocked by the user' };
     },
   };
+  const blockedChats = [];
   const blocked = await createSendLayer(blockedApi, {
-    onBlocked: (error) => blockedErrors.push(error.description),
+    onBlocked: (error, chatId) => {
+      blockedErrors.push(error.description);
+      blockedChats.push(chatId);
+    },
   }).send(1, screen());
   assert.equal(blocked.action, 'blocked');
   assert.deepEqual(blockedErrors, ['Forbidden: bot was blocked by the user']);
+  assert.deepEqual(blockedChats, [1]);
 });
 
 test('send layer rethrows unexpected failures', async () => {

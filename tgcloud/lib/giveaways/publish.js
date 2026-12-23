@@ -9,8 +9,13 @@ export function publishClaimKey(giveawayId) {
   return KEYS.sentKey('publish', giveawayId);
 }
 
+export function usableBotUsername(botUsername) {
+  const bot = typeof botUsername === 'string' ? botUsername.replace(/^@/, '').trim() : '';
+  return bot.length > 0 ? bot : null;
+}
+
 export function joinDeepLink(botUsername, giveawayId) {
-  const bot = typeof botUsername === 'string' ? botUsername.replace(/^@/, '') : '';
+  const bot = usableBotUsername(botUsername) || '';
   return `https://t.me/${bot}?start=gw_${giveawayId}`;
 }
 
@@ -51,6 +56,31 @@ export async function claimPublish(kv, giveawayId) {
   const key = publishClaimKey(giveawayId);
   const claimed = await kv.add(key, 1, { ttl: TTL.sentKey });
   return { claimed: claimed === true, key };
+}
+
+/**
+ * Release a publish claim so a failed/429 send can retry (L2 explicit retry).
+ */
+export async function releasePublish(kv, giveawayId) {
+  if (!kv || typeof kv.delete !== 'function') return false;
+  const deleted = await kv.delete(publishClaimKey(giveawayId));
+  return deleted === true;
+}
+
+/**
+ * Publish is allowed for due scheduled rows and immediate launches that are
+ * already `running` but not yet posted. Cancelled/finished/draft/verifying
+ * rows, already-posted rows, and future scheduled rows are refused.
+ */
+export function canPublishGiveaway(giveaway, nowUnix) {
+  if (!giveaway || giveaway.id == null) return { ok: false, reason: 'missing' };
+  if (giveaway.publishedMessageId) return { ok: false, reason: 'already_posted' };
+  if (giveaway.status === 'running') return { ok: true };
+  if (giveaway.status !== 'scheduled') return { ok: false, reason: 'bad_status' };
+  if (Number.isInteger(giveaway.scheduledAt) && Number.isInteger(nowUnix) && giveaway.scheduledAt > nowUnix) {
+    return { ok: false, reason: 'not_due' };
+  }
+  return { ok: true };
 }
 
 /**

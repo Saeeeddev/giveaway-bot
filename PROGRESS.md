@@ -28,6 +28,7 @@ Every task must append its status here. Never edit or delete past entries.
 | wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
 | channel-api-join-lock-fix | done — channel resolve uses Bot API object params, keeps API error details, honors L10 bot-admin state, and enforces the join lock | 2026-12-23 | resolve getChat/getChatMember params + apiError; membershipLive/drawPlatform use channel.isBotAdmin; cache.add join lock gates and releases; 449 tests; see details below. |
 | captcha-i18n-conditions-fix | done — captcha fails closed on missing/expired challenge, uses fresh secure seeds, and condition details are localized with raw-row channel resolution | 2026-12-23 | evaluateCaptcha validates expected/answer integers; handleGetGiveaway uses secureSeed; entry.js uses t() + checks.requiredChannels; 454 tests; see details below. |
+| platform-publish-fix | done — giveaway insert identity, atomic optimistic updates, publish claims, and due sweeps | 2026-12-23 | `returning()` insert; guarded `updateGiveawayWhere`; 403 marks `users.blocked`; due-then-cap sweep; publish/cancel claim release; 457 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1604,3 +1605,24 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Mini App `messages.json` re-exported with the new keys.
 
 **Gates:** `npm run test-unit` 454 pass / 0 fail; `npm run i18n-parity` en=432 fa=432 ru=432; `npm run import-lint` green (103 modules); no staging push in this fix.
+
+## Platform adapter, publish, and background-task races (2026-12-23)
+
+**Status:** done.
+
+**Fixed:**
+- `saveGiveaway` inserts with `.returning()` and writes `giveaway_channels` against that id; a missing/null host channel is refused instead of violating `notNull`.
+- `updateGiveawayWhere` applies `id` + optional `version` / `statusIn` in one `UPDATE` and returns the real `rowsAffected`.
+- Send-layer 403 now passes `chat_id` into `onBlocked`; private-chat users are marked `blocked` (L17). Draw/cancel DM paths do the same.
+- `ownerHasPremium` is read from bootstrap super-admin `users.isPremium` rows instead of hardcoded `true` (L13 degrade when unknown).
+- Channel hydration for owner/channel/active/required/user-channel lists is batched with `inArray`.
+- `publishGiveaway` loads and status-guards before claiming, caches `bot:me`, releases `sent:publish:<id>` on send failure, re-enqueues retries, and updates only unpublished `scheduled`/`running` rows.
+- `sweepDueGiveaways` selects due `scheduledAt` / `endAt` / `fallbackAt` / `drawRetryAt` rows before the scan cap.
+- Participant-count debounce loss schedules one trailing edit; empty bot username no longer writes `https://t.me/?start=gw_…`.
+- `notifyCancelled` releases the cursor claim and per-user claim on mid-batch failure so the same cursor can retry.
+
+**DECISION:** Spec/SDK docs do not expose a multi-statement transaction API. Insert identity uses `RETURNING` (or the returned row id) so concurrent owner saves cannot attach links to another giveaway. Affected: platform `saveGiveaway`.
+
+**DECISION:** Bot-owner Premium is not on `getMe`. Custom emoji now follow `isPremium` of the hardcoded super-admin accounts after they have started the bot; otherwise buttons degrade to plain text. Affected: L13, `platform.js` `ownerHasPremium`.
+
+**Gates:** `npm run test-unit` 457 pass / 0 fail; `npm run i18n-parity` en=432 fa=432 ru=432; `npm run import-lint` green. No staging push in this fix.
