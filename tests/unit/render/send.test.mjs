@@ -298,6 +298,26 @@ test('toInputRichBlocks maps screen spec to Bot API 10.2 InputRichBlock', () => 
   ]);
   assert.equal(mapped.some((block) => block.type === 'photo'), false);
   assert.deepEqual(mapped[0], { type: 'heading', text: 'Menu', size: 1 });
+  assert.deepEqual(
+    toInputRichBlocks([
+      {
+        type: 'heading',
+        text: [
+          { type: 'custom_emoji', custom_emoji_id: '5773677501825945508', alternative_text: '🎁' },
+          { type: 'text', text: ' Channel giveaways' },
+        ],
+        level: 1,
+      },
+    ])[0],
+    {
+      type: 'heading',
+      text: [
+        { type: 'custom_emoji', custom_emoji_id: '5773677501825945508', alternative_text: '🎁' },
+        ' Channel giveaways',
+      ],
+      size: 1,
+    },
+  );
   assert.deepEqual(mapped[1], { type: 'blockquote', blocks: [{ type: 'paragraph', text: 'Hello' }] });
   assert.deepEqual(mapped[2].cells, [[{ text: 'A' }]]);
   assert.equal(mapped[3].type, 'buttons');

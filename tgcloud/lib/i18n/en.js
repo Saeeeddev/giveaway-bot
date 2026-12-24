@@ -57,10 +57,9 @@ const en = {
 
   // --- giveaways hub (§4.1; §8.1) -------------------------------------------
   'hub.title': 'Channel giveaways',
-  'hub.description':
-    'Run giveaways in your channels and chats: the bot publishes your post, verifies entries, grants tokens, picks winners fairly, and publishes the results.',
+  'hub.description': 'You set the prize and the conditions, the bot does the rest',
   'hub.blockquote':
-    'Entries are checked automatically, and every draw is verifiable.',
+    'posts in your channel,\nchecks everyone who taps the button and gives them a token,\npicks the winners at the set time and posts the results.',
   'hub.createGiveaway': 'Create giveaway',
   'hub.myGiveaways': 'My giveaways',
 

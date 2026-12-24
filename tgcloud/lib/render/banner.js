@@ -11,6 +11,7 @@
 // text arrives already localized from the caller (t()).
 
 import { BANNER } from '../config.js';
+import { customEmoji, text } from './markup.js';
 
 function requireString(value, name) {
   if (typeof value !== 'string' || value.length === 0) {
@@ -52,16 +53,20 @@ export function bannerBlock(fileId = BANNER.FILE_ID, options = {}) {
  * Section heading block (spec §7.2 headings under the banner).
  *
  * @param {string} label already-localized heading text
- * @param {{level?: number}} [options] 1 = screen title, 2 = section
- * @returns {{type: 'heading', text: string, level: number}}
+ * @param {{level?: number, emoji?: string, emojiFallback?: string}} [options]
+ *   1 = screen title, 2 = section. `emoji` is a config.EMOJI slot (tgiosicons).
+ * @returns {{type: 'heading', text: string|Array<object>, level: number}}
  */
 export function headingBlock(label, options = {}) {
   requireString(label, 'headingBlock label');
-  const { level = 1 } = options;
+  const { level = 1, emoji, emojiFallback = '🎁' } = options;
   if (!Number.isInteger(level) || level < 1 || level > 6) {
     throw new RangeError('headingBlock level must be an integer in [1, 6]');
   }
-  return { type: 'heading', text: label, level };
+  const headingText = emoji
+    ? [customEmoji(emoji, emojiFallback), text(` ${label}`)]
+    : label;
+  return { type: 'heading', text: headingText, level };
 }
 
 /**

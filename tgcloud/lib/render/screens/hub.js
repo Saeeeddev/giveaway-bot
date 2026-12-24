@@ -10,7 +10,7 @@ export function renderGiveawaysHub(first, second) {
   const { user } = screenInput(first, second);
   const lang = user.lang;
   const blocks = [
-    headingBlock(t(lang, 'hub.title')),
+    headingBlock(t(lang, 'hub.title'), { emoji: 'GIVEAWAYS', emojiFallback: '🎁' }),
     paragraph(t(lang, 'hub.description')),
     quote(t(lang, 'hub.blockquote')),
     insideButtonRow([

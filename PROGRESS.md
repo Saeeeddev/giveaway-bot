@@ -28,6 +28,7 @@ Every task must append its status here. Never edit or delete past entries.
 | wizard-launch-fix | done — create wizard no longer launches invalid drafts, orphans rows, or drops real error keys | 2026-12-23 | Guarded launch + draft reuse + persist-after-validate channel picks; validate/admin i18n keys; 444 tests; see details below. |
 | channel-api-join-lock-fix | done — channel resolve uses Bot API object params, keeps API error details, honors L10 bot-admin state, and enforces the join lock | 2026-12-23 | resolve getChat/getChatMember params + apiError; membershipLive/drawPlatform use channel.isBotAdmin; cache.add join lock gates and releases; 449 tests; see details below. |
 | captcha-i18n-conditions-fix | done — captcha fails closed on missing/expired challenge, uses fresh secure seeds, and condition details are localized with raw-row channel resolution | 2026-12-23 | evaluateCaptcha validates expected/answer integers; handleGetGiveaway uses secureSeed; entry.js uses t() + checks.requiredChannels; 454 tests; see details below. |
+| giveaways-hub-screen | done — Menu Giveaways opens the Channel giveaways hub matching feature §4.1 and the reference layout | 2026-12-25 | Hub copy + gift heading; Create/My giveaways inside, Menu outside; My APIs omitted per F §4.1; 469 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1604,3 +1605,15 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Mini App `messages.json` re-exported with the new keys.
 
 **Gates:** `npm run test-unit` 454 pass / 0 fail; `npm run i18n-parity` en=432 fa=432 ru=432; `npm run import-lint` green (103 modules); no staging push in this fix.
+
+## Channel giveaways hub screen (2026-12-25)
+
+**Status:** done.
+
+**Fixed:**
+- Tapping Menu `Giveaways` already routed to `giveawaysHub`; the hub copy and heading now match feature §4.1 and the reference Channel giveaways card.
+- Title uses the tgiosicons gift (`GIVEAWAYS`). Description: prize + conditions, bot does the rest. Blockquote: posts in the channel, checks taps and grants a token, picks winners at the set time, posts results.
+- Inside-box `Create giveaway` (green, `gw:create` → wizard step 1 Channel or chat) and `My giveaways` (blue). Outside-box `Menu` (red).
+- `My APIs` stays omitted, as feature §4.1 and QA F-02 require.
+
+**Gates:** `npm run test-unit` 469 pass / 0 fail; `npm run i18n-parity` en=438 fa=438 ru=438; `npm run import-lint` green (103 modules).
