@@ -213,6 +213,10 @@ describe('callbacks always answered', () => {
     assert.equal(hub.screen, 'giveawaysHub');
     assert.equal(deps.answers.length, 1);
 
+    const dup = await processCallback(cb, deps);
+    assert.equal(dup.duplicate, true);
+    assert.equal(deps.answers.length, 2);
+
     const lang = await processCallback({ ...cb, id: 'cb2', data: 'lang:set:ru' }, deps);
     assert.equal(lang.screen, 'language');
     assert.equal(lang.meta.lang, 'ru');

@@ -16,6 +16,17 @@ function errLine(lang, errorKey) {
   return errorKey ? [paragraph(t(lang, errorKey))] : [];
 }
 
+const WIZARD_STEP_TOTAL = 8;
+
+function stepHeading(lang, n, title) {
+  return headingBlock(t(lang, 'wiz.stepLabel', { n, total: WIZARD_STEP_TOTAL, title }));
+}
+
+function timezoneStepNumber(data) {
+  if (data && data.tzReturn === 'step7') return 7;
+  return 5;
+}
+
 function backMenu(lang, extra = []) {
   return outsideRows([[{ label: t(lang, 'common.back'), callback: pack('wiz', 'back') }], ...extra]);
 }
@@ -71,7 +82,7 @@ export function renderWizStep1(first, second) {
   const bot = data.botUsername || 'bot';
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step1.title')),
+    stepHeading(lang, 1, t(lang, 'wiz.step1.title')),
     paragraph(t(lang, 'wiz.step1.prompt')),
   ];
   if (connected.length) {
@@ -84,6 +95,9 @@ export function renderWizStep1(first, second) {
       );
     }
   }
+  blocks.push(
+    insideButtonRow([{ label: t(lang, 'wiz.step1.refresh'), callback: pack('wiz', 'refresh') }]),
+  );
   blocks.push(
     insideButtonRow([
       { label: t(lang, 'wiz.step1.cancel'), callback: pack('wiz', 'cancel'), color: 'red' },
@@ -112,7 +126,7 @@ export function renderWizStep2(first, second) {
   const list = Array.isArray(data.requiredChannels) ? data.requiredChannels : [];
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step2.title')),
+    stepHeading(lang, 2, t(lang, 'wiz.step2.title')),
     paragraph(t(lang, 'wiz.step2.prompt')),
   ];
   for (const ch of list) {
@@ -142,7 +156,7 @@ export function renderWizStep3(first, second) {
   const lang = user.lang;
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step3.title')),
+    stepHeading(lang, 3, t(lang, 'wiz.step3.title')),
     paragraph(t(lang, 'wiz.step3.prompt')),
   ];
   return screenSpec('wizStep3', lang, blocks, backMenu(lang));
@@ -153,7 +167,7 @@ export function renderWizStep4(first, second) {
   const lang = user.lang;
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step4.title')),
+    stepHeading(lang, 4, t(lang, 'wiz.step4.title')),
     paragraph(t(lang, 'wiz.step4.prompt')),
     insideRows([
       [
@@ -181,7 +195,7 @@ export function renderWizStep5(first, second) {
   const lang = user.lang;
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step5.title')),
+    stepHeading(lang, 5, t(lang, 'wiz.step5.title')),
     paragraph(
       data.awaitingSchedule
         ? Number.isInteger(data.tzOffsetMin)
@@ -206,7 +220,7 @@ export function renderWizStep6(first, second) {
   if (color) {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      headingBlock(t(lang, 'wiz.step6b.title')),
+      stepHeading(lang, 6, t(lang, 'wiz.step6b.title')),
       paragraph(t(lang, 'wiz.step6b.prompt')),
       insideRows([
         [
@@ -225,7 +239,7 @@ export function renderWizStep6(first, second) {
   }
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step6a.title')),
+    stepHeading(lang, 6, t(lang, 'wiz.step6a.title')),
     paragraph(t(lang, 'wiz.step6a.prompt')),
     insideRows([
       [
@@ -259,7 +273,7 @@ export function renderWizStep7(first, second) {
   if (phase === 'count') {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      headingBlock(t(lang, 'wiz.step7a.title')),
+      stepHeading(lang, 7, t(lang, 'wiz.step7a.title')),
       paragraph(t(lang, 'wiz.step7a.prompt')),
       quote(t(lang, 'wiz.step7a.fallback')),
       insideRows([
@@ -276,7 +290,7 @@ export function renderWizStep7(first, second) {
   if (phase === 'time') {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      headingBlock(t(lang, 'wiz.step7b.title')),
+      stepHeading(lang, 7, t(lang, 'wiz.step7b.title')),
       paragraph(t(lang, 'wiz.step7b.prompt')),
       insideRows([
         [
@@ -291,7 +305,7 @@ export function renderWizStep7(first, second) {
   if (phase === 'channel') {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      headingBlock(t(lang, 'wiz.step7c.title')),
+      stepHeading(lang, 7, t(lang, 'wiz.step7c.title')),
       paragraph(t(lang, 'wiz.step7c.prompt')),
       insideRows([
         [
@@ -311,7 +325,7 @@ export function renderWizStep7(first, second) {
   }
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.step7.title')),
+    stepHeading(lang, 7, t(lang, 'wiz.step7.title')),
     paragraph(t(lang, 'wiz.step7.prompt')),
     insideButtonRow([
       { label: t(lang, 'wiz.step7.byTime'), callback: pack('wiz', 'end', 'time'), color: 'blue' },
@@ -328,7 +342,7 @@ export function renderWizTimezone(first, second) {
   const lang = user.lang;
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.tz.title')),
+    stepHeading(lang, timezoneStepNumber(data), t(lang, 'wiz.tz.title')),
     paragraph(t(lang, 'wiz.tz.prompt')),
   ];
   return screenSpec('wizTimezone', lang, blocks, backMenu(lang));
@@ -340,7 +354,7 @@ export function renderWizFilters(first, second) {
   const on = t(lang, 'review.on');
   const off = t(lang, 'review.offLabel');
   const blocks = [
-    headingBlock(t(lang, 'wiz.review.entryFilters')),
+    stepHeading(lang, 8, t(lang, 'wiz.review.entryFilters')),
     keyValueTable(
       [
         [t(lang, 'review.subscription'), on],
@@ -403,7 +417,7 @@ export function renderWizReview(first, second) {
   const offN = offRows.length;
   const blocks = [
     ...errLine(lang, data.errorKey),
-    headingBlock(t(lang, 'wiz.review.title', { id })),
+    stepHeading(lang, 8, t(lang, 'wiz.review.title', { id })),
     keyValueTable(
       [
         [t(lang, 'review.channel'), ch],
@@ -512,7 +526,7 @@ export function renderWizLaunchConfirm(first, second) {
 export function renderWizPreview(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
-  const blocks = [headingBlock(t(lang, 'wiz.review.previewText')), ...postBlocks(data.post || {})];
+  const blocks = [stepHeading(lang, 8, t(lang, 'wiz.review.previewText')), ...postBlocks(data.post || {})];
   return screenSpec('wizPreview', lang, blocks, backMenu(lang));
 }
 

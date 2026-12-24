@@ -70,12 +70,14 @@ const ru = {
   'hub.myGiveaways': 'Мои розыгрыши',
 
   // --- wizard step 1: channel or chat (§8.2) --------------------------------
+  'wiz.stepLabel': '{n}/{total} - {title}',
   'wiz.step1.title': 'Канал или чат',
   'wiz.step1.prompt':
     'Отправьте пересланное сообщение из канала/чата, ссылку, @username или числовой ID. Бот должен быть там администратором.',
   'wiz.step1.prevChannels': 'Ваши подключённые каналы и чаты',
   'wiz.step1.addChannel': '+ Добавить бота в канал',
   'wiz.step1.addChat': '+ Добавить бота в чат',
+  'wiz.step1.refresh': 'Обновить',
   'wiz.step1.cancel': 'Отмена',
   'wiz.step1.errRef':
     'Неверная ссылка на канал или чат. Отправьте пересланное сообщение, ссылку, @username или ID -100…',

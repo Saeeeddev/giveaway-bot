@@ -70,12 +70,14 @@ const fa = {
   'hub.myGiveaways': 'قرعه‌کشی‌های من',
 
   // --- wizard step 1: channel or chat (§8.2) --------------------------------
+  'wiz.stepLabel': '{n}/{total} - {title}',
   'wiz.step1.title': 'کانال یا گروه',
   'wiz.step1.prompt':
     'یک پست فورواردشده از کانال/گروه، لینک، @username یا شناسه عددی ارسال کنید. ربات باید در آنجا مدیر باشد.',
   'wiz.step1.prevChannels': 'کانال‌ها و گروه‌های متصل شما',
   'wiz.step1.addChannel': '+ افزودن ربات به کانال',
   'wiz.step1.addChat': '+ افزودن ربات به گروه',
+  'wiz.step1.refresh': 'تازه‌سازی',
   'wiz.step1.cancel': 'لغو',
   'wiz.step1.errRef':
     'شناسه کانال یا گروه معتبر نیست. یک پست فورواردشده، لینک، @username یا شناسه -100… ارسال کنید.',

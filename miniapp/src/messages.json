@@ -374,6 +374,7 @@
     "wiz.step1.errUnverifiable": "The bot could not verify its admin rights there. Add the bot as admin, then try again.",
     "wiz.step1.prevChannels": "Your connected channels and chats",
     "wiz.step1.prompt": "Send a forwarded post from the channel/chat, a link, @username, or numeric ID. The bot must be an admin there.",
+    "wiz.step1.refresh": "Refresh",
     "wiz.step1.title": "Channel or chat",
     "wiz.step2.duplicate": "This channel or chat is already in the list.",
     "wiz.step2.errRef": "Invalid channel or chat reference.",
@@ -435,6 +436,7 @@
     "wiz.step7c.replyToPost": "Reply to post",
     "wiz.step7c.separatePost": "Separate post",
     "wiz.step7c.title": "Results in channel",
+    "wiz.stepLabel": "{n}/{total} - {title}",
     "wiz.tz.errFormat": "Send your local time like `14:30`.",
     "wiz.tz.prompt": "What time is it for you right now? Send it like this: `14:30`",
     "wiz.tz.title": "Timezone setup"
@@ -814,6 +816,7 @@
     "wiz.step1.errUnverifiable": "ربات نتوانست دسترسی مدیر بودن خود را آنجا بررسی کند. ربات را مدیر کنید و دوباره تلاش کنید.",
     "wiz.step1.prevChannels": "کانال‌ها و گروه‌های متصل شما",
     "wiz.step1.prompt": "یک پست فورواردشده از کانال/گروه، لینک، @username یا شناسه عددی ارسال کنید. ربات باید در آنجا مدیر باشد.",
+    "wiz.step1.refresh": "تازه‌سازی",
     "wiz.step1.title": "کانال یا گروه",
     "wiz.step2.duplicate": "این کانال یا گروه از قبل در فهرست است.",
     "wiz.step2.errRef": "شناسه کانال یا گروه معتبر نیست.",
@@ -875,6 +878,7 @@
     "wiz.step7c.replyToPost": "پاسخ به پست",
     "wiz.step7c.separatePost": "پست جداگانه",
     "wiz.step7c.title": "نتایج در کانال",
+    "wiz.stepLabel": "{n}/{total} - {title}",
     "wiz.tz.errFormat": "ساعت محلی خود را به شکل `14:30` ارسال کنید.",
     "wiz.tz.prompt": "الان ساعت شما چند است؟ این‌طور بفرستید: `14:30`",
     "wiz.tz.title": "تنظیم منطقه زمانی"
@@ -1254,6 +1258,7 @@
     "wiz.step1.errUnverifiable": "Бот не смог проверить свои права администратора. Добавьте бота администратором и попробуйте снова.",
     "wiz.step1.prevChannels": "Ваши подключённые каналы и чаты",
     "wiz.step1.prompt": "Отправьте пересланное сообщение из канала/чата, ссылку, @username или числовой ID. Бот должен быть там администратором.",
+    "wiz.step1.refresh": "Обновить",
     "wiz.step1.title": "Канал или чат",
     "wiz.step2.duplicate": "Этот канал или чат уже в списке.",
     "wiz.step2.errRef": "Неверная ссылка на канал или чат.",
@@ -1315,6 +1320,7 @@
     "wiz.step7c.replyToPost": "Ответ на пост",
     "wiz.step7c.separatePost": "Отдельный пост",
     "wiz.step7c.title": "Результаты в канале",
+    "wiz.stepLabel": "{n}/{total} - {title}",
     "wiz.tz.errFormat": "Отправьте местное время в формате `14:30`.",
     "wiz.tz.prompt": "Который сейчас час у вас? Отправьте так: `14:30`",
     "wiz.tz.title": "Настройка часового пояса"

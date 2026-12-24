@@ -44,7 +44,7 @@ async function shouldLoadChannelsForCallback(deps, parsed) {
   if (typeof deps.listUserChannels !== 'function') return false;
   if (!parsed.ok) return false;
   if (parsed.area === 'gw' && parsed.action === 'create') return true;
-  return parsed.area === 'wiz' && ['back', 'replace', 'keep', 'pick', 'remove'].includes(parsed.action);
+  return parsed.area === 'wiz' && ['back', 'replace', 'keep', 'pick', 'remove', 'refresh'].includes(parsed.action);
 }
 
 function langOf(user, from, cacheGet) {
@@ -378,6 +378,13 @@ export async function processCallback(query, deps) {
       }
     }
     const parsed = unpack(query.data);
+    if (query.id != null && deps.kv && typeof deps.kv.add === 'function') {
+      const claimed = await deps.kv.add(`cbq:${query.id}`, 1, { ttl: 60 });
+      if (!claimed) {
+        await answer();
+        return { ok: true, noop: true, duplicate: true };
+      }
+    }
     if (await shouldLoadChannelsForCallback(deps, parsed)) {
       user = { ...user, connected: await deps.listUserChannels(user.id) };
     }

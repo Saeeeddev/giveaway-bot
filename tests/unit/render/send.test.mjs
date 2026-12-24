@@ -321,7 +321,19 @@ test('toInputRichBlocks maps screen spec to Bot API 10.2 InputRichBlock', () => 
   assert.deepEqual(mapped[1], { type: 'blockquote', blocks: [{ type: 'paragraph', text: 'Hello' }] });
   assert.deepEqual(mapped[2].cells, [[{ text: 'A' }]]);
   assert.equal(mapped[3].type, 'buttons');
+  assert.equal('align' in mapped[3], false);
   assert.deepEqual(mapped[3].buttons[0].text, 'Go');
+  const multi = toInputRichBlocks([
+    {
+      type: 'buttons',
+      align: 'center',
+      rows: [[
+        { text: '1', callback_data: 'wiz:winners:1' },
+        { text: '3', callback_data: 'wiz:winners:3' },
+      ]],
+    },
+  ]);
+  assert.equal(multi[0].align, 'center');
   assert.deepEqual(
     toInputRichBlocks([{ type: 'photo', photo: { file_id: 'AgACAgQAAxUAAW' } }]),
     [{ type: 'photo', photo: { type: 'photo', media: 'AgACAgQAAxUAAW' } }],

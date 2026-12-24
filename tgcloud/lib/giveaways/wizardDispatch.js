@@ -113,6 +113,93 @@ function renderFrom(result, fallback) {
   return result.screen || fallback;
 }
 
+function stepEntryDefaults(step, data) {
+  if (step === 'step2') {
+    return { requiredChannels: data && data.channel ? [data.channel] : [], errorKey: null };
+  }
+  if (step === 'step3') return { post: null, errorKey: null };
+  if (step === 'step4') return { winnerCount: null, errorKey: null };
+  if (step === 'step5') {
+    return { startMode: null, scheduledAt: null, awaitingSchedule: false, errorKey: null };
+  }
+  if (step === 'step6') {
+    return {
+      joinPhase: 'text',
+      joinBtnText: null,
+      joinBtnStyle: null,
+      awaitingCustomJoin: false,
+      errorKey: null,
+    };
+  }
+  if (step === 'step7') {
+    return {
+      resultsPhase: 'mode',
+      endCondition: null,
+      targetCount: null,
+      endAt: null,
+      fallbackAt: null,
+      resultsInChannel: 'separate_post',
+      errorKey: null,
+    };
+  }
+  return null;
+}
+
+function applyEntryDefaults(prev, result, user) {
+  const next = result && result.stateOut;
+  if (!next || !prev || next.step === prev.step) return result;
+  const prevHist = Array.isArray(prev.history) ? prev.history.length : 0;
+  const nextHist = Array.isArray(next.history) ? next.history.length : 0;
+  if (nextHist <= prevHist) return result;
+  if (next.data && next.data.editReturn) return result;
+  const patch = stepEntryDefaults(next.step, next.data || {});
+  if (!patch) return result;
+  const data = { ...(next.data || {}), ...patch };
+  const stateOut = { ...next, data };
+  const def = createGiveawaySteps()[stateOut.step];
+  const screen = def ? def.render(user, data, {}) : null;
+  const actions = (result.actions || []).map((action) => {
+    if (action.type === 'saveState') return { ...action, state: stateOut };
+    if (action.type === 'render') return { ...action, step: stateOut.step, data, screen };
+    return action;
+  });
+  return { stateOut, actions };
+}
+
+function phaseBackState(state, now) {
+  if (!state) return null;
+  const data = { ...(state.data || {}), errorKey: null };
+  if (state.step === 'step5' && data.awaitingSchedule) {
+    data.awaitingSchedule = false;
+    return { ...state, data, updatedAt: now };
+  }
+  if (state.step === 'step6' && data.awaitingCustomJoin) {
+    data.awaitingCustomJoin = false;
+    return { ...state, data, updatedAt: now };
+  }
+  if (state.step === 'step6' && data.joinPhase === 'color') {
+    data.joinPhase = 'text';
+    return { ...state, data, updatedAt: now };
+  }
+  if (state.step === 'step7' && (data.resultsPhase === 'count' || data.resultsPhase === 'time')) {
+    data.resultsPhase = 'mode';
+    return { ...state, data, updatedAt: now };
+  }
+  if (state.step === 'step7' && data.resultsPhase === 'channel') {
+    data.resultsPhase = data.endCondition === 'by_count' ? 'count' : 'time';
+    return { ...state, data, updatedAt: now };
+  }
+  return null;
+}
+
+async function renderPhaseBack(user, state, deps) {
+  const next = phaseBackState(state, nowOf(deps));
+  if (!next) return null;
+  if (deps.fsm) await deps.fsm.saveState(user.tgId, next);
+  const def = createGiveawaySteps()[next.step];
+  return { ok: true, screen: def.render(user, next.data, {}), state: next };
+}
+
 export async function rerenderWizard(user, deps) {
   const existing = await loadState(deps, user);
   if (!existing) return null;
@@ -243,12 +330,16 @@ export async function handleWizardText(user, message, deps) {
       ...preview,
       id: (resolved.channelRow && resolved.channelRow.id) || resolved.chat.id,
     };
-    const result = reduce(state, {
-      type: WIZARD_EVENT_TYPES.CALLBACK,
+    const result = applyEntryDefaults(
+      state,
+      reduce(state, {
+        type: WIZARD_EVENT_TYPES.CALLBACK,
+        user,
+        now: nowOf(deps),
+        arg: { op: 'pick', channel },
+      }),
       user,
-      now: nowOf(deps),
-      arg: { op: 'pick', channel },
-    });
+    );
     const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
@@ -265,22 +356,30 @@ export async function handleWizardText(user, message, deps) {
       const applied = await persistActions(user, result, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
     }
-    const result = reduce(state, {
-      type: WIZARD_EVENT_TYPES.CALLBACK,
+    const result = applyEntryDefaults(
+      state,
+      reduce(state, {
+        type: WIZARD_EVENT_TYPES.CALLBACK,
+        user,
+        now: nowOf(deps),
+        arg: { op: 'post', post: extracted.post },
+      }),
       user,
-      now: nowOf(deps),
-      arg: { op: 'post', post: extracted.post },
-    });
+    );
     const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
 
-  const result = reduce(state, {
-    type: WIZARD_EVENT_TYPES.TEXT,
+  const result = applyEntryDefaults(
+    state,
+    reduce(state, {
+      type: WIZARD_EVENT_TYPES.TEXT,
+      user,
+      text: typeof message.text === 'string' ? message.text : '',
+      now: nowOf(deps),
+    }),
     user,
-    text: typeof message.text === 'string' ? message.text : '',
-    now: nowOf(deps),
-  });
+  );
   let applied = await persistActions(user, result, deps);
   if (
     step === TIMEZONE_STEP &&
@@ -312,10 +411,21 @@ export async function handleWizardCallback(user, parsed, deps) {
   const state = withClock(existing, user, deps);
 
   if (action === 'back') {
+    const phased = await renderPhaseBack(user, state, deps);
+    if (phased) return phased;
     const result = reduce(state, { type: WIZARD_EVENT_TYPES.BACK, user, now: nowOf(deps) });
     let applied = await persistActions(user, result, deps);
     applied = await maybePersistReview(user, applied, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
+  }
+  if (action === 'refresh') {
+    if (typeof deps.listUserChannels === 'function') {
+      state.data.connected = await deps.listUserChannels(user.id);
+    }
+    if (deps.fsm) await deps.fsm.saveState(user.tgId, state);
+    const def = createGiveawaySteps()[state.step];
+    if (!def) return null;
+    return { ok: true, screen: def.render(user, state.data, {}), state };
   }
   if (action === 'cancel') {
     await cleanupDraftGiveaway(user, existing, deps);
@@ -355,12 +465,16 @@ export async function handleWizardCallback(user, parsed, deps) {
       const applied = await persistActions(user, failRes, deps);
       return { ok: true, screen: renderFrom(applied), state: applied.state };
     }
-    const result = reduce(state, {
-      type: WIZARD_EVENT_TYPES.CALLBACK,
+    const result = applyEntryDefaults(
+      state,
+      reduce(state, {
+        type: WIZARD_EVENT_TYPES.CALLBACK,
+        user,
+        now: nowOf(deps),
+        arg: { op: 'pick', channel },
+      }),
       user,
-      now: nowOf(deps),
-      arg: { op: 'pick', channel },
-    });
+    );
     const applied = await persistActions(user, result, deps);
     return { ok: true, screen: renderFrom(applied), state: applied.state };
   }
@@ -390,12 +504,16 @@ export async function handleWizardCallback(user, parsed, deps) {
   if (action === 'preview') payload.op = 'preview';
   if (action === 'filters') payload.op = 'filters';
 
-  const result = reduce(state, {
-    type: WIZARD_EVENT_TYPES.CALLBACK,
+  const result = applyEntryDefaults(
+    state,
+    reduce(state, {
+      type: WIZARD_EVENT_TYPES.CALLBACK,
+      user,
+      now: nowOf(deps),
+      arg: payload,
+    }),
     user,
-    now: nowOf(deps),
-    arg: payload,
-  });
+  );
   let applied = await persistActions(user, result, deps);
   applied = await maybePersistReview(user, applied, deps);
   return { ok: true, screen: renderFrom(applied), state: applied.state };

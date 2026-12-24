@@ -30,6 +30,7 @@ Every task must append its status here. Never edit or delete past entries.
 | captcha-i18n-conditions-fix | done — captcha fails closed on missing/expired challenge, uses fresh secure seeds, and condition details are localized with raw-row channel resolution | 2026-12-23 | evaluateCaptcha validates expected/answer integers; handleGetGiveaway uses secureSeed; entry.js uses t() + checks.requiredChannels; 454 tests; see details below. |
 | giveaways-hub-screen | done — Menu Giveaways opens the Channel giveaways hub matching feature §4.1 and the reference layout | 2026-12-25 | Hub copy + gift heading; Create/My giveaways inside, Menu outside; My APIs omitted per F §4.1; 469 tests; see details below. |
 | giveaways-hub-nav-fix | done — Giveaways hub sends as a rich card, chat Menu lists /menu (admins also /admin), and fresh navigation deletes the previous bubble | 2026-12-25 | Inside-button custom emoji alternative_text is a unicode emoji; sendRichMessage no longer 400s RICH_MESSAGE_EMOJI_INVALID; 471 tests; see details below. |
+| wizard-steps-nav | done — create wizard shows n/8 titles, Refresh on Channel or chat, one-step Back, re-entry defaults, and full-width lone inside buttons | 2026-12-25 | Step 1 Refresh reloads connected channels; Back pops one step and sub-phases; forward re-entry resets the next step from the previous default; single inside buttons omit align so Telegram draws them full-width; 475 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1631,3 +1632,17 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Chat Menu button commands are `/menu` for everyone; admins also get `/admin`.
 
 **Gates:** `npm run test-unit` 471 pass / 0 fail; `npm run i18n-parity` en=438 fa=438 ru=438; `npm run import-lint` green (104 modules).
+
+## Create-wizard Refresh, step labels, Back, and full-width buttons (2026-12-25)
+
+**Status:** done.
+
+**Fixed:**
+- Channel or chat has an inside-box `Refresh` button that reloads connected channels and chats.
+- Each create step heading starts with `n/8 - title` (`1/8 - Channel or chat` through review as `8/8`).
+- Back moves one step. Winners Back returns to Giveaway post. Join colour, results sub-phases, schedule prompt, and custom join text Back return to the previous phase of the same step.
+- Duplicate callback deliveries of the same query id are ignored, so one Back tap cannot pop two steps.
+- Coming forward into a step again resets that step to its default from the previous step (Subscriptions starts with the Channel or chat pick; later steps start empty).
+- A lone inside-box button omits `align`, which Telegram draws full-width. Rows with more than one button stay centered.
+
+**Gates:** `npm run test-unit` 475 pass / 0 fail; `npm run i18n-parity` en=440 fa=440 ru=440; `npm run import-lint` green (104 modules).

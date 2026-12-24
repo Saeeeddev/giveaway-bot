@@ -195,14 +195,17 @@ export function toInputRichBlocks(blocks) {
           : [];
       for (const row of rows) {
         if (!Array.isArray(row) || row.length === 0) continue;
-        out.push({
+        const mapped = {
           type: 'buttons',
-          align: block.align ?? 'center',
           buttons: row.map((button) => {
             if (!isPlainObject(button)) return button;
             return { ...button, text: toInputRichText(button.text) };
           }),
-        });
+        };
+        // TDLib: a null align shows the buttons full-width. Use that for a
+        // lone button on its own row; keep multi-button rows centered.
+        if (row.length !== 1) mapped.align = block.align ?? 'center';
+        out.push(mapped);
       }
       continue;
     }

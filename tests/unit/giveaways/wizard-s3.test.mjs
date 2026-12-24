@@ -718,3 +718,58 @@ describe('wizard launch and draft integrity', () => {
     assert.match(JSON.stringify(badEnd.screen), /after the giveaway starts/);
   });
 });
+
+describe('wizard navigation, refresh, and step labels', () => {
+  test('step screens show n/8 titles and step 1 has Refresh', () => {
+    const step1 = renderWizStep1({ lang: 'en' }, { botUsername: 'bot', connected: [] });
+    const blob = JSON.stringify(step1);
+    assert.match(blob, /1\/8 - Channel or chat/);
+    assert.match(blob, /Refresh/);
+    assert.match(blob, /wiz:refresh/);
+    const step2 = renderWizStep4({ lang: 'en' });
+    assert.match(JSON.stringify(step2), /4\/8 - Winners/);
+  });
+
+  test('Back from winners returns to the giveaway post step', async () => {
+    const deps = memoryWizardDeps();
+    await startCreateWizard(user, deps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    await handleWizardCallback(user, { action: 'next' }, deps);
+    await handleWizardText(user, { text: 'Win a prize' }, deps);
+    const back = await handleWizardCallback(user, { action: 'back' }, deps);
+    assert.equal(back.screen.meta.screen, 'wizStep3');
+    assert.equal(back.state.step, 'step3');
+    assert.deepEqual(back.state.history, ['step1', 'step2']);
+  });
+
+  test('returning to the next step starts it from the previous step default', async () => {
+    const deps = memoryWizardDeps();
+    await startCreateWizard(user, deps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    await handleWizardCallback(user, { action: 'next' }, deps);
+    await handleWizardText(user, { text: 'Win a prize' }, deps);
+    await handleWizardCallback(user, { action: 'winners', id: '10' }, deps);
+    await handleWizardCallback(user, { action: 'back' }, deps);
+    await handleWizardCallback(user, { action: 'back' }, deps);
+    const again = await handleWizardText(user, { text: 'Second post' }, deps);
+    assert.equal(again.screen.meta.screen, 'wizStep4');
+    assert.equal(again.state.data.winnerCount, null);
+    assert.equal(again.state.data.post.text, 'Second post');
+  });
+
+  test('Refresh reloads newly connected channels on step 1', async () => {
+    let connected = [];
+    const deps = memoryWizardDeps({
+      async listUserChannels() {
+        return connected;
+      },
+    });
+    await startCreateWizard(user, deps);
+    const empty = await handleWizardCallback(user, { action: 'refresh' }, deps);
+    assert.equal(empty.screen.meta.screen, 'wizStep1');
+    assert.doesNotMatch(JSON.stringify(empty.screen), /@memezone/);
+    connected = [{ id: 1, tgChatId: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' }];
+    const refreshed = await handleWizardCallback(user, { action: 'refresh' }, deps);
+    assert.match(JSON.stringify(refreshed.screen), /@memezone/);
+  });
+});
