@@ -1,20 +1,10 @@
 // One-time BotFather wiring. `npx tgcloud run tasks/botSetup`
 
 import { api, kv } from 'sdk';
-import { t } from '../lib/i18n/t.js';
+import db from 'sdk/db';
 import { SUPER_ADMIN_TG_IDS, miniAppBrowseUrl, miniAppOrigin, BANNER } from '../lib/config.js';
-
-function commandList(lang) {
-  return [
-    { command: 'start', description: t(lang, 'menu.title') },
-    { command: 'menu', description: t(lang, 'common.menu') },
-    { command: 'giveaways', description: t(lang, 'menu.giveaways') },
-    { command: 'profile', description: t(lang, 'menu.profile') },
-    { command: 'language', description: t(lang, 'menu.language') },
-    { command: 'help', description: t(lang, 'menu.commands') },
-    { command: 'admin', description: t(lang, 'adm.title') },
-  ];
-}
+import { adminMenuCommands, publicMenuCommands } from '../lib/bot/commands.js';
+import { admins } from '../schema.js';
 
 export default async function botSetup(input = {}) {
   const me = await api.getMe();
@@ -22,10 +12,22 @@ export default async function botSetup(input = {}) {
   await kv.set('bot:me', { id: appId, username: me && me.username }, { ttl: 7 * 24 * 60 * 60 });
 
   for (const lang of ['en', 'ru', 'fa']) {
-    await api.setMyCommands({ commands: commandList(lang), language_code: lang });
+    await api.setMyCommands({ commands: publicMenuCommands(lang), language_code: lang });
   }
-  await api.setMyCommands({ commands: commandList('en') });
+  await api.setMyCommands({ commands: publicMenuCommands('en') });
   await api.setChatMenuButton({ menu_button: { type: 'commands' } });
+
+  const adminIds = new Set(SUPER_ADMIN_TG_IDS.map((id) => Number(id)));
+  const rows = (await db.select().from(admins).all()) ?? [];
+  for (const row of rows) {
+    if (row && Number.isFinite(Number(row.tgId))) adminIds.add(Number(row.tgId));
+  }
+  for (const chatId of adminIds) {
+    await api.setMyCommands({
+      commands: adminMenuCommands('en'),
+      scope: { type: 'chat', chat_id: chatId },
+    });
+  }
 
   const bannerUrl = `${miniAppOrigin(appId)}/${BANNER.PATH}`;
   let bannerFileId = await kv.get('banner:file_id');

@@ -96,7 +96,14 @@ async function deliver(deps, ctx, screen) {
         edited = { ok: false, action: 'fresh' };
       }
       if (edited && edited.ok === false && edited.action === 'fresh') {
-        await deps.send.send(ctx.chatId, screen);
+        const sent = await deps.send.send(ctx.chatId, screen);
+        if ((!sent || sent.ok !== false) && typeof deps.deleteMessage === 'function') {
+          try {
+            await deps.deleteMessage(ctx.chatId, ctx.messageId);
+          } catch {
+            // previous bubble may already be gone
+          }
+        }
       }
     } else {
       await deps.send.send(ctx.chatId, screen);
@@ -235,6 +242,13 @@ export async function processMessage(message, deps) {
     referredBy: referrer ? referrer.id : null,
   });
   user = await withLang(deps, user, from);
+  if (typeof deps.syncChatCommands === 'function') {
+    try {
+      await deps.syncChatCommands(user);
+    } catch {
+      // command menu sync must not block the screen
+    }
+  }
   if (await shouldLoadChannelsForMessage(deps, user, parsed)) {
     user = { ...user, connected: await deps.listUserChannels(user.id) };
   }
@@ -356,6 +370,13 @@ export async function processCallback(query, deps) {
 
     let user = await registerFrom(deps, from, { onStart: false, referredBy: null });
     user = await withLang(deps, user, from);
+    if (typeof deps.syncChatCommands === 'function') {
+      try {
+        await deps.syncChatCommands(user);
+      } catch {
+        // command menu sync must not block the screen
+      }
+    }
     const parsed = unpack(query.data);
     if (await shouldLoadChannelsForCallback(deps, parsed)) {
       user = { ...user, connected: await deps.listUserChannels(user.id) };

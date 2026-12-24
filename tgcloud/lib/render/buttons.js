@@ -20,7 +20,7 @@
 // passed in already localized by the caller (t()); no user-facing copy lives
 // here.
 
-import { STYLES, resolveEmojiId } from '../config.js';
+import { STYLES, emojiAlt, resolveEmojiId } from '../config.js';
 import { text as textNode } from './markup.js';
 
 /** Callback areas from the spec §6.2 grammar. */
@@ -173,7 +173,7 @@ function normalizeButton(descriptor, { inside, ownerHasPremium, ids, policy }) {
     button.callback_data = assertCallbackData(data);
     button.text = emojiId
       ? [
-          { type: 'custom_emoji', custom_emoji_id: emojiId, alternative_text: label },
+          { type: 'custom_emoji', custom_emoji_id: emojiId, alternative_text: emojiAlt(descriptor.emoji) },
           textNode(` ${label}`),
         ]
       : label;
