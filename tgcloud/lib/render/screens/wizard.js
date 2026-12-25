@@ -408,9 +408,81 @@ function requiredChannelSummary(lang, data) {
   return list.map((ch) => channelLabel(ch)).join(', ');
 }
 
+function hostChannelName(data) {
+  const ch = data && data.channel;
+  if (ch && typeof ch.title === 'string' && ch.title) return ch.title;
+  return channelLabel(ch);
+}
+
+function thresholdLabel(value) {
+  return `${value}+`;
+}
+
+function renderFilterCustom(lang, data, kind) {
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, kind === 'boosts' ? 'wiz.boosts.title' : 'wiz.level.title')),
+    paragraph(t(lang, kind === 'boosts' ? 'wiz.boosts.customPrompt' : 'wiz.level.customPrompt')),
+  ];
+  return screenSpec('wizFilters', lang, blocks, backMenu(lang), { filterPhase: kind, custom: true });
+}
+
+function renderBoostsChoice(lang, data) {
+  if (data.awaitingCustomFilter) return renderFilterCustom(lang, data, 'boosts');
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.boosts.title')),
+    paragraph(t(lang, 'wiz.boosts.prompt', { channel: hostChannelName(data) })),
+    insideButtonRow([{ label: t(lang, 'wiz.boosts.notRequired'), callback: pack('wiz', 'filt', 'b0') }]),
+    insideRows([
+      [
+        { label: thresholdLabel(1), callback: pack('wiz', 'filt', 'b1') },
+        { label: thresholdLabel(2), callback: pack('wiz', 'filt', 'b2') },
+        { label: thresholdLabel(3), callback: pack('wiz', 'filt', 'b3') },
+      ],
+    ]),
+    insideRows([
+      [
+        { label: thresholdLabel(5), callback: pack('wiz', 'filt', 'b5') },
+        { label: thresholdLabel(10), callback: pack('wiz', 'filt', 'b10') },
+      ],
+    ]),
+    insideButtonRow([{ label: t(lang, 'wiz.filters.customAmount'), callback: pack('wiz', 'filt', 'bc') }]),
+  ];
+  return screenSpec('wizFilters', lang, blocks, backMenu(lang), { filterPhase: 'boosts' });
+}
+
+function renderLevelChoice(lang, data) {
+  if (data.awaitingCustomFilter) return renderFilterCustom(lang, data, 'level');
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.level.title')),
+    paragraph(t(lang, 'wiz.level.prompt')),
+    quote(t(lang, 'wiz.level.note')),
+    insideButtonRow([{ label: t(lang, 'wiz.level.dontCheck'), callback: pack('wiz', 'filt', 'l0') }]),
+    insideRows([
+      [
+        { label: thresholdLabel(5), callback: pack('wiz', 'filt', 'l5') },
+        { label: thresholdLabel(10), callback: pack('wiz', 'filt', 'l10') },
+        { label: thresholdLabel(15), callback: pack('wiz', 'filt', 'l15') },
+      ],
+    ]),
+    insideRows([
+      [
+        { label: thresholdLabel(20), callback: pack('wiz', 'filt', 'l20') },
+        { label: thresholdLabel(30), callback: pack('wiz', 'filt', 'l30') },
+      ],
+    ]),
+    insideButtonRow([{ label: t(lang, 'wiz.filters.customAmount'), callback: pack('wiz', 'filt', 'lc') }]),
+  ];
+  return screenSpec('wizFilters', lang, blocks, backMenu(lang), { filterPhase: 'level' });
+}
+
 export function renderWizFilters(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
+  if (data.filterPhase === 'boosts') return renderBoostsChoice(lang, data);
+  if (data.filterPhase === 'level') return renderLevelChoice(lang, data);
   const captchaOn = data.captchaOn !== false;
   const premiumOn = Boolean(data.premiumOnly);
   const level = Number.isInteger(data.minAccountLevel) && data.minAccountLevel > 0 ? data.minAccountLevel : 0;
@@ -422,8 +494,8 @@ export function renderWizFilters(first, second) {
         [t(lang, 'wiz.filters.subscription'), requiredChannelSummary(lang, data)],
         [t(lang, 'wiz.filters.humanCheck'), filterOnOff(lang, captchaOn)],
         [t(lang, 'wiz.filters.premiumOnly'), filterOnOff(lang, premiumOn)],
-        [t(lang, 'wiz.filters.level'), level > 0 ? String(level) : t(lang, 'wiz.filters.any')],
-        [t(lang, 'wiz.filters.boosts'), boosts > 0 ? String(boosts) : t(lang, 'wiz.filters.notNeeded')],
+        [t(lang, 'wiz.filters.level'), level > 0 ? thresholdLabel(level) : t(lang, 'wiz.filters.any')],
+        [t(lang, 'wiz.filters.boosts'), boosts > 0 ? thresholdLabel(boosts) : t(lang, 'wiz.filters.notNeeded')],
       ],
       { header: [t(lang, 'wiz.filters.condition'), t(lang, 'wiz.filters.now')] },
     ),

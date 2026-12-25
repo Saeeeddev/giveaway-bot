@@ -39,6 +39,7 @@ Every task must append its status here. Never edit or delete past entries.
 | draft-results-custom-text | done — custom button text asks for a label, draft tables drop the Value header, and results show winners, owner counts, and giveaway ids | 2026-12-25 | Count endings fall back after 6 months; fake device/IP joins are counted; 482 tests; see details below. |
 | entry-filters-layout | done — Mini App character removed, draft Entry filters match the reference table and buttons, and required channels can be added more than once | 2026-12-25 | Captcha and Premium buttons are green when on and red when off; account level and boosts are editable; Countries omitted because Telegram does not expose country; 486 tests; see details below. |
 | draft-time-start-choice | done — draft Time opens the Start choice with Right away and Schedule before the posting-time screen | 2026-12-25 | Time no longer jumps straight into schedule; 486 tests; see details below. |
+| boosts-level-screens | done — draft Boosts and Account level open the reference choice screens, including custom amounts | 2026-12-25 | Account level now reads Telegram getChat rating.level; 486 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1749,3 +1750,14 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Draft Time opens `5/8 - Start` with Right away and Schedule. Schedule still opens the posting-time screen after that choice.
 
 **Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=506 fa=506 ru=506; `npm run import-lint` green (105 modules).
+
+### boosts-level-screens — 2026-12-25
+
+**Done:**
+- Draft Boosts opens Channel boosts with Not required, 1+, 2+, 3+, 5+, 10+, and Custom amount.
+- Draft Account level opens the level screen with Don't check, 5+, 10+, 15+, 20+, 30+, and Custom amount.
+- Account level checks use Telegram `getChat` `rating.level`.
+
+**DECISION:** The earlier username-and-photo level is replaced because Bot API exposes the Telegram rating level the reference screens describe.
+
+**Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=517 fa=517 ru=517; `npm run import-lint` green (105 modules).

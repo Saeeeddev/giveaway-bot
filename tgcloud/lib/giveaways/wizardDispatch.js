@@ -193,6 +193,14 @@ function phaseBackState(state, now) {
     data.resultsPhase = data.endCondition === 'by_count' ? 'count' : 'time';
     return { ...state, data, updatedAt: now };
   }
+  if (state.step === 'filters' && data.awaitingCustomFilter) {
+    data.awaitingCustomFilter = false;
+    return { ...state, data, updatedAt: now };
+  }
+  if (state.step === 'filters' && (data.filterPhase === 'boosts' || data.filterPhase === 'level')) {
+    data.filterPhase = null;
+    return { ...state, data, updatedAt: now };
+  }
   return null;
 }
 
