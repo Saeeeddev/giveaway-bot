@@ -1700,3 +1700,11 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **DECISION:** Spec §7.1 said inside-box rows hold about 3 buttons. Telegram RichBlockButtons accepts 1–8 buttons in one row, and the reference screens use four. The renderer now allows up to 8.
 
 **Gates:** `npm run test-unit` 480 pass / 0 fail; `npm run i18n-parity` en=471 fa=471 ru=471; `npm run import-lint` green (104 modules); Mini App gzip JS 78101 ≤ 153600.
+
+### stretch-inside-buttons — 2026-12-25
+
+**Done:**
+- Inside-box button rows with more than one button omit `align`, so Telegram stretches them across the bubble the same way lone buttons already did.
+- Winners `1 3 5 10` and `20 30 50` now fill the row instead of sitting as small centered pills.
+
+**Gates:** `npm run test-unit` 480 pass / 0 fail; `npm run i18n-parity` en=471 fa=471 ru=471; `npm run import-lint` green (104 modules); Mini App gzip JS 78101 ≤ 153600.
