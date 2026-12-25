@@ -151,6 +151,22 @@ export function devKey(userId, fp) {
 }
 
 /**
+ * One-device join claim `spamdev:<giveawayId>:<deviceHash>` — kv, 30 d TTL.
+ * A second Telegram account on the same device is rejected for that giveaway.
+ */
+export function spamDeviceKey(giveawayId, deviceHash) {
+  return `spamdev:${giveawayId}:${deviceHash}`;
+}
+
+/**
+ * One-IP join claim `spamip:<giveawayId>:<ipHash>` — kv, 30 d TTL.
+ * Used only when the endpoint context supplies a client IP.
+ */
+export function spamIpKey(giveawayId, ipHash) {
+  return `spamip:${giveawayId}:${ipHash}`;
+}
+
+/**
  * Referral-attribution claim key `reft:<invitedTgId>` — kv once-ever claim,
  * persistent (no TTL). Spec §6.1; §8.8; QA H-03.
  */
@@ -221,6 +237,8 @@ export const KEYS = Object.freeze({
   tzKey, // tz:<tgId>
   dailyKey, // daily:<gid>:<uid>:<YYYY-MM-DD>
   devKey, // dev:<userId>:<fp>
+  spamDeviceKey, // spamdev:<giveawayId>:<deviceHash>
+  spamIpKey, // spamip:<giveawayId>:<ipHash>
   reftKey, // reft:<invitedTgId>
   tokbalKey, // tokbal:<uid>
   qKey, // q:<task>
@@ -249,6 +267,8 @@ export const TTL = Object.freeze({
   tzKey: null, // persistent kv, no ttl (spec §5.4)
   dailyKey: 48 * 60 * 60, // 48 h (spec §5.4; §8.8; §20 D12)
   devKey: 30 * 24 * 60 * 60, // 30 d (spec §5.4; L8 max)
+  spamDeviceKey: 30 * 24 * 60 * 60, // 30 d
+  spamIpKey: 30 * 24 * 60 * 60, // 30 d
   reftKey: null, // persistent once-ever claim (spec §8.8)
   tokbalKey: null, // persistent display counter (spec §8.8)
   qKey: null, // persistent queue gauge (spec §17)
@@ -276,6 +296,8 @@ export const KEY_STORES = Object.freeze({
   tzKey: 'kv', // persistent timezone mirror (spec §5.4)
   dailyKey: 'kv', // persistent daily claim marker (spec §5.4)
   devKey: 'kv', // persistent fingerprint registry (spec §5.4)
+  spamDeviceKey: 'kv', // one device per giveaway claim
+  spamIpKey: 'kv', // one IP per giveaway claim
   reftKey: 'kv', // persistent once-ever referral claim (spec §8.8)
   tokbalKey: 'kv', // persistent token display counter (spec §8.8)
   qKey: 'kv', // persistent queue gauge (spec §17)

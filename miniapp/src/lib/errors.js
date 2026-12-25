@@ -3,6 +3,7 @@ const CODE_KEYS = Object.freeze({
   ALREADY_JOINED: 'errors.alreadyJoined',
   GIVEAWAY_ENDED: 'errors.finished',
   CAPTCHA_LOCKED: 'errors.captchaLocked',
+  DUPLICATE_ENTRY: 'errors.duplicateEntry',
   UNAUTHORIZED: 'errors.unauthorized',
   NOT_FOUND: 'errors.notFound',
 });

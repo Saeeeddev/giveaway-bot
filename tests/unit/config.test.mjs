@@ -54,6 +54,8 @@ const KEY_LENGTH_CASES = [
   ['tzKey', [MAX_ID]],
   ['dailyKey', [MAX_ID, MAX_ID, MAX_DATE]],
   ['devKey', [MAX_ID, MAX_FP]],
+  ['spamDeviceKey', [MAX_ID, MAX_FP]],
+  ['spamIpKey', [MAX_ID, MAX_FP]],
   ['reftKey', [MAX_ID]],
   ['tokbalKey', [MAX_ID]],
   ['qKey', [MAX_MODULE]],
@@ -77,6 +79,8 @@ const TTL_TABLE = {
   tzKey: null, // persistent
   dailyKey: 48 * 60 * 60, // 48 h
   devKey: 30 * 24 * 60 * 60, // 30 d
+  spamDeviceKey: 30 * 24 * 60 * 60, // 30 d
+  spamIpKey: 30 * 24 * 60 * 60, // 30 d
   reftKey: null, // persistent once-ever claim
   tokbalKey: null, // persistent counter
   qKey: null, // persistent gauge
@@ -100,6 +104,8 @@ const KEY_STORE_TABLE = {
   tzKey: 'kv',
   dailyKey: 'kv',
   devKey: 'kv',
+  spamDeviceKey: 'kv',
+  spamIpKey: 'kv',
   reftKey: 'kv',
   tokbalKey: 'kv',
   qKey: 'kv',
@@ -221,6 +227,8 @@ describe('KEYS and key builders', () => {
       tzKey: ['tz', '12345'],
       dailyKey: ['daily', '77:12345:2026-12-17'],
       devKey: ['dev', '12345:deadbeef'],
+      spamDeviceKey: ['spamdev', '77:deadbeef'],
+      spamIpKey: ['spamip', '77:deadbeef'],
       reftKey: ['reft', '12345'],
       tokbalKey: ['tokbal', '12345'],
       qKey: ['q', 'drawGiveaway'],
@@ -243,6 +251,8 @@ describe('KEYS and key builders', () => {
       tzKey: ['12345'],
       dailyKey: ['77', '12345', '2026-12-17'],
       devKey: ['12345', 'deadbeef'],
+      spamDeviceKey: ['77', 'deadbeef'],
+      spamIpKey: ['77', 'deadbeef'],
       reftKey: ['12345'],
       tokbalKey: ['12345'],
       qKey: ['drawGiveaway'],

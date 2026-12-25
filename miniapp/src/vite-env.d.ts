@@ -15,6 +15,11 @@ interface TelegramWebApp {
   colorScheme?: 'light' | 'dark';
   ready: () => void;
   expand: () => void;
+  platform?: string;
+  version?: string;
+  safeAreaInset?: { top?: number; bottom?: number };
+  contentSafeAreaInset?: { top?: number; bottom?: number };
+  openTelegramLink?: (url: string) => void;
   onEvent: (event: string, handler: () => void) => void;
   offEvent: (event: string, handler: () => void) => void;
   Serverless: {

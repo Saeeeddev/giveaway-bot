@@ -10,6 +10,7 @@ export const JOIN_CODES = Object.freeze({
   ALREADY_JOINED: 'ALREADY_JOINED',
   GIVEAWAY_ENDED: 'GIVEAWAY_ENDED',
   CAPTCHA_LOCKED: 'CAPTCHA_LOCKED',
+  DUPLICATE_ENTRY: 'DUPLICATE_ENTRY',
 });
 
 export function joinError(code, extra = {}) {

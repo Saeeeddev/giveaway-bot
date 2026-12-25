@@ -35,6 +35,7 @@ const fa = {
   'errors.notEligible':
     'هنوز شرایط شرکت را برآورده نکرده‌اید.',
   'errors.captchaLocked': 'تلاش‌های کپچا تمام شد. ۱۰ دقیقه دیگر دوباره تلاش کنید.',
+  'errors.duplicateEntry': 'این دستگاه یا شبکه قبلاً در این قرعه‌کشی شرکت کرده است.',
   'errors.unauthorized': 'لطفاً این مینی‌اپ را دوباره از تلگرام باز کنید.',
   'errors.invalidInput':
     'ورودی معتبر نیست. لطفاً دوباره تلاش کنید.',
@@ -566,6 +567,23 @@ const fa = {
   'ma.botNotAdmin': 'ربات در این کانال ادمین نیست. از صاحب بخواهید آن را درست کند.',
   'ma.winners': 'برندگان: {n}',
   'ma.participants': 'شرکت‌کنندگان: {n}',
+  'ma.live': 'قرعه‌کشی زنده',
+  'ma.joinTitle': 'شرکت در قرعه‌کشی',
+  'ma.giveawayId': '#giveaway-{id}',
+  'ma.endsIn': 'پایان تا',
+  'ma.days': 'روز',
+  'ma.hrs': 'ساعت',
+  'ma.mins': 'دقیقه',
+  'ma.secs': 'ثانیه',
+  'ma.requiredChannels': 'کانال‌های لازم',
+  'ma.subscribe': 'عضویت',
+  'ma.language': 'زبان',
+  'ma.langEn': 'English',
+  'ma.langFa': 'فارسی',
+  'ma.langRu': 'Русский',
+  'ma.freeEntry': 'شرکت رایگان است',
+  'ma.entryConfirmed': 'شرکت شما ثبت شد',
+  'ma.endsAtTarget': 'پایان با {n} شرکت‌کننده',
 };
 
 export const catalog = fa;

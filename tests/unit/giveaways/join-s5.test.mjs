@@ -529,6 +529,25 @@ describe('E-07 claimDailyToken', () => {
     assert.notEqual(localCalendarDate(NOW, 0), localCalendarDate(nextDay, 0));
   });
 
+  test('same device cannot join twice with a different Telegram account', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    const first = await handleJoinGiveaway({ giveawayId: 2908, deviceId: 'device-aaa' }, ctx(), deps);
+    assert.equal(first.joined, true);
+    let code = null;
+    try {
+      await handleJoinGiveaway(
+        { giveawayId: 2908, deviceId: 'device-aaa' },
+        { initData: { user: { id: 777, first_name: 'Q', language_code: 'en' } } },
+        deps,
+      );
+    } catch (error) {
+      code = error.code;
+    }
+    assert.equal(code, JOIN_CODES.DUPLICATE_ENTRY);
+    assert.equal(deps.participants.length, 1);
+  });
+
   test('participantsCount recovers if kv counter reset to 1 while db count > 0', async () => {
     const gw = runningGw({ requiredChannels: [], captchaOn: false, participantsCount: 42 });
     const deps = memoryJoinDeps({ giveaways: [gw] });

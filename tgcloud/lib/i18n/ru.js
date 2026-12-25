@@ -35,6 +35,7 @@ const ru = {
   'errors.notEligible':
     'Вы пока не выполнили условия участия.',
   'errors.captchaLocked': 'Слишком много попыток капчи. Повторите через 10 минут.',
+  'errors.duplicateEntry': 'Это устройство или сеть уже участвует в этом розыгрыше.',
   'errors.unauthorized': 'Откройте мини-приложение снова из Telegram.',
   'errors.invalidInput':
     'Некорректный ввод. Попробуйте ещё раз.',
@@ -562,6 +563,23 @@ const ru = {
   'ma.botNotAdmin': 'Бот не админ в этом канале. Попросите владельца исправить это.',
   'ma.winners': 'Победители: {n}',
   'ma.participants': 'Участники: {n}',
+  'ma.live': 'Розыгрыш идёт',
+  'ma.joinTitle': 'Участвовать',
+  'ma.giveawayId': '#giveaway-{id}',
+  'ma.endsIn': 'До конца',
+  'ma.days': 'Дни',
+  'ma.hrs': 'Часы',
+  'ma.mins': 'Мин',
+  'ma.secs': 'Сек',
+  'ma.requiredChannels': 'Обязательные каналы',
+  'ma.subscribe': 'Подписаться',
+  'ma.language': 'Язык',
+  'ma.langEn': 'English',
+  'ma.langFa': 'فارسی',
+  'ma.langRu': 'Русский',
+  'ma.freeEntry': 'Участие бесплатное',
+  'ma.entryConfirmed': 'Участие подтверждено',
+  'ma.endsAtTarget': 'Завершится при {n} участниках',
 };
 
 export const catalog = ru;

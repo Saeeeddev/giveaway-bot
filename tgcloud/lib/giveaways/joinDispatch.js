@@ -2,7 +2,7 @@
 
 import { KEYS, LIMITS, TTL } from '../config.js';
 import { t } from '../i18n/t.js';
-import { secureSeed } from '../security/draw.js';
+import { secureSeed, sha256Hex } from '../security/draw.js';
 import { checkConditions, advisoryFingerprint } from './entry.js';
 import { membershipMemoKey, membershipStatus, invalidateMembershipMemo } from '../channels/membership.js';
 import { applyGrant, grantDailyToken, grantJoinToken } from '../wallet/tokens.js';
@@ -20,6 +20,29 @@ import {
   taskChecklist,
 } from './join.js';
 import { postUrl } from './list.js';
+
+function clientIp(ctx) {
+  if (!ctx || typeof ctx !== 'object') return '';
+  const direct = ctx.ip || ctx.clientIp || ctx.remoteAddress;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  const headers = ctx.headers || (ctx.request && ctx.request.headers);
+  if (headers && typeof headers === 'object') {
+    const forwarded = headers['x-forwarded-for'] || headers['X-Forwarded-For'];
+    if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim();
+  }
+  return '';
+}
+
+async function claimJoinIdentity(giveawayId, userId, raw, keyFor, deps) {
+  if (!raw || !deps.kv || typeof deps.kv.add !== 'function') return;
+  const hash = sha256Hex(String(raw)).slice(0, 32);
+  const key = keyFor(giveawayId, hash);
+  const claimed = await deps.kv.add(key, userId, { ttl: TTL.spamDeviceKey });
+  if (claimed) return;
+  if (typeof deps.kv.get !== 'function') throw joinError(JOIN_CODES.DUPLICATE_ENTRY);
+  const owner = await deps.kv.get(key);
+  if (String(owner) !== String(userId)) throw joinError(JOIN_CODES.DUPLICATE_ENTRY);
+}
 
 function nowOf(deps) {
   if (typeof deps.now === 'function') return deps.now();
@@ -266,6 +289,10 @@ export async function handleJoinGiveaway(input, ctx, deps) {
   const conditions = await conditionsFor(giveaway, user, deps);
   const eligibility = joinEligibility(giveaway, { alreadyJoined: already, conditions });
   throwJoin(eligibility, user.lang);
+
+  const deviceId = typeof input.deviceId === 'string' ? input.deviceId.trim().slice(0, 80) : '';
+  await claimJoinIdentity(giveawayId, user.id, deviceId, KEYS.spamDeviceKey, deps);
+  await claimJoinIdentity(giveawayId, user.id, clientIp(ctx), KEYS.spamIpKey, deps);
 
   const lockKey = KEYS.lockJoinKey(giveawayId, user.id);
   let lockHeld = false;

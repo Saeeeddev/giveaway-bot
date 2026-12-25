@@ -31,6 +31,7 @@ Every task must append its status here. Never edit or delete past entries.
 | giveaways-hub-screen | done — Menu Giveaways opens the Channel giveaways hub matching feature §4.1 and the reference layout | 2026-12-25 | Hub copy + gift heading; Create/My giveaways inside, Menu outside; My APIs omitted per F §4.1; 469 tests; see details below. |
 | giveaways-hub-nav-fix | done — Giveaways hub sends as a rich card, chat Menu lists /menu (admins also /admin), and fresh navigation deletes the previous bubble | 2026-12-25 | Inside-button custom emoji alternative_text is a unicode emoji; sendRichMessage no longer 400s RICH_MESSAGE_EMOJI_INVALID; 471 tests; see details below. |
 | wizard-steps-nav | done — create wizard shows n/8 titles, Refresh on Channel or chat, one-step Back, re-entry defaults, and full-width lone inside buttons | 2026-12-25 | Step 1 Refresh reloads connected channels; Back pops one step and sub-phases; forward re-entry resets the next step from the previous default; single inside buttons omit align so Telegram draws them full-width; 475 tests; see details below. |
+| miniapp-emerald-join | done — Mini App uses the emerald full-page design, original 3D dice, language menu, required channels, and device/IP join guard | 2026-12-25 | Join and browse restyled; fake participant avatars removed; real counts kept; same device or IP cannot enter twice with another Telegram id; 476 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1646,3 +1647,14 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - A lone inside-box button omits `align`, which Telegram draws full-width. Rows with more than one button stay centered.
 
 **Gates:** `npm run test-unit` 475 pass / 0 fail; `npm run i18n-parity` en=440 fa=440 ru=440; `npm run import-lint` green (104 modules).
+
+### miniapp-emerald-join — 2026-12-25
+
+**Done:**
+- Mini App Join and Active pages use the emerald full-page design, with top space reserved for Telegram’s back/header chrome.
+- The center character is the provided Three.js emerald dice: sculpted body, gold top pips, amber eyes, smile, tilt, blink, and tap pulse.
+- Top-left language icon opens English / فارسی / Русский. The join header shows the giveaway name, info, and `#giveaway-{id}`.
+- Required channels have their own section. Fake participant avatars and the sample `14,250` count are gone; the real participant count stays.
+- Join sends a stable device id. A second Telegram account on the same device, or the same IP when the endpoint context supplies one, is rejected with `DUPLICATE_ENTRY`.
+
+**Gates:** `npm run test-unit` 476 pass / 0 fail; `npm run i18n-parity` en=458 fa=458 ru=458; `npm run import-lint` green (104 modules); Mini App gzip JS 77083 ≤ 153600.
