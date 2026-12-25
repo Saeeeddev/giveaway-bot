@@ -132,7 +132,7 @@ test('inside-box custom emoji is injected only with owner Premium (L13/R4)', () 
   assert.ok(Array.isArray(richText));
   assert.equal(richText[0].type, 'custom_emoji');
   assert.equal(richText[0].custom_emoji_id, '5368324170671202286');
-  assert.equal(richText[0].alternative_text, 'Menu');
+  assert.equal(richText[0].alternative_text, '⌨');
   assert.equal(richText[1].text, ' Menu');
 
   const withoutPremium = insideButtonRow(

@@ -44,7 +44,7 @@ async function shouldLoadChannelsForCallback(deps, parsed) {
   if (typeof deps.listUserChannels !== 'function') return false;
   if (!parsed.ok) return false;
   if (parsed.area === 'gw' && parsed.action === 'create') return true;
-  return parsed.area === 'wiz' && ['back', 'replace', 'keep', 'pick', 'remove'].includes(parsed.action);
+  return parsed.area === 'wiz' && ['back', 'replace', 'keep', 'pick', 'remove', 'refresh'].includes(parsed.action);
 }
 
 function langOf(user, from, cacheGet) {
@@ -96,7 +96,14 @@ async function deliver(deps, ctx, screen) {
         edited = { ok: false, action: 'fresh' };
       }
       if (edited && edited.ok === false && edited.action === 'fresh') {
-        await deps.send.send(ctx.chatId, screen);
+        const sent = await deps.send.send(ctx.chatId, screen);
+        if ((!sent || sent.ok !== false) && typeof deps.deleteMessage === 'function') {
+          try {
+            await deps.deleteMessage(ctx.chatId, ctx.messageId);
+          } catch {
+            // previous bubble may already be gone
+          }
+        }
       }
     } else {
       await deps.send.send(ctx.chatId, screen);
@@ -235,6 +242,13 @@ export async function processMessage(message, deps) {
     referredBy: referrer ? referrer.id : null,
   });
   user = await withLang(deps, user, from);
+  if (typeof deps.syncChatCommands === 'function') {
+    try {
+      await deps.syncChatCommands(user);
+    } catch {
+      // command menu sync must not block the screen
+    }
+  }
   if (await shouldLoadChannelsForMessage(deps, user, parsed)) {
     user = { ...user, connected: await deps.listUserChannels(user.id) };
   }
@@ -356,7 +370,21 @@ export async function processCallback(query, deps) {
 
     let user = await registerFrom(deps, from, { onStart: false, referredBy: null });
     user = await withLang(deps, user, from);
+    if (typeof deps.syncChatCommands === 'function') {
+      try {
+        await deps.syncChatCommands(user);
+      } catch {
+        // command menu sync must not block the screen
+      }
+    }
     const parsed = unpack(query.data);
+    if (query.id != null && deps.kv && typeof deps.kv.add === 'function') {
+      const claimed = await deps.kv.add(`cbq:${query.id}`, 1, { ttl: 60 });
+      if (!claimed) {
+        await answer();
+        return { ok: true, noop: true, duplicate: true };
+      }
+    }
     if (await shouldLoadChannelsForCallback(deps, parsed)) {
       user = { ...user, connected: await deps.listUserChannels(user.id) };
     }

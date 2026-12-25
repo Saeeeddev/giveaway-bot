@@ -57,20 +57,21 @@ const en = {
 
   // --- giveaways hub (§4.1; §8.1) -------------------------------------------
   'hub.title': 'Channel giveaways',
-  'hub.description':
-    'Run giveaways in your channels and chats: the bot publishes your post, verifies entries, grants tokens, picks winners fairly, and publishes the results.',
+  'hub.description': 'You set the prize and the conditions, the bot does the rest',
   'hub.blockquote':
-    'Entries are checked automatically, and every draw is verifiable.',
+    'posts in your channel,\nchecks everyone who taps the button and gives them a token,\npicks the winners at the set time and posts the results.',
   'hub.createGiveaway': 'Create giveaway',
   'hub.myGiveaways': 'My giveaways',
 
   // --- wizard step 1: channel or chat (§8.2) --------------------------------
+  'wiz.stepLabel': '{n}/{total} - {title}',
   'wiz.step1.title': 'Channel or chat',
   'wiz.step1.prompt':
     'Send a forwarded post from the channel/chat, a link, @username, or numeric ID. The bot must be an admin there.',
   'wiz.step1.prevChannels': 'Your connected channels and chats',
   'wiz.step1.addChannel': '+ Add the bot to a channel',
   'wiz.step1.addChat': '+ Add the bot to a chat',
+  'wiz.step1.refresh': 'Refresh',
   'wiz.step1.cancel': 'Cancel',
   'wiz.step1.errRef':
     'Invalid channel or chat reference. Send a forwarded post, link, @username or -100… ID.',

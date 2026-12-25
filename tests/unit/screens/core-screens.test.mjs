@@ -84,12 +84,27 @@ describe('core screens catalog', () => {
 
   test('hub has inside create/my giveaways and outside Menu red', () => {
     const screen = renderGiveawaysHub({ lang: 'en' });
+    const blob = collectText(screen);
+    assert.match(blob, /Channel giveaways/);
+    assert.equal(screen.blocks[0].type, 'heading');
+    assert.equal(screen.blocks[0].text[0].type, 'custom_emoji');
+    assert.equal(screen.blocks[1].text, t('en', 'hub.description'));
+    assert.equal(screen.blocks[2].type, 'blockquote');
+    assert.equal(screen.blocks[2].text, t('en', 'hub.blockquote'));
+    assert.match(t('en', 'hub.description'), /You set the prize and the conditions/);
+    assert.match(t('en', 'hub.blockquote'), /posts in your channel/);
+    assert.match(t('en', 'hub.blockquote'), /gives them a token/);
+    assert.match(t('en', 'hub.blockquote'), /picks the winners at the set time/);
     const inside = screen.blocks.filter((b) => b.type === 'buttons');
     assert.equal(inside.length, 2);
     assert.equal(inside[0].rows[0][0].style, 'success');
+    assert.equal(inside[0].rows[0][0].callback_data, 'gw:create');
     assert.equal(inside[1].rows[0][0].style, 'primary');
+    assert.equal(inside[1].rows[0][0].callback_data, 'gw:mine');
     assert.equal(screen.replyMarkup.inline_keyboard[0][0].style, 'danger');
     assert.equal(screen.replyMarkup.inline_keyboard[0][0].callback_data, 'menu:main');
+    assert.equal(blob.includes('My APIs'), false);
+    assert.equal(JSON.stringify(screen).includes('My APIs'), false);
   });
 
   test('profile / stars / stats F-12 layout', () => {

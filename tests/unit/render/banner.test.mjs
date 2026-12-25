@@ -40,6 +40,11 @@ test('bannerBlock omits the placeholder banner and renders once uploaded', () =>
 
 test('headingBlock builds localized section headings', () => {
   assert.deepEqual(headingBlock('Giveaways'), { type: 'heading', text: 'Giveaways', level: 1 });
+  const withEmoji = headingBlock('Channel giveaways', { emoji: 'GIVEAWAYS', emojiFallback: '🎁' });
+  assert.equal(withEmoji.type, 'heading');
+  assert.equal(withEmoji.level, 1);
+  assert.equal(withEmoji.text[0].type, 'custom_emoji');
+  assert.equal(withEmoji.text[1].text, ' Channel giveaways');
   assert.deepEqual(headingBlock('Settings', { level: 6 }), {
     type: 'heading',
     text: 'Settings',

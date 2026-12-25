@@ -422,6 +422,62 @@ export const EMOJI = Object.freeze({
 });
 
 /**
+ * Unicode fallback for each EMOJI slot. Rich-message custom emoji require
+ * `alternative_text` to be an emoji, not a button label (Bot API
+ * RICH_MESSAGE_EMOJI_INVALID).
+ */
+export const EMOJI_ALT = Object.freeze({
+  MENU: '⌨',
+  CREATE_GAME: '🎮',
+  GIVEAWAYS: '🎁',
+  ACTIVE_GIVEAWAYS: '📺',
+  PROFILE: '👤',
+  REFERRALS: '👥',
+  COMMANDS: '🔣',
+  NEWS: '📰',
+  SUPPORT: '💬',
+  LANGUAGE: '🌐',
+  BACK: '⬅️',
+  CREATE: '➕',
+  MY_GIVEAWAYS: '📁',
+  EDIT: '✏️',
+  LINK_TRACKERS: '🔗',
+  DRAW: '🎯',
+  CANCEL: '❌',
+  OPEN_POST: '👁',
+  JOIN: '▶️',
+  CHECK: '✅',
+  SUBSCRIBE: '📢',
+  CAPTCHA: '❓',
+  PREMIUM: '⭐️',
+  ACCOUNT_LEVEL: '🎓',
+  BOOSTS: '⏫',
+  COUNTRIES: '🗺',
+  TOKENS: '🪙',
+  DAILY_TOKEN: '5️⃣',
+  FRIENDS: '👋',
+  WINNERS: '🥇',
+  TIME: '⏰',
+  RESULTS: '📊',
+  DELETE: '🗑',
+  LAUNCH: '✨',
+  SCHEDULE: '📅',
+  RIGHT_AWAY: '⚡️',
+  PREVIEW: '🖼',
+  FILTERS: '🔎',
+});
+
+/**
+ * Unicode alternative for a named emoji slot. Unknown names fall back to ⭐.
+ * @param {string|null|undefined} name
+ * @returns {string}
+ */
+export function emojiAlt(name) {
+  if (name && Object.prototype.hasOwnProperty.call(EMOJI_ALT, name)) return EMOJI_ALT[name];
+  return '⭐';
+}
+
+/**
  * Custom-emoji policy (spec §16; L13; §7.1 R4). Every renderer must call
  * resolveEmojiId() so the owner-Premium degrade rule is centralized here.
  */

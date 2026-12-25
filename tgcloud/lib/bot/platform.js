@@ -4,6 +4,8 @@
 import { api, cache, kv, tasks } from 'sdk';
 import db, { eq, and, inArray } from 'sdk/db';
 import { PHASE, SUPER_ADMIN_TG_IDS, KEYS } from '../config.js';
+import { resolveAdminRole } from '../admin.js';
+import { adminMenuCommands, publicMenuCommands } from './commands.js';
 import { createGuardsStore } from '../security/guardsStore.js';
 import { createSendLayer } from '../telegram/send.js';
 import { insertReferral, planUserUpsert } from '../users/register.js';
@@ -97,6 +99,30 @@ export async function createPlatformDeps() {
     floodCb: (tgId) => guards.flood('cb', tgId),
     claimReferral: (tgId) => guards.claimReferral(tgId),
     answerCb: (params) => api.answerCallbackQuery(params),
+    deleteMessage: (chatId, messageId) => api.deleteMessage({ chat_id: chatId, message_id: messageId }),
+    async syncChatCommands(user) {
+      if (!user || !Number.isFinite(user.tgId)) return;
+      const row = await db.select().from(admins).where(eq(admins.tgId, user.tgId)).get();
+      const role = resolveAdminRole(user.tgId, row && row.role);
+      const lang = user.lang === 'fa' || user.lang === 'ru' ? user.lang : 'en';
+      const stamp = `cmdscope:${user.tgId}:${role || 'user'}:${lang}`;
+      try {
+        if (await kv.get(stamp)) return;
+      } catch {
+        // cache miss — set commands again
+      }
+      const commands = role ? adminMenuCommands(lang) : publicMenuCommands(lang);
+      await api.setMyCommands({
+        commands,
+        scope: { type: 'chat', chat_id: user.tgId },
+        language_code: lang,
+      });
+      try {
+        await kv.set(stamp, 1, { ttl: 7 * 24 * 60 * 60 });
+      } catch {
+        // next visit can set commands again
+      }
+    },
     async upsertUser(from, opts) {
       const plan = planUserUpsert(from, opts);
       await db

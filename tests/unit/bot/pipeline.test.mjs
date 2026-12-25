@@ -213,6 +213,10 @@ describe('callbacks always answered', () => {
     assert.equal(hub.screen, 'giveawaysHub');
     assert.equal(deps.answers.length, 1);
 
+    const dup = await processCallback(cb, deps);
+    assert.equal(dup.duplicate, true);
+    assert.equal(deps.answers.length, 2);
+
     const lang = await processCallback({ ...cb, id: 'cb2', data: 'lang:set:ru' }, deps);
     assert.equal(lang.screen, 'language');
     assert.equal(lang.meta.lang, 'ru');
@@ -242,6 +246,30 @@ describe('callbacks always answered', () => {
     assert.equal(hub.screen, 'giveawaysHub');
     assert.equal(hub.screen !== 'error', true);
     assert.equal(deps.sent.slice(before).some((row) => row.op === 'send'), true);
+  });
+
+  test('fresh menu navigation deletes the previous bubble', async () => {
+    const deps = memoryDeps();
+    const deleted = [];
+    deps.deleteMessage = async (chatId, messageId) => {
+      deleted.push({ chatId, messageId });
+    };
+    deps.send.edit = async () => ({
+      ok: false,
+      action: 'fresh',
+      error: { code: 400, description: 'Bad Request: there is no text in the message to edit' },
+    });
+    await processMessage(msg(), deps);
+    await processCallback(
+      {
+        id: 'cb-del',
+        from: { id: 901, first_name: 'A', language_code: 'en' },
+        message: { chat: { id: 901 }, message_id: 9 },
+        data: 'menu:giveaways',
+      },
+      deps,
+    );
+    assert.deepEqual(deleted, [{ chatId: 901, messageId: 9 }]);
   });
 
   test('unknown callback is a no-op but still answered', async () => {
