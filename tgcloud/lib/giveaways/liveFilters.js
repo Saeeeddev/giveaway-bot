@@ -2,49 +2,23 @@
 // Pure Node: no sdk. Callers pass the Bot API adapter.
 
 /**
- * Account level from signals Telegram exposes for a user the bot can see.
- * 0 = no username and no profile photo, 1 = one of those, 2 = both.
+ * Telegram account level from getChat().rating.level.
+ * Missing rating counts as 0, so a required threshold fails closed.
  *
- * @param {{ username?: string|null, photoCount?: number }} signals
- * @returns {number}
- */
-export function accountLevelFromSignals(signals = {}) {
-  const username = typeof signals.username === 'string' ? signals.username.trim() : '';
-  const photoCount = Number(signals.photoCount);
-  let level = 0;
-  if (username) level += 1;
-  if (Number.isFinite(photoCount) && photoCount > 0) level += 1;
-  return level;
-}
-
-/**
  * @param {object} user
- * @param {{ getChat?: Function, getUserProfilePhotos?: Function }} api
+ * @param {{ getChat?: Function }} api
  * @returns {Promise<number>}
  */
 export async function readAccountLevel(user, api) {
   const uid = user && (user.tgId ?? user.id);
-  let username = user && typeof user.username === 'string' ? user.username : '';
-  let photoCount = 0;
-  if (api && typeof api.getChat === 'function' && uid != null) {
-    try {
-      const chat = await api.getChat({ chat_id: uid });
-      if (chat && typeof chat.username === 'string' && chat.username) username = chat.username;
-      if (chat && chat.photo) photoCount = 1;
-    } catch {
-      // Keep any username already known from the update.
-    }
+  if (!api || typeof api.getChat !== 'function' || uid == null) return 0;
+  try {
+    const chat = await api.getChat({ chat_id: uid });
+    const level = chat && chat.rating && chat.rating.level;
+    return Number.isInteger(level) ? level : 0;
+  } catch {
+    return 0;
   }
-  if (photoCount === 0 && api && typeof api.getUserProfilePhotos === 'function' && uid != null) {
-    try {
-      const photos = await api.getUserProfilePhotos({ user_id: uid, limit: 1 });
-      const total = photos && Number(photos.total_count);
-      if (Number.isFinite(total) && total > 0) photoCount = total;
-    } catch {
-      // A failed photo read leaves the level at the username signal only.
-    }
-  }
-  return accountLevelFromSignals({ username, photoCount });
 }
 
 /**

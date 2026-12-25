@@ -375,9 +375,40 @@ const timezone = defineStep({
   },
 });
 
+function parseFilterAmount(text) {
+  const raw = String(text ?? '').trim().replace(/\+$/, '');
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 100) return null;
+  return value;
+}
+
 const filters = defineStep({
   render: renderBound(renderWizFilters),
-  onText() {
+  onText(data, text) {
+    if (!data.awaitingCustomFilter) return {};
+    const value = parseFilterAmount(text);
+    if (value == null) return withError(data, 'wiz.filters.errAmount');
+    if (data.filterPhase === 'boosts') {
+      return {
+        data: {
+          channelBoosts: value,
+          filterPhase: null,
+          awaitingCustomFilter: false,
+          errorKey: null,
+        },
+      };
+    }
+    if (data.filterPhase === 'level') {
+      return {
+        data: {
+          minAccountLevel: value,
+          filterPhase: null,
+          awaitingCustomFilter: false,
+          errorKey: null,
+        },
+      };
+    }
     return {};
   },
   onCallback(data, arg) {
@@ -385,14 +416,33 @@ const filters = defineStep({
     if (id === 'captcha') return { data: { captchaOn: data.captchaOn === false } };
     if (id === 'premium') return { data: { premiumOnly: !data.premiumOnly } };
     if (id === 'channels') return { data: { editReturn: 'filters', errorKey: null }, next: 'step2' };
-    if (id === 'level') {
-      const current = Number.isInteger(data.minAccountLevel) ? data.minAccountLevel : 0;
-      return { data: { minAccountLevel: current >= 2 ? 0 : current + 1 } };
+    if (id === 'level') return { data: { filterPhase: 'level', awaitingCustomFilter: false, errorKey: null } };
+    if (id === 'boosts') return { data: { filterPhase: 'boosts', awaitingCustomFilter: false, errorKey: null } };
+    if (id === 'bc' && data.filterPhase === 'boosts') {
+      return { data: { awaitingCustomFilter: true, errorKey: null } };
     }
-    if (id === 'boosts') {
-      const current = Number.isInteger(data.channelBoosts) ? data.channelBoosts : 0;
-      const next = current >= 3 ? 0 : current + 1;
-      return { data: { channelBoosts: next } };
+    if (id === 'lc' && data.filterPhase === 'level') {
+      return { data: { awaitingCustomFilter: true, errorKey: null } };
+    }
+    if (typeof id === 'string' && /^b\d+$/.test(id) && data.filterPhase === 'boosts') {
+      return {
+        data: {
+          channelBoosts: Number(id.slice(1)),
+          filterPhase: null,
+          awaitingCustomFilter: false,
+          errorKey: null,
+        },
+      };
+    }
+    if (typeof id === 'string' && /^l\d+$/.test(id) && data.filterPhase === 'level') {
+      return {
+        data: {
+          minAccountLevel: Number(id.slice(1)),
+          filterPhase: null,
+          awaitingCustomFilter: false,
+          errorKey: null,
+        },
+      };
     }
     return { data: { editReturn: null }, back: true };
   },

@@ -16,7 +16,7 @@ import { KEYS } from '../../../tgcloud/lib/config.js';
 import { fallbackAtFrom } from '../../../tgcloud/lib/giveaways/validate.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
 import { renderWizFilters, renderWizStep2 } from '../../../tgcloud/lib/render/screens/wizard.js';
-import { accountLevelFromSignals, readBoostCount } from '../../../tgcloud/lib/giveaways/liveFilters.js';
+import { readAccountLevel, readBoostCount } from '../../../tgcloud/lib/giveaways/liveFilters.js';
 import {
   renderManageCard,
   renderWizLaunchConfirm,
@@ -1051,18 +1051,49 @@ describe('entry filters and required channels', () => {
     assert.equal(opened.state.data.requiredChannels.length, 2);
     const level = await handleWizardCallback(user, { action: 'back' }, deps);
     assert.equal(level.state.step, 'filters');
-    const raised = await handleWizardCallback(user, { action: 'filt', id: 'level' }, deps);
-    assert.equal(raised.state.data.minAccountLevel, 1);
-    const boosted = await handleWizardCallback(user, { action: 'filt', id: 'boosts' }, deps);
-    assert.equal(boosted.state.data.channelBoosts, 1);
+    const levelScreen = await handleWizardCallback(user, { action: 'filt', id: 'level' }, deps);
+    assert.equal(levelScreen.state.data.filterPhase, 'level');
+    const levelBlob = JSON.stringify(levelScreen.screen);
+    assert.match(levelBlob, /Account level/);
+    assert.match(levelBlob, /Don't check/);
+    assert.match(levelBlob, /5\+/);
+    assert.match(levelBlob, /30\+/);
+    assert.match(levelBlob, /Custom amount/);
+    const raised = await handleWizardCallback(user, { action: 'filt', id: 'l5' }, deps);
+    assert.equal(raised.state.data.minAccountLevel, 5);
+    assert.equal(raised.state.data.filterPhase, null);
+    const boostScreen = await handleWizardCallback(user, { action: 'filt', id: 'boosts' }, deps);
+    assert.equal(boostScreen.state.data.filterPhase, 'boosts');
+    const boostBlob = JSON.stringify(boostScreen.screen);
+    assert.match(boostBlob, /Channel boosts/);
+    assert.match(boostBlob, /Not required/);
+    assert.match(boostBlob, /1\+/);
+    assert.match(boostBlob, /10\+/);
+    assert.match(boostBlob, /Details MemeZone/);
+    const boosted = await handleWizardCallback(user, { action: 'filt', id: 'b2' }, deps);
+    assert.equal(boosted.state.data.channelBoosts, 2);
+    await handleWizardCallback(user, { action: 'filt', id: 'boosts' }, deps);
+    await handleWizardCallback(user, { action: 'filt', id: 'bc' }, deps);
+    const custom = await handleWizardText(user, { text: '7' }, deps);
+    assert.equal(custom.state.data.channelBoosts, 7);
+    assert.equal(custom.state.data.filterPhase, null);
     const captcha = await handleWizardCallback(user, { action: 'filt', id: 'captcha' }, deps);
     assert.equal(captcha.state.data.captchaOn, false);
     assert.match(JSON.stringify(captcha.screen), /Captcha: off/);
   });
 
   test('account level and boost reads use the signals the bot can see', async () => {
-    assert.equal(accountLevelFromSignals({ username: 'sam', photoCount: 1 }), 2);
-    assert.equal(accountLevelFromSignals({ username: '', photoCount: 0 }), 0);
+    const level = await readAccountLevel(
+      { tgId: 7 },
+      {
+        async getChat() {
+          return { rating: { level: 12 } };
+        },
+      },
+    );
+    assert.equal(level, 12);
+    const missing = await readAccountLevel({ tgId: 7 }, { async getChat() { return {}; } });
+    assert.equal(missing, 0);
     const count = await readBoostCount(
       {
         async getUserChatBoosts() {
