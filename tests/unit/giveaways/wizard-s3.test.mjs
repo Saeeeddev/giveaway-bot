@@ -19,6 +19,7 @@ import {
   renderManageCard,
   renderWizLaunchConfirm,
   renderWizPosted,
+  renderWizPostEdit,
   renderWizReview,
   renderWizStep1,
   renderWizStep4,
@@ -196,6 +197,7 @@ describe('wizard screens F-02 presets', () => {
     assert.match(blob, /10th friend \+5 more/);
     assert.match(blob, /Separate post/);
     assert.match(blob, /📝 POST/);
+    assert.doesNotMatch(blob, /"Value"/);
     assert.match(blob, /your own,/);
     assert.match(blob, /👁 See the post/);
     assert.match(blob, /✅ Launch giveaway/);
@@ -814,9 +816,11 @@ describe('wizard launch and draft integrity', () => {
     await handleWizardCallback(user, { action: 'edit', id: 'time' }, deps);
     const backNow = await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
     assert.equal(backNow.screen.meta.screen, 'wizReview');
-    await handleWizardCallback(user, { action: 'edit', id: 'post' }, deps);
+    const postEditor = await handleWizardCallback(user, { action: 'edit', id: 'post' }, deps);
+    assert.equal(postEditor.screen.meta.screen, 'wizPostEdit');
+    await handleWizardCallback(user, { action: 'edit', id: 'body' }, deps);
     const backPost = await handleWizardText(user, { text: 'Updated post' }, deps);
-    assert.equal(backPost.screen.meta.screen, 'wizReview');
+    assert.equal(backPost.screen.meta.screen, 'wizPostEdit');
 
     const schedDeps = memoryWizardDeps();
     await startCreateWizard(user, schedDeps);
@@ -887,5 +891,43 @@ describe('wizard navigation, refresh, and step labels', () => {
     connected = [{ id: 1, tgChatId: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' }];
     const refreshed = await handleWizardCallback(user, { action: 'refresh' }, deps);
     assert.match(JSON.stringify(refreshed.screen), /@memezone/);
+  });
+});
+
+describe('custom button text and draft post editor', () => {
+  test('custom text asks for the button label and accepts it', async () => {
+    const deps = memoryWizardDeps();
+    await startCreateWizard(user, deps);
+    await handleWizardCallback(user, { action: 'pick', id: '1' }, deps);
+    await handleWizardCallback(user, { action: 'next' }, deps);
+    await handleWizardText(
+      user,
+      { caption: 'Win', photo: [{ file_id: 'f', file_unique_id: 'u', width: 2, height: 2 }] },
+      deps,
+    );
+    await handleWizardCallback(user, { action: 'winners', id: '3' }, deps);
+    await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
+    const custom = await handleWizardCallback(user, { action: 'join', id: 'custom' }, deps);
+    assert.match(JSON.stringify(custom.screen), /Send the button text/);
+    const named = await handleWizardText(user, { text: 'Lucky one' }, deps);
+    assert.match(JSON.stringify(named.screen), /Button colour/);
+    const coloured = await handleWizardCallback(user, { action: 'color', id: 'blue' }, deps);
+    assert.equal(coloured.screen.meta.screen, 'wizStep7');
+    const stored = await deps.fsm.getState(user.tgId);
+    assert.equal(stored.data.joinBtnText, 'Lucky one');
+  });
+
+  test('post and button editor only offers edit post and post button', async () => {
+    const screen = renderWizPostEdit(
+      { lang: 'en' },
+      { post: { type: 'photo', text: 'Win a prize' }, joinBtnText: 'Claim', joinBtnStyle: 'blue' },
+    );
+    assert.equal(validateScreen(screen), screen);
+    const blob = JSON.stringify(screen);
+    assert.match(blob, /Edit post/);
+    assert.match(blob, /Post button/);
+    assert.doesNotMatch(blob, /Post template/);
+    assert.doesNotMatch(blob, /Gift link/);
+    assert.doesNotMatch(blob, /"Value"/);
   });
 });

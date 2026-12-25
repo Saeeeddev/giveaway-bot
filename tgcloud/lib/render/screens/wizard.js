@@ -231,6 +231,14 @@ export function renderWizStep5(first, second) {
 export function renderWizStep6(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
+  if (data.awaitingCustomJoin) {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      stepHeading(lang, 6, t(lang, 'wiz.step6a.title')),
+      paragraph(t(lang, 'wiz.step6.customPrompt')),
+    ];
+    return screenSpec('wizStep6', lang, blocks, backMenu(lang), { joinPhase: 'custom' });
+  }
   const color = data.joinPhase === 'color';
   if (color) {
     const blocks = [
@@ -422,8 +430,38 @@ function fmtWhen(value, user, lang) {
   return formatDate(ts, user && Number.isInteger(user.tzOffsetMin) ? user.tzOffsetMin : 0, lang);
 }
 
+export function renderWizPostEdit(first, second) {
+  const { user, data } = screenInput(first, second);
+  const lang = user.lang;
+  const post = data.post || {};
+  const textLen = typeof post.text === 'string' ? post.text.length : 0;
+  const media =
+    post.type && post.type !== 'text'
+      ? t(lang, post.type === 'animation' ? 'review.gif' : `review.${post.type}`, {})
+      : t(lang, 'review.textOnly');
+  const mediaSafe = media.includes('{') ? t(lang, 'review.withMedia') : media;
+  const blocks = [
+    ...errLine(lang, data.errorKey),
+    headingBlock(t(lang, 'wiz.review.postAndButton')),
+    quote(t(lang, 'wiz.postEdit.note')),
+    keyValueTable(
+      [
+        [t(lang, 'review.post'), t(lang, 'review.postOwn', { summary: t(lang, 'review.characters', { n: textLen }) })],
+        [t(lang, 'review.picture'), mediaSafe],
+        [t(lang, 'review.button'), `«${data.joinBtnText || ''}»`],
+        [t(lang, 'review.buttonColour'), data.joinBtnStyle || 'default'],
+      ],
+      { header: [t(lang, 'wiz.review.postAndButton'), '\u00a0'] },
+    ),
+    insideButtonRow([{ label: t(lang, 'wiz.postEdit.editPost'), callback: pack('wiz', 'edit', 'body') }]),
+    insideButtonRow([{ label: t(lang, 'wiz.postEdit.postButton'), callback: pack('wiz', 'edit', 'btn') }]),
+  ];
+  return screenSpec('wizPostEdit', lang, blocks, backMenu(lang));
+}
+
 export function renderWizReview(first, second) {
   const { user, data } = screenInput(first, second);
+  if (data.postEditPhase) return renderWizPostEdit(user, data);
   const lang = user.lang;
   const id = data.giveawayId ?? 0;
   const post = data.post || {};
@@ -454,7 +492,7 @@ export function renderWizReview(first, second) {
         [t(lang, 'review.picture'), mediaSafe],
         [t(lang, 'review.button'), `«${data.joinBtnText || ''}»`],
       ],
-      { header: [t(lang, 'review.postHeading'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.postHeading'), '\u00a0'] },
     ),
     keyValueTable(
       [
@@ -463,14 +501,14 @@ export function renderWizReview(first, second) {
         [t(lang, 'review.resultsTrigger'), trigger],
         [t(lang, 'review.resultsInChannel'), ricLabel(lang, data.resultsInChannel)],
       ],
-      { header: [t(lang, 'review.resultsHeading'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.resultsHeading'), '\u00a0'] },
     ),
     keyValueTable(
       [
         [t(lang, 'review.subscription'), t(lang, 'review.on')],
         [t(lang, 'review.captcha'), data.captchaOn === false ? t(lang, 'review.offLabel') : t(lang, 'review.on')],
       ],
-      { header: [t(lang, 'review.entryFilters'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.entryFilters'), '\u00a0'] },
     ),
     details(
       t(lang, 'wiz.review.off', { n: offN }),
@@ -485,7 +523,7 @@ export function renderWizReview(first, second) {
         [t(lang, 'review.dailyToken'), data.dailyTokenOn === false ? t(lang, 'review.offLabel') : t(lang, 'review.on')],
         [t(lang, 'review.friendsOnly'), data.friendsOnlyOn ? t(lang, 'review.on') : t(lang, 'review.offLabel')],
       ],
-      { header: [t(lang, 'review.tokens'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.tokens'), '\u00a0'] },
     ),
     insideButtonRow([{ label: t(lang, 'wiz.review.seePost'), callback: pack('wiz', 'preview') }]),
     insideButtonRow([
@@ -692,6 +730,7 @@ registerScreen({
 });
 reg('wizTimezone', renderWizTimezone);
 reg('wizFilters', renderWizFilters);
+reg('wizPostEdit', renderWizPostEdit);
 reg('wizReview', renderWizReview);
 reg('wizLaunchConfirm', renderWizLaunchConfirm);
 reg('wizPreview', renderWizPreview);

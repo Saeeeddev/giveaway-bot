@@ -18,14 +18,14 @@ const STYLE_SET = new Set(JOIN_BTN_STYLES);
 const RESULTS_SET = new Set(RESULTS_IN_CHANNEL);
 const END_SET = new Set(END_CONDITIONS);
 
-const DAY_SEC = 86400;
-
-/** createdAt + 90d for by_count fallback (spec §9.4; LIMITS.FALLBACK_DRAW_DAYS). */
+/** createdAt + 6 calendar months for a by_count fallback draw. */
 export function fallbackAtFrom(createdAt) {
   if (!Number.isInteger(createdAt)) {
     throw new TypeError('fallbackAtFrom expects integer unix seconds');
   }
-  return createdAt + LIMITS.FALLBACK_DRAW_DAYS * DAY_SEC;
+  const date = new Date(createdAt * 1000);
+  date.setUTCMonth(date.getUTCMonth() + LIMITS.FALLBACK_DRAW_MONTHS);
+  return Math.floor(date.getTime() / 1000);
 }
 
 function push(errors, field, errorKey) {

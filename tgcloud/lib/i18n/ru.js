@@ -29,7 +29,7 @@ const ru = {
   'errors.notAdmin':
     'Это действие доступно только администраторам.',
   'errors.alreadyJoined': 'Вы уже участвуете в этом розыгрыше.',
-  'join.participantNotice': 'Вы один из участников этого розыгрыша.',
+  'join.participantNotice': 'Вы один из участников розыгрыша #{id}.',
   'errors.finished': 'Этот розыгрыш завершён.',
   'errors.friendsOnly':
     'Этот розыгрыш только для приглашённых друзей.',
@@ -149,6 +149,7 @@ const ru = {
   'wiz.step6.presetClaimGift': 'Получить подарок',
   'wiz.step6.presetTakePart': 'Принять участие',
   'wiz.step6.customText': '✏️ Свой текст',
+  'wiz.step6.customPrompt': 'Пришлите текст кнопки, не длиннее 40 символов.',
   'wiz.step6.errJoinEmpty': 'Текст кнопки не может быть пустым.',
   'wiz.step6.errJoinTooLong':
     'Текст кнопки должен быть не длиннее 40 символов.',
@@ -215,6 +216,9 @@ const ru = {
   'wiz.review.deleteDraft': '🗑 Удалить черновик',
   'wiz.review.menu': '🏠 Меню',
   'wiz.review.previewText': 'Предпросмотр поста',
+  'wiz.postEdit.note': 'Измените пост или кнопку под ним.',
+  'wiz.postEdit.editPost': '✏️ Изменить пост',
+  'wiz.postEdit.postButton': '🔘 Кнопка поста',
   'wiz.cancelled': 'Создание розыгрыша отменено.',
   'wiz.deleted': 'Черновик удалён.',
 
@@ -227,6 +231,7 @@ const ru = {
   'review.picture': 'Изображение',
   'review.media': 'Медиа',
   'review.button': 'Кнопка',
+  'review.buttonColour': 'Цвет кнопки',
   'review.winners': 'Победители',
   'review.start': 'Старт',
   'review.resultsTrigger': 'Триггер результатов',
@@ -257,7 +262,7 @@ const ru = {
   'review.byTime': 'По времени',
   'review.byCount': 'По числу участников',
   'review.targetCount': 'Целевое число',
-  'review.fallbackNote': 'Запасной розыгрыш через 3 месяца',
+  'review.fallbackNote': 'Запасной розыгрыш через 6 месяцев',
   'review.tokenPerFriend': '+1 токен',
   'review.tokenFriend5': '5-й друг +2 ещё',
   'review.tokenFriend10': '10-й друг +5 ещё',
@@ -522,7 +527,10 @@ const ru = {
   'draw.seed': 'Раскрытая затравка: {seed}',
   'draw.resultsChannelNote': 'Результаты опубликованы в «{channel}».',
   'draw.ownerDm': 'Результаты розыгрыша #{id}',
-  'draw.winnerDm': 'Вы победили в розыгрыше #{id} в «{channel}»!',
+  'draw.winnerDm': 'Вы победили в розыгрыше #{id} в «{channel}». Победителей: {n}.',
+  'draw.ownerUsers': 'Участники: {n}',
+  'draw.ownerFake': 'Фальшивые входы: {n}',
+  'draw.ownerWinners': 'Победители',
   'draw.cancelledNotice': 'Этот розыгрыш отменён владельцем.',
 
   // --- tokens (§4.1 TOKENS; §8.8) --------------------------------------------
@@ -554,7 +562,7 @@ const ru = {
   'validate.resultsInChannel': 'Выберите, как публиковать результаты в канале.',
   'validate.endCondition': 'Выберите, подводить итоги по времени или по числу участников.',
   'validate.targetCount': 'Целевое число участников должно быть целым больше 0.',
-  'validate.fallbackAt': 'Время запасного розыгрыша через 3 месяца отсутствует или некорректно.',
+  'validate.fallbackAt': 'Время запасного розыгрыша через 6 месяцев отсутствует или некорректно.',
   'validate.endAt': 'Время итогов должно быть позже старта розыгрыша.',
   'validate.input': 'Данные розыгрыша некорректны. Проверьте черновик.',
   'validate.version': 'Этот розыгрыш уже обновили в другом месте. Обновите экран и попробуйте снова.',

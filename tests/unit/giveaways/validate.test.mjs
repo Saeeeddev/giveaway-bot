@@ -99,9 +99,10 @@ describe('create validation', () => {
     assert.ok(errFields(validateCreate(baseCreate({ joinBtnStyle: 'purple' }))).includes('joinBtnStyle'));
   });
 
-  test('by_count requires targetCount > 0 and fallbackAt = created+90d', () => {
+  test('by_count requires targetCount > 0 and fallbackAt = created+6 months', () => {
     const expected = fallbackAtFrom(CREATED);
-    assert.equal(expected, CREATED + 90 * 86400);
+    assert.equal(expected > CREATED + 170 * 86400, true);
+    assert.equal(expected < CREATED + 190 * 86400, true);
     const missingTarget = validateCreate(
       baseCreate({ endCondition: 'by_count', fallbackAt: expected, targetCount: 0 }),
     );

@@ -36,6 +36,7 @@ Every task must append its status here. Never edit or delete past entries.
 | results-step-ui | done — Results, participant count, and results time screens match the reference prompts, quotes, and buttons | 2026-12-25 | Count screen shows the 90-day fallback date; time screen lists 30.09 18:00, tomorrow 18:00, and in 3 days; 480 tests; see details below. |
 | winners-row-layout | done — Winners shows 1 3 5 10 on the first row and 20 30 50 on the second; participant counts 100 500 1000 5000 share one row | 2026-12-25 | Inside-box rows now allow Telegram’s 1–8 buttons, so the reference four-button rows render; 480 tests; see details below. |
 | stretch-inside-buttons | done — multi-button inside rows stretch across the message bubble like the reference wizard screens | 2026-12-25 | Rich button rows omit align, which Telegram draws full-width; 480 tests; see details below. |
+| draft-results-custom-text | done — custom button text asks for a label, draft tables drop the Value header, and results show winners, owner counts, and giveaway ids | 2026-12-25 | Count endings fall back after 6 months; fake device/IP joins are counted; 482 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1708,3 +1709,17 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Winners `1 3 5 10` and `20 30 50` now fill the row instead of sitting as small centered pills.
 
 **Gates:** `npm run test-unit` 480 pass / 0 fail; `npm run i18n-parity` en=471 fa=471 ru=471; `npm run import-lint` green (104 modules); Mini App gzip JS 78101 ≤ 153600.
+
+### draft-results-custom-text — 2026-12-25
+
+**Done:**
+- Custom text on the button step asks the owner to send a label, and typed button text is accepted on that step.
+- Draft tables keep each item value and drop the `Value` header. Post and button opens an editor with Edit post and Post button.
+- The participant notice names the giveaway id. Channel results list only the winners. The owner sees participant count, fake-entry count, and clickable winner Telegram ids. Winners get a notice with the giveaway id and channel.
+- A participant-count ending draws as soon as the count is reached, and otherwise draws 6 months after the count is chosen. Rejected duplicate device or IP joins increment `fake_entries_count`.
+
+**DECISION:** Spec §9.4 used a 90-day fallback. The owner asked for 6 months from the day the count ending is chosen. `fallbackAtFrom` now adds 6 calendar months.
+
+**DECISION:** Channel results previously included the draw fingerprint and settings. The owner asked those posts to show only the winners.
+
+**Gates:** `npm run test-unit` 482 pass / 0 fail; `npm run i18n-parity` en=479 fa=479 ru=479; `npm run import-lint` green (104 modules); Mini App gzip JS 78378 ≤ 153600.

@@ -177,6 +177,10 @@ function phaseBackState(state, now) {
     data.awaitingCustomJoin = false;
     return { ...state, data, updatedAt: now };
   }
+  if (state.step === 'review' && data.postEditPhase) {
+    data.postEditPhase = false;
+    return { ...state, data, updatedAt: now };
+  }
   if (state.step === 'step6' && data.joinPhase === 'color') {
     data.joinPhase = 'text';
     return { ...state, data, updatedAt: now };
@@ -536,15 +540,13 @@ async function maybePersistReview(user, applied, deps) {
 
 function draftSchedule(data) {
   let createdAt = Number.isInteger(data.createdAt) ? data.createdAt : null;
-  if (
-    createdAt == null &&
-    data.endCondition === 'by_count' &&
-    Number.isInteger(data.fallbackAt)
-  ) {
-    createdAt = data.fallbackAt - LIMITS.FALLBACK_DRAW_DAYS * 86400;
-  }
   if (createdAt == null) createdAt = data.nowUnix;
-  const fallbackAt = data.endCondition === 'by_count' ? fallbackAtFrom(createdAt) : null;
+  const fallbackAt =
+    data.endCondition === 'by_count'
+      ? Number.isInteger(data.fallbackAt)
+        ? data.fallbackAt
+        : fallbackAtFrom(createdAt)
+      : null;
   return { createdAt, fallbackAt };
 }
 

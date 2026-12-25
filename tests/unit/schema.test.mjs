@@ -95,6 +95,7 @@ const EXPECTED_TABLES = {
       "drawState: json('draw_state')",
       "drawRetryAt: integer('draw_retry_at')",
       "participantsCount: integer('participants_count').notNull().default(0)",
+      "fakeEntriesCount: integer('fake_entries_count').notNull().default(0)",
       "tokensCount: integer('tokens_count').notNull().default(0)",
       "version: integer('version').notNull().default(0)",
       "createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)",

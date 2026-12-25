@@ -18,7 +18,7 @@ export const LIMITS = Object.freeze({
   CAPTCHA_MAX_ATTEMPTS: 5, // captcha attempts before lockout (spec §8.10; §20 D10)
   CAPTCHA_COOLDOWN_SEC: 600, // 10-minute captcha cooldown after max attempts (spec §8.10; §20 D10)
   DAILY_TOKEN_WINDOW_SEC: 86400, // 24-hour day length for daily-token windows (spec §8.8; §20 D12)
-  FALLBACK_DRAW_DAYS: 90, // by_count fallback draw after 90 days (3 months; spec §9.4; §20 note)
+  FALLBACK_DRAW_MONTHS: 6, // by_count fallback draw after 6 calendar months
   POST_TEXT_MAX: 4096, // max giveaway post text length (spec §16; Bot API text cap)
   DRAW_PAGE_SIZE: 5000, // participant ids paged per draw run (spec §9.2)
   VERIFY_WINNERS_BATCH: 25, // provisional winners verified per task run (spec §9.5; L3 self-chain)
