@@ -324,7 +324,8 @@ describe('K-05 n < k', () => {
     await runVerifyWinners({ giveawayId: 6005 }, deps);
     const published = await runPublishResults({ giveawayId: 6005 }, deps);
     const text = collect(published.screen).join('\n');
-    assert.match(text, /fewer participants than winners/);
+    assert.match(text, /@u/);
+    assert.doesNotMatch(text, /fewer participants than winners/);
     assert.equal(giveaway.status, 'finished');
   });
 });
@@ -381,9 +382,10 @@ describe('K-06 verifyWinners 1000 / 40 runs / 2 redrawn', () => {
 
     const pub = await runPublishResults({ giveawayId: 6006 }, deps);
     const text = collect(pub.screen).join('\n');
-    assert.match(text, /Redrawn for 2 removed winners/);
-    assert.match(text, new RegExp(giveaway.drawState.commitHash));
-    assert.match(text, new RegExp(SEED));
+    assert.match(text, /@u/);
+    assert.doesNotMatch(text, /Redrawn for 2 removed winners/);
+    assert.doesNotMatch(text, new RegExp(giveaway.drawState.commitHash));
+    assert.doesNotMatch(text, new RegExp(SEED));
   });
 
   test('continuation first-k matches fisherYatesSample', () => {
@@ -585,9 +587,26 @@ describe('F-07 results publish modes + winner/owner DMs', () => {
       },
     );
     const text = collect(screen).join('\n');
-    assert.match(text, /Commit hash/);
-    assert.match(text, /Revealed seed/);
+    assert.match(text, /@alice/);
+    assert.doesNotMatch(text, /Commit hash/);
+    assert.doesNotMatch(text, /Revealed seed/);
     validateScreen(screen);
+    const owner = renderResults(
+      { lang: 'en', tgId: 1 },
+      {
+        id: 1,
+        variant: 'owner',
+        participantsCount: 4,
+        fakeEntriesCount: 2,
+        winners: [{ rank: 1, verified: 1, user: { username: 'alice', tgId: 11 } }],
+      },
+    );
+    const ownerText = collect(owner).join('\n');
+    assert.match(ownerText, /Participants: 4/);
+    assert.match(ownerText, /Fake entries: 2/);
+    assert.match(ownerText, /11/);
+    assert.match(JSON.stringify(owner), /tg:\/\/user\?id=11/);
+    validateScreen(owner);
   });
 });
 

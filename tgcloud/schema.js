@@ -65,7 +65,7 @@ export const giveaways = table('giveaways', {
   endCondition: text('end_condition').notNull().default('by_time'),  // 'by_time' | 'by_count'
   endAt: integer('end_at'),                                // unix seconds (by_time)
   targetCount: integer('target_count'),                     // by_count
-  fallbackAt: integer('fallback_at'),                       // created+90d for by_count giveaways (L1/§9.4)
+  fallbackAt: integer('fallback_at'),                       // created+6 months for by_count giveaways
   resultsInChannel: text('results_in_channel').notNull().default('separate_post'), // 'separate_post' | 'reply_to_post' | 'edit_original'
   // filters
   captchaOn: boolean('captcha_on').notNull().default(true),
@@ -84,6 +84,7 @@ export const giveaways = table('giveaways', {
   drawState: json('draw_state'),                             // §9: { phase, seed, commitHash, startedAt }
   drawRetryAt: integer('draw_retry_at'),                      // unix seconds of the last verifying-claim (retry grace, §9.1)
   participantsCount: integer('participants_count').notNull().default(0), // denormalized counter
+  fakeEntriesCount: integer('fake_entries_count').notNull().default(0), // rejected duplicate device/IP joins
   tokensCount: integer('tokens_count').notNull().default(0),           // denormalized counter
   version: integer('version').notNull().default(0),          // optimistic locking for edits (§8.7)
   createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),

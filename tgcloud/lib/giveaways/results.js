@@ -2,13 +2,8 @@
 
 import { KEYS } from '../config.js';
 import { t } from '../i18n/t.js';
-import { headingBlock } from '../render/banner.js';
-import { allSettings } from '../render/details.js';
-import { winnersTable } from '../render/table.js';
 import { SCREEN_LANGS, registerScreen } from '../render/screens/catalog.js';
 import { paragraph, screenInput, screenSpec } from '../render/screens/_blocks.js';
-import { settingsTableBlocks } from '../render/screens/owner.js';
-import { postBlocks } from './post.js';
 import { isWinnerVerified } from './verify.js';
 
 export const RESULTS_MODES = Object.freeze({
@@ -32,6 +27,12 @@ function mention(user) {
   if (user.username) return `@${user.username}`;
   if (user.tgId) return `tg://user?id=${user.tgId}`;
   return String(user.id ?? '');
+}
+
+function winnerIdLink(user) {
+  const tgId = user && user.tgId;
+  if (!tgId) return '—';
+  return { text: [{ type: 'url', text: String(tgId), url: `tg://user?id=${tgId}` }] };
 }
 
 function keptWinners(winners) {
@@ -91,50 +92,23 @@ function fixturesFor(over = {}) {
 export function renderResults(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
-  const id = data.id ?? data.giveawayId;
-  const channel = channelLabel(data.channel);
-  const drawState = data.drawState || {};
-  const n = Number.isInteger(drawState.n) ? drawState.n : data.participantsCount || 0;
   const winners = keptWinners(data.winners);
   const variant = data.variant || 'channel';
-  const tableMax = variant === 'owner' ? 1000 : 20;
 
-  const rows = winners.map((row) => [String(row.rank), mention(row.user)]);
-  const table = winnersTable(rows, {
-    max: tableMax,
-    moreText: (count) => t(lang, 'results.more', { n: count }),
-    header: [t(lang, 'draw.rank'), t(lang, 'draw.winner')],
-    striped: true,
-  });
+  if (variant !== 'owner') {
+    const blocks = winners.map((row) => paragraph(mention(row.user)));
+    if (blocks.length === 0) blocks.push(paragraph('—'));
+    return screenSpec('results', lang, blocks, null);
+  }
 
+  const n = Number.isInteger(data.participantsCount) ? data.participantsCount : 0;
+  const fake = Number.isInteger(data.fakeEntriesCount) ? data.fakeEntriesCount : 0;
   const blocks = [
-    headingBlock(t(lang, variant === 'owner' ? 'draw.ownerDm' : 'draw.resultsTitle', { id })),
-    paragraph(t(lang, 'draw.resultsIntro', { id, channel })),
-    paragraph(t(lang, 'draw.participants', { n })),
+    paragraph(t(lang, 'draw.ownerUsers', { n })),
+    paragraph(t(lang, 'draw.ownerFake', { n: fake })),
+    paragraph(t(lang, 'draw.ownerWinners')),
+    ...winners.map((row) => paragraph(winnerIdLink(row.user))),
   ];
-  if (drawState.fewerParticipants) {
-    blocks.push(paragraph(t(lang, 'draw.fewerParticipants', { n })));
-  }
-  if (Number.isInteger(drawState.redrawn) && drawState.redrawn > 0) {
-    blocks.push(paragraph(t(lang, 'draw.redrawn', { n: drawState.redrawn })));
-  }
-  blocks.push(table);
-  blocks.push(headingBlock(t(lang, 'draw.fingerprint'), { level: 2 }));
-  blocks.push(paragraph(t(lang, 'draw.commitHash', { hash: drawState.commitHash || '' })));
-  blocks.push(paragraph(t(lang, 'draw.seed', { seed: drawState.seed || '' })));
-  if (variant === 'channel') {
-    blocks.push(paragraph(t(lang, 'draw.resultsChannelNote', { channel })));
-  }
-  blocks.push(allSettings(t(lang, 'manage.allSettings'), settingsTableBlocks(lang, data)));
-
-  if (variant === 'edit' && data.postMedia) {
-    const media = postBlocks({
-      type: data.postMedia.type,
-      file_id: data.postMedia.file_id,
-      text: '',
-    });
-    return screenSpec('results', lang, [...media, ...blocks], null);
-  }
   return screenSpec('results', lang, blocks, null);
 }
 
@@ -143,7 +117,8 @@ export function renderWinnerDm(first, second) {
   const lang = user.lang;
   const id = data.id ?? data.giveawayId;
   const channel = channelLabel(data.channel);
-  return screenSpec('winnerDm', lang, [paragraph(t(lang, 'draw.winnerDm', { id, channel }))], null);
+  const n = Number.isInteger(data.winnerCount) ? data.winnerCount : 0;
+  return screenSpec('winnerDm', lang, [paragraph(t(lang, 'draw.winnerDm', { id, channel, n }))], null);
 }
 
 export function planPublishMode(giveaway) {

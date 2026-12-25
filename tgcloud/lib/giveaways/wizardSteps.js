@@ -124,8 +124,16 @@ const step3 = defineStep({
       return withError(data, arg.errorKey || 'wiz.step3.errEmpty');
     }
     if (arg && arg.op === 'post' && arg.post) {
-      if (data.editReturn === 'review') {
-        return { data: { post: arg.post, editReturn: null, errorKey: null }, next: 'review' };
+      if (data.editReturn === 'review' || data.editReturn === 'postedit') {
+        return {
+          data: {
+            post: arg.post,
+            editReturn: null,
+            postEditPhase: data.editReturn === 'postedit',
+            errorKey: null,
+          },
+          next: 'review',
+        };
       }
       return { data: { post: arg.post, errorKey: null }, next: true };
     }
@@ -212,14 +220,12 @@ const step5 = defineStep({
 const step6 = defineStep({
   render: renderBound(renderWizStep6),
   onText(data, text) {
-    if (data.awaitingCustomJoin) {
-      const parsed = parseJoinButtonText(text);
-      if (parsed.errorKey) return withError(data, parsed.errorKey);
-      return {
-        data: { joinBtnText: parsed.value, awaitingCustomJoin: false, joinPhase: 'color', errorKey: null },
-      };
-    }
-    return withError(data, 'wiz.step6.errJoinEmpty');
+    if (data.joinPhase === 'color') return withError(data, 'wiz.step6.errJoinEmpty');
+    const parsed = parseJoinButtonText(text);
+    if (parsed.errorKey) return withError(data, parsed.errorKey);
+    return {
+      data: { joinBtnText: parsed.value, awaitingCustomJoin: false, joinPhase: 'color', errorKey: null },
+    };
   },
   onCallback(data, arg) {
     const op = arg && arg.op ? arg.op : null;
@@ -228,6 +234,19 @@ const step6 = defineStep({
       const style = op === 'color' ? id : id;
       if (!['green', 'blue', 'red', 'default'].includes(style)) {
         return withError(data, 'wiz.step6.errJoinEmpty');
+      }
+      if (data.editReturn === 'postedit' || data.editReturn === 'review') {
+        return {
+          data: {
+            joinBtnStyle: style,
+            joinPhase: 'text',
+            awaitingCustomJoin: false,
+            postEditPhase: data.editReturn === 'postedit',
+            editReturn: null,
+            errorKey: null,
+          },
+          next: 'review',
+        };
       }
       return { data: { joinBtnStyle: style, joinPhase: 'text', errorKey: null }, next: true };
     }
@@ -254,6 +273,7 @@ const step7 = defineStep({
         data: {
           endCondition: 'by_count',
           targetCount: n,
+          createdAt: data.nowUnix || 0,
           fallbackAt: fallbackAtFrom(data.nowUnix || 0),
           resultsPhase: 'channel',
           errorKey: null,
@@ -296,6 +316,7 @@ const step7 = defineStep({
         data: {
           endCondition: 'by_count',
           targetCount: n,
+          createdAt: data.nowUnix || 0,
           fallbackAt: fallbackAtFrom(data.nowUnix || 0),
           resultsPhase: 'channel',
           errorKey: null,
@@ -382,7 +403,22 @@ const review = defineStep({
       return { data: { awaitingSchedule: true, editReturn: 'review' }, next: 'step5' };
     }
     if (op === 'edit' && id === 'post') {
-      return { data: { editReturn: 'review' }, next: 'step3' };
+      return { data: { postEditPhase: true, errorKey: null } };
+    }
+    if (data.postEditPhase && op === 'edit' && id === 'body') {
+      return { data: { editReturn: 'postedit', postEditPhase: true, errorKey: null }, next: 'step3' };
+    }
+    if (data.postEditPhase && op === 'edit' && id === 'btn') {
+      return {
+        data: {
+          editReturn: 'postedit',
+          postEditPhase: true,
+          joinPhase: 'text',
+          awaitingCustomJoin: false,
+          errorKey: null,
+        },
+        next: 'step6',
+      };
     }
     if (op === 'delete') return { deleteDraft: true };
     return {};

@@ -29,7 +29,7 @@ const fa = {
   'errors.notAdmin':
     'این عملیات فقط برای مدیران در دسترس است.',
   'errors.alreadyJoined': 'شما قبلاً در این قرعه‌کشی شرکت کرده‌اید.',
-  'join.participantNotice': 'شما یکی از شرکت‌کنندگان این قرعه‌کشی هستید.',
+  'join.participantNotice': 'شما یکی از شرکت‌کنندگان قرعه‌کشی #{id} هستید.',
   'errors.finished': 'این قرعه‌کشی به پایان رسیده است.',
   'errors.friendsOnly':
     'این قرعه‌کشی فقط برای دوستان دعوت‌شده است.',
@@ -150,6 +150,7 @@ const fa = {
   'wiz.step6.presetClaimGift': 'دریافت هدیه',
   'wiz.step6.presetTakePart': 'شرکت کن',
   'wiz.step6.customText': '✏️ متن دلخواه',
+  'wiz.step6.customPrompt': 'متن دکمه را بفرستید، حداکثر ۴۰ نویسه.',
   'wiz.step6.errJoinEmpty': 'متن دکمه نمی‌تواند خالی باشد.',
   'wiz.step6.errJoinTooLong':
     'متن دکمه باید ۴۰ نویسه یا کمتر باشد.',
@@ -216,6 +217,9 @@ const fa = {
   'wiz.review.deleteDraft': '🗑 حذف پیش‌نویس',
   'wiz.review.menu': '🏠 منو',
   'wiz.review.previewText': 'پیش‌نمایش پست',
+  'wiz.postEdit.note': 'پست یا دکمه زیر آن را ویرایش کنید.',
+  'wiz.postEdit.editPost': '✏️ ویرایش پست',
+  'wiz.postEdit.postButton': '🔘 دکمه پست',
   'wiz.cancelled': 'ساخت قرعه‌کشی لغو شد.',
   'wiz.deleted': 'پیش‌نویس حذف شد.',
 
@@ -228,6 +232,7 @@ const fa = {
   'review.picture': 'تصویر',
   'review.media': 'رسانه',
   'review.button': 'دکمه',
+  'review.buttonColour': 'رنگ دکمه',
   'review.winners': 'برندگان',
   'review.start': 'شروع',
   'review.resultsTrigger': 'محرک نتایج',
@@ -258,7 +263,7 @@ const fa = {
   'review.byTime': 'بر اساس زمان',
   'review.byCount': 'بر اساس تعداد شرکت‌کنندگان',
   'review.targetCount': 'تعداد هدف',
-  'review.fallbackNote': 'قرعه‌کشی جایگزین پس از ۳ ماه',
+  'review.fallbackNote': 'قرعه‌کشی جایگزین پس از ۶ ماه',
   'review.tokenPerFriend': '+۱ توکن',
   'review.tokenFriend5': 'دوست پنجم +۲ بیشتر',
   'review.tokenFriend10': 'دوست دهم +۵ بیشتر',
@@ -525,7 +530,10 @@ const fa = {
   'draw.seed': 'بذر افشاشده: {seed}',
   'draw.resultsChannelNote': 'نتایج در «{channel}» منتشر شد.',
   'draw.ownerDm': 'نتایج قرعه‌کشی #{id}',
-  'draw.winnerDm': 'شما برنده قرعه‌کشی #{id} در «{channel}» شدید!',
+  'draw.winnerDm': 'شما در قرعه‌کشی #{id} در «{channel}» برنده شدید. برنده‌ها: {n}.',
+  'draw.ownerUsers': 'شرکت‌کنندگان: {n}',
+  'draw.ownerFake': 'ورودهای جعلی: {n}',
+  'draw.ownerWinners': 'برندگان',
   'draw.cancelledNotice':
     'این قرعه‌کشی توسط صاحب آن لغو شد.',
 
@@ -558,7 +566,7 @@ const fa = {
   'validate.resultsInChannel': 'نحوه انتشار نتایج در کانال را انتخاب کنید.',
   'validate.endCondition': 'انتخاب کنید نتایج بر اساس زمان یا تعداد شرکت‌کننده اعلام شود.',
   'validate.targetCount': 'هدف تعداد شرکت‌کننده باید عددی صحیح بزرگ‌تر از ۰ باشد.',
-  'validate.fallbackAt': 'زمان قرعه‌کشی جایگزین ۳ ماهه موجود نیست یا معتبر نیست.',
+  'validate.fallbackAt': 'زمان قرعه‌کشی جایگزین ۶ ماهه موجود نیست یا معتبر نیست.',
   'validate.endAt': 'زمان اعلام نتایج باید بعد از شروع قرعه‌کشی باشد.',
   'validate.input': 'اطلاعات این قرعه‌کشی معتبر نیست. لطفاً پیش‌نویس را بررسی کنید.',
   'validate.version': 'این قرعه‌کشی جای دیگری به‌روز شده است. صفحه را تازه کنید و دوباره تلاش کنید.',

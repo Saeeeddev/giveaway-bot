@@ -44,6 +44,19 @@ async function claimJoinIdentity(giveawayId, userId, raw, keyFor, deps) {
   if (String(owner) !== String(userId)) throw joinError(JOIN_CODES.DUPLICATE_ENTRY);
 }
 
+async function noteFakeEntry(giveaway, deps) {
+  const next = (Number.isInteger(giveaway.fakeEntriesCount) ? giveaway.fakeEntriesCount : 0) + 1;
+  giveaway.fakeEntriesCount = next;
+  if (typeof deps.updateGiveaway !== 'function') return;
+  try {
+    await deps.updateGiveaway(giveaway.id, { fakeEntriesCount: next });
+  } catch {
+    if (deps.kv && typeof deps.kv.incr === 'function') {
+      await deps.kv.incr(KEYS.errKey('fake-entry'), 1);
+    }
+  }
+}
+
 async function notifyParticipant(user, giveaway, deps) {
   const chatId = Number.isFinite(user.tgId) ? user.tgId : user.id;
   if (!chatId || !deps.api || typeof deps.api.sendMessage !== 'function') return;
@@ -55,7 +68,7 @@ async function notifyParticipant(user, giveaway, deps) {
   try {
     await deps.api.sendMessage({
       chat_id: chatId,
-      text: t(user.lang || 'en', 'join.participantNotice'),
+      text: t(user.lang || 'en', 'join.participantNotice', { id: giveaway.id }),
     });
   } catch {
     if (deps.kv && typeof deps.kv.delete === 'function') await deps.kv.delete(claim);
@@ -312,8 +325,15 @@ export async function handleJoinGiveaway(input, ctx, deps) {
   throwJoin(eligibility, user.lang);
 
   const deviceId = typeof input.deviceId === 'string' ? input.deviceId.trim().slice(0, 80) : '';
-  await claimJoinIdentity(giveawayId, user.id, deviceId, KEYS.spamDeviceKey, deps);
-  await claimJoinIdentity(giveawayId, user.id, clientIp(ctx), KEYS.spamIpKey, deps);
+  try {
+    await claimJoinIdentity(giveawayId, user.id, deviceId, KEYS.spamDeviceKey, deps);
+    await claimJoinIdentity(giveawayId, user.id, clientIp(ctx), KEYS.spamIpKey, deps);
+  } catch (error) {
+    if (error && error.code === JOIN_CODES.DUPLICATE_ENTRY) {
+      await noteFakeEntry(giveaway, deps);
+    }
+    throw error;
+  }
 
   const lockKey = KEYS.lockJoinKey(giveawayId, user.id);
   let lockHeld = false;

@@ -343,7 +343,7 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
     assert.equal(deps.sentMessages.length, 1);
     assert.equal(deps.sentMessages[0].chat_id, 501);
-    assert.equal(deps.sentMessages[0].text, 'You are one of the participants in this giveaway.');
+    assert.equal(deps.sentMessages[0].text, 'You are one of the participants in giveaway #2908.');
     try {
       await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
     } catch {
@@ -568,6 +568,7 @@ describe('E-07 claimDailyToken', () => {
     }
     assert.equal(code, JOIN_CODES.DUPLICATE_ENTRY);
     assert.equal(deps.participants.length, 1);
+    assert.equal(gw.fakeEntriesCount, 1);
   });
 
   test('participantsCount recovers if kv counter reset to 1 while db count > 0', async () => {
