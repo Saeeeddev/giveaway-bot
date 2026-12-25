@@ -50,6 +50,8 @@ function memoryJoinDeps(extra = {}) {
   const giveaways = extra.giveaways || [];
   const chatMembers = extra.chatMembers || {};
   const getChatMemberCalls = [];
+  const sentMessages = [];
+  const depsRef = { sentMessages };
 
   return {
     now: () => extra.nowUnix ?? NOW,
@@ -102,12 +104,17 @@ function memoryJoinDeps(extra = {}) {
         ledger.push(row);
       },
     },
+    sentMessages,
     api: {
       async getChatMember(params) {
         getChatMemberCalls.push(params);
         const hit = chatMembers[`${params.user_id}:${params.chat_id}`];
         if (!hit) return { status: 'left' };
         return hit;
+      },
+      async sendMessage(params) {
+        depsRef.sentMessages.push(params);
+        return { message_id: depsRef.sentMessages.length };
       },
     },
     async upsertUser(from) {
@@ -328,6 +335,21 @@ describe('E-02 / E-03 / E-04 joinGiveaway', () => {
     assert.equal(code, JOIN_CODES.ALREADY_JOINED);
     assert.equal(deps.participants.length, 1);
     assert.equal(deps.ledger.length, 1);
+  });
+
+  test('successful join messages the user that they are a participant', async () => {
+    const gw = runningGw({ requiredChannels: [], captchaOn: false });
+    const deps = memoryJoinDeps({ giveaways: [gw] });
+    await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    assert.equal(deps.sentMessages.length, 1);
+    assert.equal(deps.sentMessages[0].chat_id, 501);
+    assert.equal(deps.sentMessages[0].text, 'You are one of the participants in this giveaway.');
+    try {
+      await handleJoinGiveaway({ giveawayId: 2908 }, ctx(), deps);
+    } catch {
+      // second join is rejected; the notice stays a single send
+    }
+    assert.equal(deps.sentMessages.length, 1);
   });
 
   test('in-flight lock rejects a concurrent duplicate join', async () => {

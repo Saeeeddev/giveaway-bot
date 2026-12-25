@@ -125,6 +125,60 @@ export function parseDateTimePhrase(text, lang, tzOffsetMin, nowUnix) {
   const phrase = normalizePhrase(text);
   if (!phrase) return failDate(PARSE_ERROR_KEYS.dateFormat);
 
+  // --- in N hours ----------------------------------------------------------
+  let hoursToken = null;
+  let hoursMatch = /^in ([+-]?\d+) hours?$/.exec(phrase);
+  if (hoursMatch) {
+    hoursToken = hoursMatch[1];
+  } else {
+    hoursMatch = /^через ([+-]?\d+) (?:час|часа|часов)$/u.exec(phrase);
+    if (hoursMatch) {
+      hoursToken = hoursMatch[1];
+    } else {
+      hoursMatch =
+        /^([+-]?\d+) ساعت (?:دیگر|بعد)$/u.exec(phrase) ||
+        /^(?:در|تا) ([+-]?\d+) ساعت(?:\s+دیگر)?$/u.exec(phrase);
+      if (hoursMatch) hoursToken = hoursMatch[1];
+    }
+  }
+  if (hoursToken !== null) {
+    const hours = Number(hoursToken);
+    if (!Number.isFinite(hours) || hours <= 0) return failDate(PARSE_ERROR_KEYS.datePast);
+    if (!Number.isSafeInteger(hours)) return failDate(PARSE_ERROR_KEYS.dateOverflow);
+    const delta = hours * 3600;
+    if (!Number.isSafeInteger(delta)) return failDate(PARSE_ERROR_KEYS.dateOverflow);
+    const unix = nowUnix + delta;
+    if (!Number.isSafeInteger(unix) || unix > MAX_UNIX_SECONDS) {
+      return failDate(PARSE_ERROR_KEYS.dateOverflow);
+    }
+    if (unix <= nowUnix) return failDate(PARSE_ERROR_KEYS.datePast);
+    return { unix, errorKey: null };
+  }
+
+  // --- bare HH:MM (today, or tomorrow if that time already passed) ----------
+  const bareTime = /^(?:(?:at|в|ساعت) )?(\d{1,2}:\d{1,2})$/u.exec(phrase);
+  if (bareTime) {
+    const time = parseTimeToken(bareTime[1]);
+    if (time.errorKey) return failDate(time.errorKey);
+    const today = localDateParts(nowUnix, tzOffsetMin);
+    try {
+      let unix = localToUnix(
+        { year: today.year, month: today.month, day: today.day, hour: time.hour, minute: time.minute },
+        tzOffsetMin,
+      );
+      if (unix <= nowUnix) {
+        const next = nextLocalDay(today);
+        unix = localToUnix(
+          { year: next.year, month: next.month, day: next.day, hour: time.hour, minute: time.minute },
+          tzOffsetMin,
+        );
+      }
+      return { unix, errorKey: null };
+    } catch {
+      return failDate(PARSE_ERROR_KEYS.dateOverflow);
+    }
+  }
+
   // --- in N days -----------------------------------------------------------
   let daysToken = null;
   let inMatch = /^in ([+-]?\d+) days?$/.exec(phrase);

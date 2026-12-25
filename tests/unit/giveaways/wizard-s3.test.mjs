@@ -23,6 +23,7 @@ import {
   renderWizStep1,
   renderWizStep4,
   renderWizStep5,
+  renderWizStep6,
 } from '../../../tgcloud/lib/render/screens/wizard.js';
 import { WIZARD_TTL_SEC, isExpired } from '../../../tgcloud/lib/fsm/wizard.js';
 import { createSendLayer, toInputRichBlocks } from '../../../tgcloud/lib/telegram/send.js';
@@ -189,7 +190,61 @@ describe('wizard screens F-02 presets', () => {
     assert.match(blob, /5th friend \+2 more/);
     assert.match(blob, /10th friend \+5 more/);
     assert.match(blob, /Separate post/);
+    assert.match(blob, /📝 POST/);
+    assert.match(blob, /your own,/);
+    assert.match(blob, /👁 See the post/);
+    assert.match(blob, /✅ Launch giveaway/);
+    assert.match(blob, /🎁 Daily token: on/);
+    assert.match(blob, /👥 Friends only: off/);
     assert.equal(review.replyMarkup.inline_keyboard[0][0].style, 'danger');
+    assert.match(review.replyMarkup.inline_keyboard[0][1].text, /Menu/);
+    const launch = review.blocks.find((b) => b.type === 'buttons' && JSON.stringify(b).includes('Launch giveaway'));
+    assert.equal(launch.rows[0][0].style, 'success');
+    const daily = review.blocks.find((b) => b.type === 'buttons' && JSON.stringify(b).includes('Daily token'));
+    assert.equal(daily.rows[0][0].style, 'success');
+    const friends = review.blocks.find((b) => b.type === 'buttons' && JSON.stringify(b).includes('Friends only'));
+    assert.equal(friends.rows[0][0].style, 'danger');
+  });
+
+  test('start, schedule, button, and colour screens match the wizard layout', () => {
+    const start = renderWizStep5({ lang: 'en' }, {});
+    assert.equal(validateScreen(start), start);
+    const startBlob = JSON.stringify(start);
+    assert.match(startBlob, /right after launch or at a set time/);
+    assert.match(startBlob, /🚀 Right away/);
+    assert.match(startBlob, /🗓 Schedule/);
+    const startButtons = start.blocks.filter((b) => b.type === 'buttons');
+    assert.equal(startButtons[0].rows[0][0].style, 'success');
+    assert.equal(startButtons[1].rows[0][0].style, 'primary');
+
+    const schedule = renderWizStep5({ lang: 'en' }, { awaitingSchedule: true, tzOffsetMin: 210 });
+    assert.equal(validateScreen(schedule), schedule);
+    const scheduleBlob = JSON.stringify(schedule);
+    assert.match(scheduleBlob, /Posting time/);
+    assert.match(scheduleBlob, /18:00/);
+    assert.match(scheduleBlob, /25.09 18:00/);
+    assert.match(scheduleBlob, /tomorrow 18:00/);
+    assert.match(scheduleBlob, /in 2 hours/);
+    assert.match(scheduleBlob, /In 1 hour/);
+    assert.match(scheduleBlob, /Tomorrow at 18:00/);
+
+    const button = renderWizStep6({ lang: 'en' }, { joinPhase: 'text' });
+    assert.equal(validateScreen(button), button);
+    const buttonBlob = JSON.stringify(button);
+    assert.match(buttonBlob, /up to 40 characters/);
+    assert.match(buttonBlob, /number of participants/);
+    assert.match(buttonBlob, /Claim the gift/);
+    assert.match(buttonBlob, /Custom text/);
+
+    const colour = renderWizStep6({ lang: 'en' }, { joinPhase: 'color' });
+    assert.equal(validateScreen(colour), colour);
+    const colourBlob = JSON.stringify(colour);
+    assert.match(colourBlob, /Button colour/);
+    assert.match(colourBlob, /colour the whole button/);
+    const colourButtons = colour.blocks.filter((b) => b.type === 'buttons');
+    assert.equal(colourButtons[0].rows[0][0].style, 'success');
+    assert.equal(colourButtons[1].rows[0][0].style, 'primary');
+    assert.equal(colourButtons[2].rows[0][0].style, 'danger');
   });
 });
 
@@ -676,7 +731,23 @@ describe('wizard launch and draft integrity', () => {
     const step1 = renderWizStep1({ lang: 'en' }, { botUsername: 'mybot' });
     assert.match(JSON.stringify(step1.replyMarkup), /startchannel/);
     const step5 = renderWizStep5({ lang: 'en' }, { awaitingSchedule: true, tzOffsetMin: 210 });
-    assert.match(JSON.stringify(step5), /30\.09 18:00/);
+    assert.match(JSON.stringify(step5), /tomorrow 18:00/);
+    assert.match(JSON.stringify(step5), /in 2 hours/);
+
+    const clockUser = { ...user, tzOffsetMin: null };
+    const clockDeps = memoryWizardDeps();
+    await startCreateWizard(clockUser, clockDeps);
+    await handleWizardCallback(clockUser, { action: 'pick', id: '1' }, clockDeps);
+    await handleWizardCallback(clockUser, { action: 'next' }, clockDeps);
+    await handleWizardText(clockUser, { text: 'Hi' }, clockDeps);
+    await handleWizardCallback(clockUser, { action: 'winners', id: '1' }, clockDeps);
+    const askClock = await handleWizardCallback(clockUser, { action: 'start', id: 'sched' }, clockDeps);
+    assert.equal(askClock.screen.meta.screen, 'wizTimezone');
+    const afterClock = await handleWizardText(clockUser, { text: '14:30' }, clockDeps);
+    assert.equal(afterClock.screen.meta.screen, 'wizStep5');
+    assert.match(JSON.stringify(afterClock.screen), /Posting time/);
+    const picked = await handleWizardCallback(clockUser, { action: 'tmr', id: '1800' }, clockDeps);
+    assert.equal(picked.screen.meta.screen, 'wizStep6');
     const posted = renderWizPosted({ lang: 'en' }, { giveawayId: 1, channel: { tgChatId: -100999888 }, publishedMessageId: 5 });
     assert.match(JSON.stringify(posted), /t\.me\/c\/999888\/5/);
     const manage = renderManageCard({ lang: 'en', tzOffsetMin: 0 }, { id: 1, channel: { tgChatId: -100999888 }, publishedMessageId: 5, endCondition: 'by_time', endAt: NOW + 3600 });

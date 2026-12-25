@@ -53,6 +53,14 @@ function applySafeTop() {
   document.documentElement.style.setProperty('--tg-safe-top', `${top}px`);
 }
 
+function applyViewport() {
+  const tg = webApp();
+  const height = tg?.viewportStableHeight;
+  if (typeof height === 'number' && height > 0) {
+    document.documentElement.style.setProperty('--tg-viewport-stable-height', `${height}px`);
+  }
+}
+
 function channelHref(channel?: Channel) {
   if (channel?.username) return `https://t.me/${channel.username.replace(/^@/, '')}`;
   return '';
@@ -99,18 +107,31 @@ export default function App() {
     const tg = webApp();
     tg?.ready();
     tg?.expand();
+    if (tg && typeof tg.requestFullscreen === 'function') {
+      try {
+        tg.requestFullscreen();
+      } catch {
+        tg.expand();
+      }
+    }
     applyTheme(document.documentElement, tg?.themeParams, tg?.colorScheme);
     applySafeTop();
+    applyViewport();
     const onTheme = () => applyTheme(document.documentElement, tg?.themeParams, tg?.colorScheme);
     const onSafe = () => applySafeTop();
+    const onViewport = () => applyViewport();
     tg?.onEvent('themeChanged', onTheme);
     tg?.onEvent('safeAreaChanged', onSafe);
     tg?.onEvent('contentSafeAreaChanged', onSafe);
+    tg?.onEvent('viewportChanged', onViewport);
+    tg?.onEvent('fullscreenChanged', onSafe);
     applyDoc(state.lang);
     return () => {
       tg?.offEvent('themeChanged', onTheme);
       tg?.offEvent('safeAreaChanged', onSafe);
       tg?.offEvent('contentSafeAreaChanged', onSafe);
+      tg?.offEvent('viewportChanged', onViewport);
+      tg?.offEvent('fullscreenChanged', onSafe);
     };
   }, [applyDoc, state.lang]);
 

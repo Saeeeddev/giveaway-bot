@@ -32,6 +32,7 @@ Every task must append its status here. Never edit or delete past entries.
 | giveaways-hub-nav-fix | done — Giveaways hub sends as a rich card, chat Menu lists /menu (admins also /admin), and fresh navigation deletes the previous bubble | 2026-12-25 | Inside-button custom emoji alternative_text is a unicode emoji; sendRichMessage no longer 400s RICH_MESSAGE_EMOJI_INVALID; 471 tests; see details below. |
 | wizard-steps-nav | done — create wizard shows n/8 titles, Refresh on Channel or chat, one-step Back, re-entry defaults, and full-width lone inside buttons | 2026-12-25 | Step 1 Refresh reloads connected channels; Back pops one step and sub-phases; forward re-entry resets the next step from the previous default; single inside buttons omit align so Telegram draws them full-width; 475 tests; see details below. |
 | miniapp-emerald-join | done — Mini App uses the emerald full-page design, original 3D dice, language menu, required channels, and device/IP join guard | 2026-12-25 | Join and browse restyled; fake participant avatars removed; real counts kept; same device or IP cannot enter twice with another Telegram id; 476 tests; see details below. |
+| join-notice-wizard-ui | done — join sends a participant notice, Mini App requests fullscreen, and wizard draft/winners/start/schedule/button/colour screens match the reference layout | 2026-12-25 | Schedule asks for the local clock when timezone is missing, then accepts 18:00, 25.09 18:00, tomorrow 18:00, and in 2 hours; 479 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1658,3 +1659,19 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Join sends a stable device id. A second Telegram account on the same device, or the same IP when the endpoint context supplies one, is rejected with `DUPLICATE_ENTRY`.
 
 **Gates:** `npm run test-unit` 476 pass / 0 fail; `npm run i18n-parity` en=458 fa=458 ru=458; `npm run import-lint` green (104 modules); Mini App gzip JS 77083 ≤ 153600.
+
+### join-notice-wizard-ui — 2026-12-25
+
+**Done:**
+- A successful Mini App join sends one private message: the user is one of the participants in this giveaway. The send is claimed with `sent:join-notice:<giveawayId>:<userId>`.
+- The Mini App calls `expand()` and `requestFullscreen()` when Telegram provides them, and sizes the page to the stable viewport height.
+- Draft review uses the reference emojis and colours: See the post, green Launch, Post and button, Entry filters, Time, Results, Daily token, Friends only, red Delete draft, and Menu. The post table heading is `📝 POST`.
+- Winners, Start, Posting time, Button, and Button colour screens use the reference prompts, hint quotes, presets, and button colours.
+- Schedule first asks for the local clock when timezone is missing. After that, the bot accepts `18:00`, `25.09 18:00`, `tomorrow 18:00`, and `in 2 hours`, plus the matching fa/ru phrases.
+
+**DECISION:** Spec §7.1 keeps inside-box rows at most 3 buttons. The winners presets stay `1 3 5` / `10` / `20 30 50` instead of four buttons on the first row.
+**DECISION:** Step titles stay `{n}/8 - {title}` from the earlier wizard request. The schedule and colour screens use the reference headings without a step number.
+**DECISION:** The review Results button stays `🏆 Results`. Results video is not a current giveaway setting.
+**DECISION:** A bare `18:00` means today when that local time is still ahead, otherwise tomorrow.
+
+**Gates:** `npm run test-unit` 479 pass / 0 fail; `npm run i18n-parity` en=470 fa=470 ru=470; `npm run import-lint` green (104 modules); Mini App gzip JS 77976 ≤ 153600.

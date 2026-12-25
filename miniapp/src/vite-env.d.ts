@@ -15,6 +15,8 @@ interface TelegramWebApp {
   colorScheme?: 'light' | 'dark';
   ready: () => void;
   expand: () => void;
+  requestFullscreen?: () => void;
+  viewportStableHeight?: number;
   platform?: string;
   version?: string;
   safeAreaInset?: { top?: number; bottom?: number };

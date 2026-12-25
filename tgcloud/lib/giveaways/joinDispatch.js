@@ -44,6 +44,27 @@ async function claimJoinIdentity(giveawayId, userId, raw, keyFor, deps) {
   if (String(owner) !== String(userId)) throw joinError(JOIN_CODES.DUPLICATE_ENTRY);
 }
 
+async function notifyParticipant(user, giveaway, deps) {
+  const chatId = Number.isFinite(user.tgId) ? user.tgId : user.id;
+  if (!chatId || !deps.api || typeof deps.api.sendMessage !== 'function') return;
+  const claim = KEYS.sentKey('join-notice', `${giveaway.id}:${user.id}`);
+  if (deps.kv && typeof deps.kv.add === 'function') {
+    const claimed = await deps.kv.add(claim, 1, { ttl: TTL.sentKey });
+    if (!claimed) return;
+  }
+  try {
+    await deps.api.sendMessage({
+      chat_id: chatId,
+      text: t(user.lang || 'en', 'join.participantNotice'),
+    });
+  } catch {
+    if (deps.kv && typeof deps.kv.delete === 'function') await deps.kv.delete(claim);
+    if (deps.kv && typeof deps.kv.incr === 'function') {
+      await deps.kv.incr(KEYS.errKey('join-notice'), 1);
+    }
+  }
+}
+
 function nowOf(deps) {
   if (typeof deps.now === 'function') return deps.now();
   return Math.floor(Date.now() / 1000);
@@ -347,6 +368,7 @@ export async function handleJoinGiveaway(input, ctx, deps) {
     if (typeof deps.updateGiveaway === 'function') {
       await deps.updateGiveaway(giveawayId, { participantsCount: count });
     }
+    await notifyParticipant(user, giveaway, deps);
     if (typeof deps.enqueue === 'function') {
       await deps.enqueue('updateParticipantCount', { giveawayId });
       if (

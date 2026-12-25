@@ -176,9 +176,7 @@ export function renderWizStep4(first, second) {
         { label: '5', callback: pack('wiz', 'winners', 5) },
       ],
     ]),
-    insideButtonRow([
-      { label: '10', callback: pack('wiz', 'winners', 10) },
-    ]),
+    insideButtonRow([{ label: '10', callback: pack('wiz', 'winners', 10) }]),
     insideRows([
       [
         { label: '20', callback: pack('wiz', 'winners', 20) },
@@ -193,16 +191,31 @@ export function renderWizStep4(first, second) {
 export function renderWizStep5(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
+  if (data.awaitingSchedule && Number.isInteger(data.tzOffsetMin)) {
+    const blocks = [
+      ...errLine(lang, data.errorKey),
+      headingBlock(t(lang, 'wiz.step5.scheduleTitle')),
+      paragraph(t(lang, 'wiz.step5.schedulePrompt')),
+      quote(t(lang, 'wiz.step5.scheduleHint')),
+      insideRows([
+        [
+          { label: t(lang, 'wiz.step5.in1Hour'), callback: pack('wiz', 'soon', 1) },
+          { label: t(lang, 'wiz.step5.in3Hours'), callback: pack('wiz', 'soon', 3) },
+        ],
+      ]),
+      insideRows([
+        [
+          { label: t(lang, 'wiz.step5.tomorrow12'), callback: pack('wiz', 'tmr', '1200') },
+          { label: t(lang, 'wiz.step5.tomorrow18'), callback: pack('wiz', 'tmr', '1800') },
+        ],
+      ]),
+    ];
+    return screenSpec('wizStep5', lang, blocks, backMenu(lang));
+  }
   const blocks = [
     ...errLine(lang, data.errorKey),
     stepHeading(lang, 5, t(lang, 'wiz.step5.title')),
-    paragraph(
-      data.awaitingSchedule
-        ? Number.isInteger(data.tzOffsetMin)
-          ? t(lang, 'wiz.step5.schedulePrompt')
-          : t(lang, 'wiz.step5.timezoneNeeded')
-        : t(lang, 'wiz.step5.prompt'),
-    ),
+    paragraph(data.awaitingSchedule ? t(lang, 'wiz.step5.timezoneNeeded') : t(lang, 'wiz.step5.prompt')),
     insideButtonRow([
       { label: t(lang, 'wiz.step5.rightAway'), callback: pack('wiz', 'start', 'now'), color: 'green' },
     ]),
@@ -220,19 +233,19 @@ export function renderWizStep6(first, second) {
   if (color) {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      stepHeading(lang, 6, t(lang, 'wiz.step6b.title')),
+      headingBlock(t(lang, 'wiz.step6b.title')),
       paragraph(t(lang, 'wiz.step6b.prompt')),
-      insideRows([
-        [
-          { label: t(lang, 'wiz.step6.colorGreen'), callback: pack('wiz', 'color', 'green'), color: 'green' },
-          { label: t(lang, 'wiz.step6.colorBlue'), callback: pack('wiz', 'color', 'blue'), color: 'blue' },
-        ],
+      insideButtonRow([
+        { label: t(lang, 'wiz.step6.colorGreen'), callback: pack('wiz', 'color', 'green'), color: 'green' },
       ]),
-      insideRows([
-        [
-          { label: t(lang, 'wiz.step6.colorRed'), callback: pack('wiz', 'color', 'red'), color: 'red' },
-          { label: t(lang, 'wiz.step6.colorDefault'), callback: pack('wiz', 'color', 'default') },
-        ],
+      insideButtonRow([
+        { label: t(lang, 'wiz.step6.colorBlue'), callback: pack('wiz', 'color', 'blue'), color: 'blue' },
+      ]),
+      insideButtonRow([
+        { label: t(lang, 'wiz.step6.colorRed'), callback: pack('wiz', 'color', 'red'), color: 'red' },
+      ]),
+      insideButtonRow([
+        { label: t(lang, 'wiz.step6.colorDefault'), callback: pack('wiz', 'color', 'default') },
       ]),
     ];
     return screenSpec('wizStep6', lang, blocks, backMenu(lang), { joinPhase: 'color' });
@@ -241,6 +254,7 @@ export function renderWizStep6(first, second) {
     ...errLine(lang, data.errorKey),
     stepHeading(lang, 6, t(lang, 'wiz.step6a.title')),
     paragraph(t(lang, 'wiz.step6a.prompt')),
+    quote(t(lang, 'wiz.step6a.note')),
     insideRows([
       [
         { label: t(lang, 'wiz.step6.presetJoin'), callback: pack('wiz', 'join', 'Join') },
@@ -400,7 +414,7 @@ export function renderWizReview(first, second) {
   const post = data.post || {};
   const ch = channelLabel(data.channel);
   const textLen = typeof post.text === 'string' ? post.text.length : 0;
-  const postSummary = t(lang, 'review.characters', { n: textLen });
+  const postSummary = t(lang, 'review.postOwn', { summary: t(lang, 'review.characters', { n: textLen }) });
   const media =
     post.type && post.type !== 'text' ? t(lang, post.type === 'animation' ? 'review.gif' : `review.${post.type}`, {}) : t(lang, 'review.textOnly');
   const mediaSafe = media.includes('{') ? t(lang, 'review.withMedia') : media;
@@ -423,9 +437,9 @@ export function renderWizReview(first, second) {
         [t(lang, 'review.channel'), ch],
         [t(lang, 'review.post'), postSummary],
         [t(lang, 'review.picture'), mediaSafe],
-        [t(lang, 'review.button'), `${data.joinBtnText || ''} · ${data.joinBtnStyle || 'default'}`],
+        [t(lang, 'review.button'), `«${data.joinBtnText || ''}»`],
       ],
-      { header: [t(lang, 'review.post'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.postHeading'), t(lang, 'review.value')] },
     ),
     keyValueTable(
       [
@@ -434,7 +448,7 @@ export function renderWizReview(first, second) {
         [t(lang, 'review.resultsTrigger'), trigger],
         [t(lang, 'review.resultsInChannel'), ricLabel(lang, data.resultsInChannel)],
       ],
-      { header: [t(lang, 'review.results'), t(lang, 'review.value')] },
+      { header: [t(lang, 'review.resultsHeading'), t(lang, 'review.value')] },
     ),
     keyValueTable(
       [
@@ -496,7 +510,7 @@ export function renderWizReview(first, second) {
   const replyMarkup = outsideRows([
     [
       { label: t(lang, 'wiz.review.deleteDraft'), callback: pack('wiz', 'delete'), color: 'red' },
-      { label: t(lang, 'common.menu'), callback: pack('menu', 'main') },
+      { label: t(lang, 'wiz.review.menu'), callback: pack('menu', 'main') },
     ],
   ]);
   return screenSpec('wizReview', lang, blocks, replyMarkup, { giveawayId: id });

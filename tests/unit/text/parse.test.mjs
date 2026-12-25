@@ -204,6 +204,16 @@ describe('parseDateTimePhrase — numeric dates (30.09 18:00)', () => {
 });
 
 describe('parseDateTimePhrase — tomorrow / завтра / فردا', () => {
+  test('bare time, in N hours, and tomorrow phrases from the schedule hint', () => {
+    assert.equal(parseDateTimePhrase('in 2 hours', 'en', 0, NOW).unix, NOW + 7200);
+    assert.equal(parseDateTimePhrase('через 2 часа', 'ru', 0, NOW).unix, NOW + 7200);
+    assert.equal(parseDateTimePhrase('2 ساعت دیگر', 'fa', 0, NOW).unix, NOW + 7200);
+    const laterToday = parseDateTimePhrase('18:00', 'en', 0, NOW);
+    assert.equal(laterToday.errorKey, null);
+    assert.ok(laterToday.unix > NOW);
+    assert.equal(parseDateTimePhrase('tomorrow 18:00', 'en', 0, NOW).unix, unix(2026, 9, 18, 18, 0));
+  });
+
   test('tomorrow 18:00 works in en, ru, fa', () => {
     // NOW local = 2026-09-17 13:30 at +3:30; tomorrow = 2026-09-18 18:00 local = 14:30 UTC.
     assert.equal(parseDateTimePhrase('tomorrow 18:00', 'en', IRAN, NOW).unix, unix(2026, 9, 18, 14, 30));

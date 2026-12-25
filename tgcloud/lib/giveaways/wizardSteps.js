@@ -183,6 +183,28 @@ const step5 = defineStep({
       }
       return { data: { startMode: 'sched', awaitingSchedule: true, errorKey: null } };
     }
+    if ((op === 'soon' || op === 'tmr') && data.awaitingSchedule) {
+      if (!Number.isInteger(data.tzOffsetMin)) {
+        return { data: { tzReturn: 'step5', awaitingSchedule: true }, next: TIMEZONE_STEP };
+      }
+      const clock = String(arg.id || '');
+      const phrase =
+        op === 'soon'
+          ? `in ${clock} hours`
+          : `tomorrow ${clock.slice(0, 2)}:${clock.slice(2)}`;
+      const parsed = parseDateTimePhrase(phrase, data.lang || 'en', data.tzOffsetMin, data.nowUnix);
+      if (parsed.errorKey) return withError(data, parsed.errorKey);
+      if (data.editReturn === 'review') {
+        return {
+          data: { scheduledAt: parsed.unix, startMode: 'sched', awaitingSchedule: false, editReturn: null, errorKey: null },
+          next: 'review',
+        };
+      }
+      return {
+        data: { scheduledAt: parsed.unix, startMode: 'sched', awaitingSchedule: false, errorKey: null },
+        next: true,
+      };
+    }
     return {};
   },
 });

@@ -43,9 +43,9 @@ test('catalogs load as flat string maps for en/fa/ru', () => {
 });
 
 test('t() interpolates {placeholder} tokens in every language', () => {
-  assert.equal(t('en', 'wiz.review.title', { id: 42 }), 'Giveaway #42 · draft');
+  assert.equal(t('en', 'wiz.review.title', { id: 42 }), '📝 Giveaway #42 · draft');
   assert.match(t('fa', 'wiz.review.title', { id: 42 }), /#42/);
-  assert.equal(t('ru', 'wiz.review.title', { id: 42 }), 'Розыгрыш #42 · черновик');
+  assert.equal(t('ru', 'wiz.review.title', { id: 42 }), '📝 Розыгрыш #42 · черновик');
 
   const ru = t('ru', 'launch.confirmScheduled', {
     id: 7,
