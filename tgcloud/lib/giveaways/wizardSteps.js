@@ -418,7 +418,7 @@ const review = defineStep({
       return { data: { resultsPhase: 'mode' }, next: 'step7' };
     }
     if (op === 'edit' && id === 'time') {
-      return { data: { awaitingSchedule: true, editReturn: 'review' }, next: 'step5' };
+      return { data: { awaitingSchedule: false, editReturn: 'review', errorKey: null }, next: 'step5' };
     }
     if (op === 'edit' && id === 'post') {
       return { data: { postEditPhase: true, errorKey: null } };
