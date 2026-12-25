@@ -1,7 +1,7 @@
 // tgcloud/lib/render/buttons.js — the two button systems (spec §7.1; L12).
 //
 // Contract: spec §7.1 "lib/render/buttons.js — inside-box RichBlockButtons rows
-// (max ~3 per row, align: 'center') and outside-box InlineKeyboardMarkup rows;
+// (1–8 per row, align: 'center') and outside-box InlineKeyboardMarkup rows;
 // callback_data from the §6.2 grammar; styles from feature file colors
 // (green/blue/red/default)." Feature §2 / Appendix D row 1.3: green=success,
 // blue=primary, red=danger, default=omit the style field.
@@ -29,8 +29,8 @@ export const CALLBACK_AREAS = Object.freeze(['menu', 'gw', 'wiz', 'lang', 'adm',
 /** Hard Bot API callback_data budget (spec §6.2). */
 export const CALLBACK_DATA_MAX_BYTES = 64;
 
-/** Inside-box rows hold at most three buttons (spec §7.1). */
-export const MAX_INSIDE_PER_ROW = 3;
+/** Inside-box rows hold 1–8 buttons, matching Telegram RichBlockButtons. */
+export const MAX_INSIDE_PER_ROW = 8;
 
 /** Telegram's inline keyboard limit per row. */
 export const MAX_OUTSIDE_PER_ROW = 8;
@@ -228,7 +228,7 @@ function normalizeRows(rows, { inside, maxPerRow, ownerHasPremium = true, ids, p
 
 /**
  * Build the inside-box RichBlockButtons block. Buttons are rounded, live
- * inside the rich message, and align center. Max three per row.
+ * inside the rich message, and align center. Max eight per row.
  *
  * @param {Array<Array<object>>} rows descriptors `{ label, callback, style?, color?, emoji?, disabled? }`
  * @param {{ownerHasPremium?: boolean, ids?: object, policy?: object}} [options]

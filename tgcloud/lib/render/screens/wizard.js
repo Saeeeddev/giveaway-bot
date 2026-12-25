@@ -176,9 +176,9 @@ export function renderWizStep4(first, second) {
         { label: '1', callback: pack('wiz', 'winners', 1) },
         { label: '3', callback: pack('wiz', 'winners', 3) },
         { label: '5', callback: pack('wiz', 'winners', 5) },
+        { label: '10', callback: pack('wiz', 'winners', 10) },
       ],
     ]),
-    insideButtonRow([{ label: '10', callback: pack('wiz', 'winners', 10) }]),
     insideRows([
       [
         { label: '20', callback: pack('wiz', 'winners', 20) },
@@ -309,9 +309,9 @@ export function renderWizStep7(first, second) {
           { label: '100', callback: pack('wiz', 'count', 100) },
           { label: '500', callback: pack('wiz', 'count', 500) },
           { label: '1000', callback: pack('wiz', 'count', 1000) },
+          { label: '5000', callback: pack('wiz', 'count', 5000) },
         ],
       ]),
-      insideButtonRow([{ label: '5000', callback: pack('wiz', 'count', 5000) }]),
     ];
     return screenSpec('wizStep7', lang, blocks, backMenu(lang), { resultsPhase: phase });
   }

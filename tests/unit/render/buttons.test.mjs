@@ -85,7 +85,7 @@ test('styleValue maps feature colours to Bot API styles and omits default', () =
   assert.throws(() => styleValue('purple'), RangeError);
 });
 
-test('insideRows builds a centered RichBlockButtons block with at most 3/row', () => {
+test('insideRows builds a centered RichBlockButtons block with at most 8/row', () => {
   const block = insideRows(
     [
       [
@@ -108,10 +108,12 @@ test('insideRows builds a centered RichBlockButtons block with at most 3/row', (
   assert.equal('style' in defaultStyle.rows[0][0], false);
 });
 
-test('insideRows rejects >3 per row and malformed descriptors', () => {
-  assert.equal(MAX_INSIDE_PER_ROW, 3);
+test('insideRows rejects >8 per row and malformed descriptors', () => {
+  assert.equal(MAX_INSIDE_PER_ROW, 8);
   const four = Array.from({ length: 4 }, (_, i) => ({ label: `b${i}`, callback: 'menu:main' }));
-  assert.throws(() => insideRows([four]), RangeError);
+  assert.equal(insideRows([four]).rows[0].length, 4);
+  const nine = Array.from({ length: 9 }, (_, i) => ({ label: `b${i}`, callback: 'menu:main' }));
+  assert.throws(() => insideRows([nine]), RangeError);
   assert.throws(() => insideRows([]), TypeError);
   assert.throws(() => insideRows([[]]), TypeError);
   assert.throws(() => insideRows(['nope']), TypeError);

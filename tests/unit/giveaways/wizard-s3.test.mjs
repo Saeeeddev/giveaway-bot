@@ -167,6 +167,10 @@ describe('wizard screens F-02 presets', () => {
     for (const n of ['1', '3', '5', '10', '20', '30', '50']) {
       assert.ok(labels.includes(n), n);
     }
+    const winnerRows = step4.blocks
+      .filter((b) => b.type === 'buttons')
+      .map((b) => b.rows.map((row) => row.map((btn) => btn.text)));
+    assert.deepEqual(winnerRows, [[['1', '3', '5', '10']], [['20', '30', '50']]]);
     const review = renderWizReview({
       lang: 'en',
       data: {
@@ -271,6 +275,10 @@ describe('wizard screens F-02 presets', () => {
     assert.match(countBlob, /results will still come on/);
     assert.match(countBlob, /100/);
     assert.match(countBlob, /5000/);
+    const countRows = count.blocks
+      .filter((b) => b.type === 'buttons')
+      .map((b) => b.rows.map((row) => row.map((btn) => btn.text)));
+    assert.deepEqual(countRows, [[['100', '500', '1000', '5000']]]);
 
     const time = renderWizStep7({ lang: 'en', tzOffsetMin: 210 }, { resultsPhase: 'time' });
     assert.equal(validateScreen(time), time);
