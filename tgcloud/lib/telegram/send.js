@@ -202,9 +202,8 @@ export function toInputRichBlocks(blocks) {
             return { ...button, text: toInputRichText(button.text) };
           }),
         };
-        // TDLib: a null align shows the buttons full-width. Use that for a
-        // lone button on its own row; keep multi-button rows centered.
-        if (row.length !== 1) mapped.align = block.align ?? 'center';
+        // TDLib: a null align shows the buttons full-width, including rows
+        // with several buttons. Omit align so each row stretches across the bubble.
         out.push(mapped);
       }
       continue;

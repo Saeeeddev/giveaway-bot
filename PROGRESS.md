@@ -35,6 +35,7 @@ Every task must append its status here. Never edit or delete past entries.
 | join-notice-wizard-ui | done — join sends a participant notice, Mini App requests fullscreen, and wizard draft/winners/start/schedule/button/colour screens match the reference layout | 2026-12-25 | Schedule asks for the local clock when timezone is missing, then accepts 18:00, 25.09 18:00, tomorrow 18:00, and in 2 hours; 479 tests; see details below. |
 | results-step-ui | done — Results, participant count, and results time screens match the reference prompts, quotes, and buttons | 2026-12-25 | Count screen shows the 90-day fallback date; time screen lists 30.09 18:00, tomorrow 18:00, and in 3 days; 480 tests; see details below. |
 | winners-row-layout | done — Winners shows 1 3 5 10 on the first row and 20 30 50 on the second; participant counts 100 500 1000 5000 share one row | 2026-12-25 | Inside-box rows now allow Telegram’s 1–8 buttons, so the reference four-button rows render; 480 tests; see details below. |
+| stretch-inside-buttons | done — multi-button inside rows stretch across the message bubble like the reference wizard screens | 2026-12-25 | Rich button rows omit align, which Telegram draws full-width; 480 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 

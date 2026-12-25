@@ -333,7 +333,8 @@ test('toInputRichBlocks maps screen spec to Bot API 10.2 InputRichBlock', () => 
       ]],
     },
   ]);
-  assert.equal(multi[0].align, 'center');
+  assert.equal('align' in multi[0], false);
+  assert.equal(multi[0].buttons.length, 2);
   assert.deepEqual(
     toInputRichBlocks([{ type: 'photo', photo: { file_id: 'AgACAgQAAxUAAW' } }]),
     [{ type: 'photo', photo: { type: 'photo', media: 'AgACAgQAAxUAAW' } }],
