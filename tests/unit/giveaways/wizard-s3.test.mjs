@@ -825,6 +825,16 @@ describe('wizard launch and draft integrity', () => {
     assert.doesNotMatch(timeBlob, /Posting time/);
     const backNow = await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
     assert.equal(backNow.screen.meta.screen, 'wizReview');
+    const beforeResults = await deps.fsm.getState(user.tgId);
+    const openedResults = await handleWizardCallback(user, { action: 'edit', id: 'results' }, deps);
+    assert.equal(openedResults.state.step, 'step7');
+    assert.equal(openedResults.state.data.endCondition, beforeResults.data.endCondition);
+    assert.equal(openedResults.state.data.targetCount, beforeResults.data.targetCount);
+    const backResults = await handleWizardCallback(user, { action: 'back' }, deps);
+    assert.equal(backResults.screen.meta.screen, 'wizReview');
+    assert.equal(backResults.state.data.endCondition, beforeResults.data.endCondition);
+    assert.equal(backResults.state.data.errorKey, null);
+    assert.doesNotMatch(JSON.stringify(backResults.screen), /Choose whether results are drawn/);
     const postEditor = await handleWizardCallback(user, { action: 'edit', id: 'post' }, deps);
     assert.equal(postEditor.screen.meta.screen, 'wizPostEdit');
     await handleWizardCallback(user, { action: 'edit', id: 'body' }, deps);

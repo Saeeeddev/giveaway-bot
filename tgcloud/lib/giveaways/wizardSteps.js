@@ -355,7 +355,13 @@ const step7 = defineStep({
         return withError(data, 'errors.invalidInput');
       }
       return {
-        data: { resultsInChannel: value, resultsPhase: 'mode', errorKey: null, readyReview: true },
+        data: {
+          resultsInChannel: value,
+          resultsPhase: 'mode',
+          editReturn: null,
+          errorKey: null,
+          readyReview: true,
+        },
         next: 'review',
       };
     }
@@ -465,7 +471,7 @@ const review = defineStep({
     if (op === 'filters' || arg === 'filters') return { next: FILTERS_STEP };
     if (op === 'preview') return { next: 'preview' };
     if (op === 'edit' && id === 'results') {
-      return { data: { resultsPhase: 'mode' }, next: 'step7' };
+      return { data: { resultsPhase: 'mode', editReturn: 'review', errorKey: null }, next: 'step7' };
     }
     if (op === 'edit' && id === 'time') {
       return { data: { awaitingSchedule: false, editReturn: 'review', errorKey: null }, next: 'step5' };
