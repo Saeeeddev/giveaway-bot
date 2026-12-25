@@ -590,7 +590,9 @@ export function renderWizReview(first, second) {
   const trigger =
     data.endCondition === 'by_count'
       ? `${t(lang, 'review.byCount')} ${data.targetCount ?? ''}`
-      : t(lang, 'review.byTime');
+      : data.endCondition === 'by_time'
+        ? t(lang, 'review.byTime')
+        : '';
   const offRows = [];
   if (!data.premiumOnly) offRows.push([t(lang, 'conditions.premium'), t(lang, 'review.offLabel')]);
   const offN = offRows.length;

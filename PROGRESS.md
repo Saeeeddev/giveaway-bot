@@ -40,6 +40,7 @@ Every task must append its status here. Never edit or delete past entries.
 | entry-filters-layout | done — Mini App character removed, draft Entry filters match the reference table and buttons, and required channels can be added more than once | 2026-12-25 | Captcha and Premium buttons are green when on and red when off; account level and boosts are editable; Countries omitted because Telegram does not expose country; 486 tests; see details below. |
 | draft-time-start-choice | done — draft Time opens the Start choice with Right away and Schedule before the posting-time screen | 2026-12-25 | Time no longer jumps straight into schedule; 486 tests; see details below. |
 | boosts-level-screens | done — draft Boosts and Account level open the reference choice screens, including custom amounts | 2026-12-25 | Account level now reads Telegram getChat rating.level; 486 tests; see details below. |
+| draft-results-back-fix | done — opening Results from the draft and going back keeps the saved ending and no longer shows the results-choice error | 2026-12-25 | Results edit no longer resets endCondition; 486 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1759,5 +1760,12 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 - Account level checks use Telegram `getChat` `rating.level`.
 
 **DECISION:** The earlier username-and-photo level is replaced because Bot API exposes the Telegram rating level the reference screens describe.
+
+**Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=517 fa=517 ru=517; `npm run import-lint` green (105 modules).
+
+### draft-results-back-fix — 2026-12-25
+
+**Done:**
+- Opening Results from the draft and going back keeps the saved results ending. The draft no longer shows “Choose whether results are drawn by time or by participant count.”
 
 **Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=517 fa=517 ru=517; `npm run import-lint` green (105 modules).
