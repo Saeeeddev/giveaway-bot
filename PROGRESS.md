@@ -38,6 +38,7 @@ Every task must append its status here. Never edit or delete past entries.
 | stretch-inside-buttons | done — multi-button inside rows stretch across the message bubble like the reference wizard screens | 2026-12-25 | Rich button rows omit align, which Telegram draws full-width; 480 tests; see details below. |
 | draft-results-custom-text | done — custom button text asks for a label, draft tables drop the Value header, and results show winners, owner counts, and giveaway ids | 2026-12-25 | Count endings fall back after 6 months; fake device/IP joins are counted; 482 tests; see details below. |
 | entry-filters-layout | done — Mini App character removed, draft Entry filters match the reference table and buttons, and required channels can be added more than once | 2026-12-25 | Captcha and Premium buttons are green when on and red when off; account level and boosts are editable; Countries omitted because Telegram does not expose country; 486 tests; see details below. |
+| draft-time-start-choice | done — draft Time opens the Start choice with Right away and Schedule before the posting-time screen | 2026-12-25 | Time no longer jumps straight into schedule; 486 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1741,3 +1742,10 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **DECISION:** Profile filters, NFT, and paid entry are on the reference image and were not added. The owner named required channels, captcha, Premium, boosts, account level, and countries only if country can be detected.
 
 **Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=506 fa=506 ru=506; `npm run import-lint` green (105 modules); Mini App gzip JS 74614 ≤ 153600.
+
+### draft-time-start-choice — 2026-12-25
+
+**Done:**
+- Draft Time opens `5/8 - Start` with Right away and Schedule. Schedule still opens the posting-time screen after that choice.
+
+**Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=506 fa=506 ru=506; `npm run import-lint` green (105 modules).

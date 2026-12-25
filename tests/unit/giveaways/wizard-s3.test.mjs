@@ -815,7 +815,14 @@ describe('wizard launch and draft integrity', () => {
   test('wiz:edit:time and wiz:edit:post return directly to review; step7 rejects endAt <= scheduledAt', async () => {
     const deps = memoryWizardDeps();
     await completeToReview(deps);
-    await handleWizardCallback(user, { action: 'edit', id: 'time' }, deps);
+    const timeChoice = await handleWizardCallback(user, { action: 'edit', id: 'time' }, deps);
+    assert.equal(timeChoice.screen.meta.screen, 'wizStep5');
+    assert.equal(timeChoice.state.data.awaitingSchedule, false);
+    const timeBlob = JSON.stringify(timeChoice.screen);
+    assert.match(timeBlob, /5\/8 - Start/);
+    assert.match(timeBlob, /Right away/);
+    assert.match(timeBlob, /Schedule/);
+    assert.doesNotMatch(timeBlob, /Posting time/);
     const backNow = await handleWizardCallback(user, { action: 'start', id: 'now' }, deps);
     assert.equal(backNow.screen.meta.screen, 'wizReview');
     const postEditor = await handleWizardCallback(user, { action: 'edit', id: 'post' }, deps);
