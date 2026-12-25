@@ -33,6 +33,7 @@ Every task must append its status here. Never edit or delete past entries.
 | wizard-steps-nav | done — create wizard shows n/8 titles, Refresh on Channel or chat, one-step Back, re-entry defaults, and full-width lone inside buttons | 2026-12-25 | Step 1 Refresh reloads connected channels; Back pops one step and sub-phases; forward re-entry resets the next step from the previous default; single inside buttons omit align so Telegram draws them full-width; 475 tests; see details below. |
 | miniapp-emerald-join | done — Mini App uses the emerald full-page design, original 3D dice, language menu, required channels, and device/IP join guard | 2026-12-25 | Join and browse restyled; fake participant avatars removed; real counts kept; same device or IP cannot enter twice with another Telegram id; 476 tests; see details below. |
 | join-notice-wizard-ui | done — join sends a participant notice, Mini App requests fullscreen, and wizard draft/winners/start/schedule/button/colour screens match the reference layout | 2026-12-25 | Schedule asks for the local clock when timezone is missing, then accepts 18:00, 25.09 18:00, tomorrow 18:00, and in 2 hours; 479 tests; see details below. |
+| results-step-ui | done — Results, participant count, and results time screens match the reference prompts, quotes, and buttons | 2026-12-25 | Count screen shows the 90-day fallback date; time screen lists 30.09 18:00, tomorrow 18:00, and in 3 days; 480 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1675,3 +1676,15 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **DECISION:** A bare `18:00` means today when that local time is still ahead, otherwise tomorrow.
 
 **Gates:** `npm run test-unit` 479 pass / 0 fail; `npm run i18n-parity` en=470 fa=470 ru=470; `npm run import-lint` green (104 modules); Mini App gzip JS 77976 ≤ 153600.
+
+### results-step-ui — 2026-12-25
+
+**Done:**
+- Results asks when to announce the results and offers blue `⏱ By time` and `👥 By participant count`.
+- Participant count asks how many participants are needed, says results come as soon as that number is reached, and quotes the 90-day fallback date in the user's timezone.
+- Results time asks the owner to pick an option or send a date and time, quotes `30.09 18:00`, `tomorrow 18:00`, and `in 3 days`, and offers In 1 day, In 3 days, and In 7 days.
+
+**DECISION:** Spec §7.1 keeps inside-box rows at most 3 buttons. Count presets stay `100 500 1000` with `5000` on the next row.
+**DECISION:** Fallback dates use the existing Intl `formatDate` output in the user's language and timezone.
+
+**Gates:** `npm run test-unit` 480 pass / 0 fail; `npm run i18n-parity` en=471 fa=471 ru=471; `npm run import-lint` green (104 modules); Mini App gzip JS 78101 ≤ 153600.

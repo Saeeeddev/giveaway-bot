@@ -156,17 +156,18 @@ const en = {
 
   // --- wizard step 7: results ending -----------------------------------------
   'wiz.step7.title': 'Results',
-  'wiz.step7.prompt': 'Choose when results are announced.',
-  'wiz.step7.byTime': 'By time',
-  'wiz.step7.byCount': 'By participant count',
-  'wiz.step7a.title': 'Participant target',
-  'wiz.step7a.prompt':
-    'Choose a target count or send a custom number.',
+  'wiz.step7.prompt':
+    'When to announce the results:\nat a set time or when enough people have joined?',
+  'wiz.step7.byTime': '⏱ By time',
+  'wiz.step7.byCount': '👥 By participant count',
+  'wiz.step7a.title': '👥 How many participants are needed',
+  'wiz.step7a.prompt': 'The results come as soon as this number is reached.',
   'wiz.step7a.fallback':
-    "If the target isn't reached, the draw runs automatically after 3 months.",
-  'wiz.step7b.title': 'Results date and time',
-  'wiz.step7b.prompt':
-    'Send the date and time, for example `30.09 18:00`, `tomorrow 18:00` or `in 3 days`.',
+    'If it is not reached, the results will still come on {when}.',
+  'wiz.step7b.title': '🏁 Results time',
+  'wiz.step7b.prompt': 'Pick an option or send a date and time.',
+  'wiz.step7b.hint':
+    'The bot understands: 30.09 18:00 · tomorrow 18:00 · in 3 days',
   'wiz.step7.preset1': 'In 1 day',
   'wiz.step7.preset3': 'In 3 days',
   'wiz.step7.preset7': 'In 7 days',

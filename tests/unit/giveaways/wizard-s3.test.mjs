@@ -24,6 +24,7 @@ import {
   renderWizStep4,
   renderWizStep5,
   renderWizStep6,
+  renderWizStep7,
 } from '../../../tgcloud/lib/render/screens/wizard.js';
 import { WIZARD_TTL_SEC, isExpired } from '../../../tgcloud/lib/fsm/wizard.js';
 import { createSendLayer, toInputRichBlocks } from '../../../tgcloud/lib/telegram/send.js';
@@ -245,6 +246,42 @@ describe('wizard screens F-02 presets', () => {
     assert.equal(colourButtons[0].rows[0][0].style, 'success');
     assert.equal(colourButtons[1].rows[0][0].style, 'primary');
     assert.equal(colourButtons[2].rows[0][0].style, 'danger');
+  });
+
+  test('results, participant count, and results time screens match the wizard layout', () => {
+    const results = renderWizStep7({ lang: 'en', tzOffsetMin: 210 }, {});
+    assert.equal(validateScreen(results), results);
+    const resultsBlob = JSON.stringify(results);
+    assert.match(resultsBlob, /When to announce the results/);
+    assert.match(resultsBlob, /enough people have joined/);
+    assert.match(resultsBlob, /⏱ By time/);
+    assert.match(resultsBlob, /👥 By participant count/);
+    const resultButtons = results.blocks.filter((b) => b.type === 'buttons');
+    assert.equal(resultButtons[0].rows[0][0].style, 'primary');
+    assert.equal(resultButtons[1].rows[0][0].style, 'primary');
+
+    const count = renderWizStep7(
+      { lang: 'en', tzOffsetMin: 210 },
+      { resultsPhase: 'count', nowUnix: NOW },
+    );
+    assert.equal(validateScreen(count), count);
+    const countBlob = JSON.stringify(count);
+    assert.match(countBlob, /How many participants are needed/);
+    assert.match(countBlob, /as soon as this number is reached/);
+    assert.match(countBlob, /results will still come on/);
+    assert.match(countBlob, /100/);
+    assert.match(countBlob, /5000/);
+
+    const time = renderWizStep7({ lang: 'en', tzOffsetMin: 210 }, { resultsPhase: 'time' });
+    assert.equal(validateScreen(time), time);
+    const timeBlob = JSON.stringify(time);
+    assert.match(timeBlob, /Results time/);
+    assert.match(timeBlob, /Pick an option or send a date and time/);
+    assert.match(timeBlob, /30.09 18:00/);
+    assert.match(timeBlob, /tomorrow 18:00/);
+    assert.match(timeBlob, /in 3 days/);
+    assert.match(timeBlob, /In 1 day/);
+    assert.match(timeBlob, /In 7 days/);
   });
 });
 

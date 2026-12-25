@@ -3,6 +3,7 @@
 import { formatDate, t } from '../../i18n/t.js';
 import { toUnixSeconds } from '../../time/tz.js';
 import { postUrl } from '../../giveaways/list.js';
+import { fallbackAtFrom } from '../../giveaways/validate.js';
 import { headingBlock } from '../banner.js';
 import { allSettings, details } from '../details.js';
 import { settingsTableBlocks } from './owner.js';
@@ -63,6 +64,7 @@ function baseData(over = {}) {
     resultsPhase: 'mode',
     endCondition: 'by_time',
     endAt: 1_800_086_400,
+    nowUnix: 1_800_000_000,
     resultsInChannel: 'separate_post',
     captchaOn: true,
     dailyTokenOn: true,
@@ -280,6 +282,18 @@ export function renderWizStep6(first, second) {
   return screenSpec('wizStep6', lang, blocks, backMenu(lang), { joinPhase: 'text' });
 }
 
+function fallbackWhen(data, user, lang) {
+  const tz = user && Number.isInteger(user.tzOffsetMin)
+    ? user.tzOffsetMin
+    : Number.isInteger(data.tzOffsetMin)
+      ? data.tzOffsetMin
+      : 0;
+  let unix = Number.isInteger(data.fallbackAt) ? data.fallbackAt : null;
+  if (unix === null && Number.isInteger(data.nowUnix)) unix = fallbackAtFrom(data.nowUnix);
+  if (unix === null) return '';
+  return formatDate(unix, tz, lang);
+}
+
 export function renderWizStep7(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
@@ -287,9 +301,9 @@ export function renderWizStep7(first, second) {
   if (phase === 'count') {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      stepHeading(lang, 7, t(lang, 'wiz.step7a.title')),
+      headingBlock(t(lang, 'wiz.step7a.title')),
       paragraph(t(lang, 'wiz.step7a.prompt')),
-      quote(t(lang, 'wiz.step7a.fallback')),
+      quote(t(lang, 'wiz.step7a.fallback', { when: fallbackWhen(data, user, lang) })),
       insideRows([
         [
           { label: '100', callback: pack('wiz', 'count', 100) },
@@ -304,8 +318,9 @@ export function renderWizStep7(first, second) {
   if (phase === 'time') {
     const blocks = [
       ...errLine(lang, data.errorKey),
-      stepHeading(lang, 7, t(lang, 'wiz.step7b.title')),
+      headingBlock(t(lang, 'wiz.step7b.title')),
       paragraph(t(lang, 'wiz.step7b.prompt')),
+      quote(t(lang, 'wiz.step7b.hint')),
       insideRows([
         [
           { label: t(lang, 'wiz.step7.preset1'), callback: pack('wiz', 'in', '1') },
@@ -655,6 +670,26 @@ registerScreen({
   })),
 });
 reg('wizStep7', renderWizStep7);
+registerScreen({
+  id: 'wizStep7a',
+  render: (fixture) => renderWizStep7(fixture.user, { ...baseData({ resultsPhase: 'count' }), ...(fixture.data ?? {}) }),
+  fixtures: SCREEN_LANGS.map((lang) => ({
+    name: `count-${lang}`,
+    lang,
+    user: fixtureUser(lang),
+    data: baseData({ resultsPhase: 'count' }),
+  })),
+});
+registerScreen({
+  id: 'wizStep7b',
+  render: (fixture) => renderWizStep7(fixture.user, { ...baseData({ resultsPhase: 'time' }), ...(fixture.data ?? {}) }),
+  fixtures: SCREEN_LANGS.map((lang) => ({
+    name: `time-${lang}`,
+    lang,
+    user: fixtureUser(lang),
+    data: baseData({ resultsPhase: 'time' }),
+  })),
+});
 reg('wizTimezone', renderWizTimezone);
 reg('wizFilters', renderWizFilters);
 reg('wizReview', renderWizReview);
