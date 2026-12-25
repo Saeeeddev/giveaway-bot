@@ -37,6 +37,7 @@ Every task must append its status here. Never edit or delete past entries.
 | winners-row-layout | done — Winners shows 1 3 5 10 on the first row and 20 30 50 on the second; participant counts 100 500 1000 5000 share one row | 2026-12-25 | Inside-box rows now allow Telegram’s 1–8 buttons, so the reference four-button rows render; 480 tests; see details below. |
 | stretch-inside-buttons | done — multi-button inside rows stretch across the message bubble like the reference wizard screens | 2026-12-25 | Rich button rows omit align, which Telegram draws full-width; 480 tests; see details below. |
 | draft-results-custom-text | done — custom button text asks for a label, draft tables drop the Value header, and results show winners, owner counts, and giveaway ids | 2026-12-25 | Count endings fall back after 6 months; fake device/IP joins are counted; 482 tests; see details below. |
+| entry-filters-layout | done — Mini App character removed, draft Entry filters match the reference table and buttons, and required channels can be added more than once | 2026-12-25 | Captcha and Premium buttons are green when on and red when off; account level and boosts are editable; Countries omitted because Telegram does not expose country; 486 tests; see details below. |
 
 ## Task 0.1 — Project scaffold, AGENTS.md, staging bot login (2026-12-17)
 
@@ -1723,3 +1724,20 @@ W-01..W-09 unit-covered (routing, gate, join panel, edges, inline browse, toasts
 **DECISION:** Channel results previously included the draw fingerprint and settings. The owner asked those posts to show only the winners.
 
 **Gates:** `npm run test-unit` 482 pass / 0 fail; `npm run i18n-parity` en=479 fa=479 ru=479; `npm run import-lint` green (104 modules); Mini App gzip JS 78378 ≤ 153600.
+
+### entry-filters-layout — 2026-12-25
+
+**Done:**
+- The Mini App join page no longer shows the 3D dice character, and the join cards sit under the title.
+- Draft Entry filters uses the reference layout: Condition / Now table, collapsed condition notes, and icon buttons for required channels, captcha, Premium, account level, and boosts.
+- Captcha and Premium buttons are green when on and red when off.
+- The subscriptions step accepts more than one required channel, lists connected channels that can still be added, and the draft filters screen can reopen that list without dropping channels already added.
+- Account level and boosts are saved on the draft and checked at join and winner verification.
+
+**DECISION:** Countries stay off the filters screen. Telegram does not expose a user's country or phone number, and a language code is not a country.
+
+**DECISION:** Spec §8.10 left account-level derivation TBD. Level 1 is a username or a visible profile photo. Level 2 is both. The owner can require any, 1, or 2.
+
+**DECISION:** Profile filters, NFT, and paid entry are on the reference image and were not added. The owner named required channels, captcha, Premium, boosts, account level, and countries only if country can be detected.
+
+**Gates:** `npm run test-unit` 486 pass / 0 fail; `npm run i18n-parity` en=506 fa=506 ru=506; `npm run import-lint` green (105 modules); Mini App gzip JS 74614 ≤ 153600.

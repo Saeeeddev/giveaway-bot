@@ -12,6 +12,7 @@ import {
 } from '../../schema.js';
 import { DRAW_RETRY_GRACE_SEC } from '../giveaways/draw.js';
 import { membershipStatus } from '../channels/membership.js';
+import { boostChatId, readBoostCount } from '../giveaways/liveFilters.js';
 import { createSendLayer } from '../telegram/send.js';
 import { KEYS, LIMITS } from '../config.js';
 import { RESULTS_MODES } from '../giveaways/results.js';
@@ -31,6 +32,7 @@ export async function createDrawTaskDeps(extra = {}) {
   return {
     cache,
     kv,
+    api,
     now: unixNow,
     conditionChecks: {
       async membership(channel, user) {
@@ -45,11 +47,12 @@ export async function createDrawTaskDeps(extra = {}) {
           return { met: false, unverifiable: true };
         }
       },
-      async boosts(_giveaway, user) {
-        return { count: user && Number.isInteger(user.boosts) ? user.boosts : 0 };
-      },
-      async countryHint(user) {
-        return user && typeof user.country === 'string' ? user.country : null;
+      async boosts(giveaway, user) {
+        const chatId = await boostChatId(giveaway, {
+          getChannel: (id) => db.select().from(channels).where(eq(channels.id, id)).get(),
+        });
+        const count = await readBoostCount(api, chatId, user && (user.tgId ?? user.id));
+        return { count };
       },
     },
     async loadGiveaway(id) {

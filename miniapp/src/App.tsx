@@ -5,7 +5,6 @@ import { dir as dirOf, resolveLang, t } from './lib/i18n.js';
 import { browsePath } from './lib/route.js';
 import { canJoin, initialSession, reduceSession } from './lib/session.js';
 import { deviceId } from './lib/device.js';
-import { DiceStage } from './DiceStage';
 
 type Channel = { id?: number; title?: string; username?: string };
 type Task = { taskKey: string; key: string; met: boolean; detail?: string; verify?: boolean; channelId?: number | null };
@@ -78,23 +77,8 @@ export default function App() {
   const startLang = resolveLang(webApp()?.initDataUnsafe?.user?.language_code || 'en');
   const [state, dispatch] = useReducer(reduceSession, null, () => initialSession(launchLoc(), startLang));
   const [langOpen, setLangOpen] = useState(false);
-  const [pulse, setPulse] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const dustRef = useRef<HTMLDivElement | null>(null);
-  const celebRef = useRef<HTMLCanvasElement | null>(null);
-  const celebParticles = useRef<
-    Array<{
-      x: number;
-      y: number;
-      vx: number;
-      vy: number;
-      size: number;
-      color: string;
-      alpha: number;
-      decay: number;
-      gravity: number;
-    }>
-  >([]);
   const launch = state.launch;
 
   const applyDoc = useCallback((lang: string) => {
@@ -152,84 +136,6 @@ export default function App() {
       container.appendChild(dot);
     }
   }, []);
-
-  useEffect(() => {
-    const canvas = celebRef.current;
-    if (!canvas) return undefined;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return undefined;
-    let frame = 0;
-    const resize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      const rect = parent.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    const tick = () => {
-      const parent = canvas.parentElement;
-      if (parent && celebParticles.current.length > 0) {
-        const rect = parent.getBoundingClientRect();
-        ctx.clearRect(0, 0, rect.width, rect.height);
-        for (let i = celebParticles.current.length - 1; i >= 0; i -= 1) {
-          const p = celebParticles.current[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += p.gravity;
-          p.vx *= 0.98;
-          p.alpha -= p.decay;
-          if (p.alpha <= 0) {
-            celebParticles.current.splice(i, 1);
-            continue;
-          }
-          ctx.save();
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = p.color;
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    resize();
-    tick();
-    window.addEventListener('resize', resize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-
-  const spawnCelebrationBurst = (originXRatio = 0.5, originYRatio = 0.43, amount = 32) => {
-    const canvas = celebRef.current;
-    const parent = canvas?.parentElement;
-    if (!parent) return;
-    const rect = parent.getBoundingClientRect();
-    const ox = rect.width * originXRatio;
-    const oy = rect.height * originYRatio;
-    const colors = ['#fff4b8', '#ffd147', '#f59e0b', '#34d399', '#ffffff'];
-    for (let i = 0; i < amount; i += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = Math.random() * 4.0 + 1.4;
-      celebParticles.current.push({
-        x: ox + (Math.random() - 0.5) * 68,
-        y: oy + (Math.random() - 0.5) * 48,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 1.3,
-        size: Math.random() * 3.2 + 1.4,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        alpha: 1,
-        decay: Math.random() * 0.018 + 0.014,
-        gravity: 0.055,
-      });
-    }
-  };
 
   const loadGiveaway = useCallback(
     async (id: number) => {
@@ -291,7 +197,6 @@ export default function App() {
         inviteLink?: string;
       };
       dispatch({ type: 'joined', tokens: status.tokens, inviteLink: status.inviteLink });
-      setPulse((n) => n + 1);
       void loadGiveaway(activeId);
     } catch (err) {
       dispatch({ type: 'error', err });
@@ -360,7 +265,6 @@ export default function App() {
         </div>
         <div className="golden-halo" aria-hidden="true" />
         <div ref={dustRef} className="dust-container" aria-hidden="true" />
-        <canvas ref={celebRef} className="celebration-canvas" aria-hidden="true" />
         {state.toast && !langOpen ? <div className="toast">{t(state.lang, state.toast)}</div> : null}
 
         <header className="topbar">
@@ -411,9 +315,7 @@ export default function App() {
             inviteLink={state.inviteLink}
             dailyClaimed={state.dailyClaimed}
             botNotAdmin={state.status === 'bot-not-admin'}
-            pulse={pulse}
             fallbackId={activeId}
-            onBurst={(strong) => spawnCelebrationBurst(0.5, 0.43, strong ? 44 : 20)}
             onJoin={onJoin}
             onVerify={onVerify}
             onClaim={onClaim}
@@ -520,9 +422,7 @@ function Detail({
   inviteLink,
   dailyClaimed,
   botNotAdmin,
-  pulse,
   fallbackId,
-  onBurst,
   onJoin,
   onVerify,
   onClaim,
@@ -535,9 +435,7 @@ function Detail({
   inviteLink: string;
   dailyClaimed: boolean;
   botNotAdmin: boolean;
-  pulse: number;
   fallbackId?: number | null;
-  onBurst?: (strong: boolean) => void;
   onJoin: () => void;
   onVerify: (taskKey: string, extra?: Record<string, unknown>) => void;
   onClaim: () => void;
@@ -576,8 +474,6 @@ function Detail({
         ) : null}
         {gw?.postText ? <p className="info">{gw.postText}</p> : null}
       </section>
-
-      <DiceStage pulse={pulse} onBurst={onBurst} />
 
       <div className="stack">
         <section className="glass-card">

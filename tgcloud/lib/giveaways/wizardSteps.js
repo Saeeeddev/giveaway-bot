@@ -25,6 +25,8 @@ import {
 export const DEFAULT_WIZARD_DATA = Object.freeze({
   captchaOn: true,
   premiumOnly: false,
+  minAccountLevel: 0,
+  channelBoosts: 0,
   dailyTokenOn: true,
   friendsOnlyOn: false,
   joinPhase: 'text',
@@ -85,8 +87,14 @@ const step2 = defineStep({
   },
   onCallback(data, arg) {
     const list = Array.isArray(data.requiredChannels) ? data.requiredChannels : [];
-    if (arg === 'next' || (arg && arg.op === 'next')) return { data: { errorKey: null }, next: true };
+    if (arg === 'next' || (arg && arg.op === 'next')) {
+      if (data.editReturn === 'filters') return { data: { errorKey: null, editReturn: null }, back: true };
+      return { data: { errorKey: null }, next: true };
+    }
     if (arg === 'none' || (arg && arg.op === 'none')) {
+      if (data.editReturn === 'filters') {
+        return { data: { requiredChannels: [], errorKey: null, editReturn: null }, back: true };
+      }
       return { data: { requiredChannels: [], errorKey: null }, next: true };
     }
     if (arg && arg.op === 'remove') {
@@ -376,7 +384,17 @@ const filters = defineStep({
     const id = arg && arg.id !== undefined ? arg.id : arg;
     if (id === 'captcha') return { data: { captchaOn: data.captchaOn === false } };
     if (id === 'premium') return { data: { premiumOnly: !data.premiumOnly } };
-    return { back: true };
+    if (id === 'channels') return { data: { editReturn: 'filters', errorKey: null }, next: 'step2' };
+    if (id === 'level') {
+      const current = Number.isInteger(data.minAccountLevel) ? data.minAccountLevel : 0;
+      return { data: { minAccountLevel: current >= 2 ? 0 : current + 1 } };
+    }
+    if (id === 'boosts') {
+      const current = Number.isInteger(data.channelBoosts) ? data.channelBoosts : 0;
+      const next = current >= 3 ? 0 : current + 1;
+      return { data: { channelBoosts: next } };
+    }
+    return { data: { editReturn: null }, back: true };
   },
 });
 

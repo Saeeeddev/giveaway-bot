@@ -578,6 +578,9 @@ async function ensureDraftRow(user, applied, deps) {
     resultsInChannel: data.resultsInChannel || 'separate_post',
     captchaOn: data.captchaOn !== false,
     premiumOnly: Boolean(data.premiumOnly),
+    minAccountLevel:
+      Number.isInteger(data.minAccountLevel) && data.minAccountLevel > 0 ? data.minAccountLevel : null,
+    channelBoosts: Number.isInteger(data.channelBoosts) && data.channelBoosts > 0 ? data.channelBoosts : null,
     dailyTokenOn: data.dailyTokenOn !== false,
     friendsOnlyOn: Boolean(data.friendsOnlyOn),
     scheduledAt: data.startMode === 'sched' ? data.scheduledAt : null,
