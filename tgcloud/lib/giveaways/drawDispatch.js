@@ -2,6 +2,7 @@
 
 import { KEYS, LIMITS, TTL } from '../config.js';
 import { checkConditions } from './entry.js';
+import { readAccountLevel } from './liveFilters.js';
 import { canClaimDraw, claimDrawPatch, pageParticipantIds, planDrawSelection } from './draw.js';
 import {
   isWinnerVerified,
@@ -120,7 +121,12 @@ async function conditionsFor(giveaway, user, deps) {
     required = (await deps.listRequiredChannels(giveaway.id)) || [];
   }
   const channels = required || [];
-  return checkConditions({ ...giveaway, requiredChannels: channels }, user, {
+  const minLevel = giveaway && Number.isInteger(giveaway.minAccountLevel) ? giveaway.minAccountLevel : 0;
+  const checkedUser =
+    minLevel > 0 && user
+      ? { ...user, accountLevel: await readAccountLevel(user, deps.api) }
+      : user;
+  return checkConditions({ ...giveaway, requiredChannels: channels }, checkedUser, {
     ...(deps.conditionChecks || {}),
     requiredChannels: channels,
   });

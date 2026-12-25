@@ -4,6 +4,7 @@ import { KEYS, LIMITS, TTL } from '../config.js';
 import { t } from '../i18n/t.js';
 import { secureSeed, sha256Hex } from '../security/draw.js';
 import { checkConditions, advisoryFingerprint } from './entry.js';
+import { boostChatId, readAccountLevel, readBoostCount } from './liveFilters.js';
 import { membershipMemoKey, membershipStatus, invalidateMembershipMemo } from '../channels/membership.js';
 import { applyGrant, grantDailyToken, grantJoinToken } from '../wallet/tokens.js';
 import { renderConditionsScreen } from '../render/screens/conditions.js';
@@ -142,15 +143,26 @@ async function membershipLive(channel, user, deps) {
   }
 }
 
+async function withLiveLevel(giveaway, user, deps) {
+  const minLevel = giveaway && Number.isInteger(giveaway.minAccountLevel) ? giveaway.minAccountLevel : 0;
+  if (minLevel <= 0) return user;
+  const accountLevel = await readAccountLevel(user, deps.api);
+  return { ...user, accountLevel };
+}
+
 async function conditionsFor(giveaway, user, deps) {
   const required = await requiredChannels(giveaway, deps);
   const resolved = { ...giveaway, requiredChannels: required };
-  const rows = await checkConditions(resolved, user, {
+  const checkedUser = await withLiveLevel(giveaway, user, deps);
+  const rows = await checkConditions(resolved, checkedUser, {
     requiredChannels: required,
     membership: (channel, u) => membershipLive(channel, u, deps),
     captcha: (g, u) => captchaMet(g, u, deps),
-    boosts: async () => ({ count: user.boosts ?? 0 }),
-    countryHint: async () => user.country ?? null,
+    boosts: async () => {
+      const chatId = await boostChatId(resolved, deps);
+      const count = await readBoostCount(deps.api, chatId, checkedUser.tgId ?? checkedUser.id);
+      return { count };
+    },
   });
   return rows.map((row) => {
     if (row.key !== 'subscription') return row;
@@ -229,7 +241,12 @@ async function actorUser(initUser, deps) {
       onStart: false,
       referredBy: null,
     });
-    return { ...row, tgId: row.tgId ?? tgId, isPremium: Boolean(initUser.is_premium || row.isPremium) };
+    return {
+      ...row,
+      tgId: row.tgId ?? tgId,
+      username: initUser.username || row.username || null,
+      isPremium: Boolean(initUser.is_premium || row.isPremium),
+    };
   }
   return { id: tgId, tgId, lang: 'en', isPremium: Boolean(initUser.is_premium) };
 }

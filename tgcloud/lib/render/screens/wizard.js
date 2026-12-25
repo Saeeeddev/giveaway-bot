@@ -126,6 +126,7 @@ export function renderWizStep2(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
   const list = Array.isArray(data.requiredChannels) ? data.requiredChannels : [];
+  const connected = Array.isArray(data.connected) ? data.connected : [];
   const blocks = [
     ...errLine(lang, data.errorKey),
     stepHeading(lang, 2, t(lang, 'wiz.step2.title')),
@@ -138,6 +139,18 @@ export function renderWizStep2(first, second) {
           label: t(lang, 'wiz.step2.remove', { name: channelLabel(ch) }),
           callback: pack('wiz', 'remove', ch.id || ch.tgChatId),
           color: 'red',
+        },
+      ]),
+    );
+  }
+  const taken = new Set(list.map((ch) => String(ch.tgChatId ?? ch.id)));
+  for (const ch of connected) {
+    if (taken.has(String(ch.tgChatId ?? ch.id))) continue;
+    blocks.push(
+      insideButtonRow([
+        {
+          label: t(lang, 'wiz.step2.add', { name: channelLabel(ch) }),
+          callback: pack('wiz', 'pick', ch.id || ch.tgChatId),
         },
       ]),
     );
@@ -385,37 +398,64 @@ export function renderWizTimezone(first, second) {
   return screenSpec('wizTimezone', lang, blocks, backMenu(lang));
 }
 
+function filterOnOff(lang, on) {
+  return on ? t(lang, 'wiz.filters.on') : t(lang, 'wiz.filters.off');
+}
+
+function requiredChannelSummary(lang, data) {
+  const list = Array.isArray(data.requiredChannels) ? data.requiredChannels : [];
+  if (!list.length) return t(lang, 'wiz.filters.none');
+  return list.map((ch) => channelLabel(ch)).join(', ');
+}
+
 export function renderWizFilters(first, second) {
   const { user, data } = screenInput(first, second);
   const lang = user.lang;
-  const on = t(lang, 'review.on');
-  const off = t(lang, 'review.offLabel');
+  const captchaOn = data.captchaOn !== false;
+  const premiumOn = Boolean(data.premiumOnly);
+  const level = Number.isInteger(data.minAccountLevel) && data.minAccountLevel > 0 ? data.minAccountLevel : 0;
+  const boosts = Number.isInteger(data.channelBoosts) && data.channelBoosts > 0 ? data.channelBoosts : 0;
   const blocks = [
-    stepHeading(lang, 8, t(lang, 'wiz.review.entryFilters')),
+    headingBlock(t(lang, 'wiz.review.entryFilters')),
     keyValueTable(
       [
-        [t(lang, 'review.subscription'), on],
-        [t(lang, 'review.captcha'), data.captchaOn === false ? off : on],
-        [t(lang, 'conditions.premium'), data.premiumOnly ? on : off],
+        [t(lang, 'wiz.filters.subscription'), requiredChannelSummary(lang, data)],
+        [t(lang, 'wiz.filters.humanCheck'), filterOnOff(lang, captchaOn)],
+        [t(lang, 'wiz.filters.premiumOnly'), filterOnOff(lang, premiumOn)],
+        [t(lang, 'wiz.filters.level'), level > 0 ? String(level) : t(lang, 'wiz.filters.any')],
+        [t(lang, 'wiz.filters.boosts'), boosts > 0 ? String(boosts) : t(lang, 'wiz.filters.notNeeded')],
       ],
-      { header: [t(lang, 'review.settings'), t(lang, 'review.value')] },
+      { header: [t(lang, 'wiz.filters.condition'), t(lang, 'wiz.filters.now')] },
     ),
-    insideButtonRow([
-      {
-        label: t(lang, 'review.captcha'),
-        callback: pack('wiz', 'filt', 'captcha'),
-        color: data.captchaOn === false ? 'red' : 'green',
-      },
+    details(t(lang, 'wiz.filters.whatChecks'), [
+      paragraph(t(lang, 'wiz.filters.checkSubscription')),
+      paragraph(t(lang, 'wiz.filters.checkHuman')),
+      paragraph(t(lang, 'wiz.filters.checkPremium')),
+      paragraph(t(lang, 'wiz.filters.checkLevel')),
+      paragraph(t(lang, 'wiz.filters.checkBoosts')),
     ]),
-    insideButtonRow([
-      {
-        label: t(lang, 'conditions.premium'),
-        callback: pack('wiz', 'filt', 'premium'),
-        color: data.premiumOnly ? 'green' : 'red',
-      },
+    insideRows([
+      [
+        { label: t(lang, 'wiz.filters.requiredChannels'), callback: pack('wiz', 'filt', 'channels') },
+        {
+          label: t(lang, captchaOn ? 'wiz.filters.captchaOn' : 'wiz.filters.captchaOff'),
+          callback: pack('wiz', 'filt', 'captcha'),
+          color: captchaOn ? 'green' : 'red',
+        },
+      ],
+      [
+        {
+          label: t(lang, premiumOn ? 'wiz.filters.premiumYes' : 'wiz.filters.premiumNo'),
+          callback: pack('wiz', 'filt', 'premium'),
+          color: premiumOn ? 'green' : 'red',
+        },
+        { label: t(lang, 'wiz.filters.accountLevel'), callback: pack('wiz', 'filt', 'level') },
+      ],
     ]),
+    insideButtonRow([{ label: t(lang, 'wiz.filters.boostsButton'), callback: pack('wiz', 'filt', 'boosts') }]),
   ];
-  return screenSpec('wizFilters', lang, blocks, backMenu(lang));
+  const replyMarkup = outsideRows([[{ label: t(lang, 'wiz.filters.back'), callback: pack('wiz', 'back') }]]);
+  return screenSpec('wizFilters', lang, blocks, replyMarkup);
 }
 
 function ricLabel(lang, value) {

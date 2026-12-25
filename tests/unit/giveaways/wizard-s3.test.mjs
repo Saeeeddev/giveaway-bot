@@ -15,6 +15,8 @@ import {
 import { KEYS } from '../../../tgcloud/lib/config.js';
 import { fallbackAtFrom } from '../../../tgcloud/lib/giveaways/validate.js';
 import { validateScreen } from '../../../tgcloud/lib/render/screens/catalog.js';
+import { renderWizFilters, renderWizStep2 } from '../../../tgcloud/lib/render/screens/wizard.js';
+import { accountLevelFromSignals, readBoostCount } from '../../../tgcloud/lib/giveaways/liveFilters.js';
 import {
   renderManageCard,
   renderWizLaunchConfirm,
@@ -929,5 +931,140 @@ describe('custom button text and draft post editor', () => {
     assert.doesNotMatch(blob, /Post template/);
     assert.doesNotMatch(blob, /Gift link/);
     assert.doesNotMatch(blob, /"Value"/);
+  });
+});
+
+describe('entry filters and required channels', () => {
+  test('filters screen matches the condition table and green or red captcha', () => {
+    const on = renderWizFilters(
+      { lang: 'en' },
+      {
+        requiredChannels: [{ title: 'Star Link', username: 'starlink' }],
+        captchaOn: true,
+        premiumOnly: false,
+        minAccountLevel: 0,
+        channelBoosts: 0,
+      },
+    );
+    assert.equal(validateScreen(on), on);
+    const blob = JSON.stringify(on);
+    assert.match(blob, /Entry filters/);
+    assert.match(blob, /Condition/);
+    assert.match(blob, /Now/);
+    assert.match(blob, /Human check/);
+    assert.match(blob, /Premium only/);
+    assert.match(blob, /Account level/);
+    assert.match(blob, /Boosts/);
+    assert.match(blob, /What each condition checks/);
+    assert.match(blob, /Captcha: on/);
+    assert.match(blob, /Premium: no/);
+    assert.doesNotMatch(blob, /Countries/);
+    assert.doesNotMatch(blob, /NFT/);
+    const captcha = on.blocks
+      .filter((block) => block.type === 'buttons')
+      .flatMap((block) => block.rows.flat())
+      .find((button) => String(button.text).includes('Captcha'));
+    assert.equal(captcha.style, 'success');
+    const premium = on.blocks
+      .filter((block) => block.type === 'buttons')
+      .flatMap((block) => block.rows.flat())
+      .find((button) => String(button.text).includes('Premium'));
+    assert.equal(premium.style, 'danger');
+
+    const off = renderWizFilters({ lang: 'en' }, { captchaOn: false, premiumOnly: true });
+    const offBlob = JSON.stringify(off);
+    assert.match(offBlob, /Captcha: off/);
+    assert.match(offBlob, /Premium: yes/);
+    const captchaOff = off.blocks
+      .filter((block) => block.type === 'buttons')
+      .flatMap((block) => block.rows.flat())
+      .find((button) => String(button.text).includes('Captcha'));
+    assert.equal(captchaOff.style, 'danger');
+  });
+
+  test('subscriptions step keeps more than one required channel', async () => {
+    const deps = memoryWizardDeps();
+    const chats = {
+      '@memezone': { id: -1001, title: 'Details MemeZone', username: 'memezone', type: 'channel' },
+      '@alpha': { id: -1002, title: 'Alpha', username: 'alpha', type: 'channel' },
+      '@beta': { id: -1003, title: 'Beta', username: 'beta', type: 'channel' },
+    };
+    let nextId = 1;
+    deps.api.getChat = async (params) => {
+      const hit = chats[params.chat_id];
+      if (!hit) throw new Error('missing');
+      return hit;
+    };
+    deps.api.getChatMember = async () => ({ status: 'administrator', can_post_messages: true });
+    deps.storeChannel = async (_store, chat) => ({
+      id: nextId++,
+      tgChatId: chat.id,
+      title: chat.title,
+      username: chat.username,
+      type: chat.type,
+    });
+    await startCreateWizard(user, deps);
+    await handleWizardText(user, { text: '@memezone' }, deps);
+    await handleWizardText(user, { text: '@alpha' }, deps);
+    const added = await handleWizardText(user, { text: '@beta' }, deps);
+    assert.equal(added.state.step, 'step2');
+    assert.equal(added.state.data.requiredChannels.length, 3);
+    const screen = renderWizStep2(
+      { lang: 'en' },
+      {
+        requiredChannels: added.state.data.requiredChannels,
+        connected: [
+          { id: 4, tgChatId: -1004, title: 'Gamma', username: 'gamma' },
+        ],
+      },
+    );
+    assert.match(JSON.stringify(screen), /Add «@gamma»/);
+  });
+
+  test('draft filters can reopen required channels and keep the extra ones', async () => {
+    const deps = memoryWizardDeps();
+    await deps.fsm.saveState(user.tgId, {
+      step: 'filters',
+      history: ['review'],
+      updatedAt: NOW,
+      data: {
+        channel: { id: 1, tgChatId: -1001, title: 'Details MemeZone', username: 'memezone' },
+        requiredChannels: [
+          { id: 1, tgChatId: -1001, title: 'Details MemeZone', username: 'memezone' },
+          { id: 2, tgChatId: -1002, title: 'Alpha', username: 'alpha' },
+        ],
+        captchaOn: true,
+        premiumOnly: false,
+        minAccountLevel: 0,
+        channelBoosts: 0,
+      },
+    });
+    const opened = await handleWizardCallback(user, { action: 'filt', id: 'channels' }, deps);
+    assert.equal(opened.state.step, 'step2');
+    assert.equal(opened.state.data.requiredChannels.length, 2);
+    const level = await handleWizardCallback(user, { action: 'back' }, deps);
+    assert.equal(level.state.step, 'filters');
+    const raised = await handleWizardCallback(user, { action: 'filt', id: 'level' }, deps);
+    assert.equal(raised.state.data.minAccountLevel, 1);
+    const boosted = await handleWizardCallback(user, { action: 'filt', id: 'boosts' }, deps);
+    assert.equal(boosted.state.data.channelBoosts, 1);
+    const captcha = await handleWizardCallback(user, { action: 'filt', id: 'captcha' }, deps);
+    assert.equal(captcha.state.data.captchaOn, false);
+    assert.match(JSON.stringify(captcha.screen), /Captcha: off/);
+  });
+
+  test('account level and boost reads use the signals the bot can see', async () => {
+    assert.equal(accountLevelFromSignals({ username: 'sam', photoCount: 1 }), 2);
+    assert.equal(accountLevelFromSignals({ username: '', photoCount: 0 }), 0);
+    const count = await readBoostCount(
+      {
+        async getUserChatBoosts() {
+          return { boosts: [{}, {}] };
+        },
+      },
+      -1001,
+      7,
+    );
+    assert.equal(count, 2);
   });
 });
